@@ -17,3 +17,20 @@ Define Ghost’s core domain models without authentication or payments.
 
 ### Status
 Database schema stable and ready for API development.
+
+## Day 3 — Authentication
+
+### Features
+- User registration
+- User login
+- Password hashing (argon2)
+- JWT access tokens
+
+### Auth Flow
+- Register → hashed password stored
+- Login → credentials verified
+- Access token returned
+
+### Notes
+- No refresh tokens yet
+- All non-auth routes will be protected
