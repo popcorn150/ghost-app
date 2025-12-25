@@ -7,3 +7,103 @@ datasource db {
   url      = env("DATABASE_URL")
   directUrl = env("DIRECT_URL")
 }
+
+/* =======================
+   ENUMS
+======================= */
+
+enum GameAccountStatus {
+  ACTIVE
+  SOLD
+  FLAGGED
+}
+
+enum TransactionStatus {
+  PENDING
+  COMPLETED
+  CANCELLED
+  FLAGGED
+}
+
+enum FlagReason {
+  SUSPICIOUS_ACTIVITY
+  ACCOUNT_MISMATCH
+}
+
+enum FlagStatus {
+  PENDING
+  REVIEWED
+  RESOLVED
+}
+
+/* =======================
+   MODELS
+======================= */
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  username  String   @unique
+  balance   Float    @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  gameAccounts GameAccount[]
+  transactions Transaction[]
+  flags        Flag[]
+}
+
+model GameAccount {
+  id              String   @id @default(cuid())
+  title           String
+  description     String?
+  price           Float
+
+  thumbnailUrl    String?
+  screenshots     String[]
+
+  singleCredential String
+  status          GameAccountStatus @default(ACTIVE)
+
+  sellerId  String
+  seller    User   @relation(fields: [sellerId], references: [id])
+
+  transactions Transaction[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Transaction {
+  id        String   @id @default(cuid())
+  amount    Float
+
+  buyerId   String
+  buyer     User   @relation(fields: [buyerId], references: [id])
+
+  gameAccountId String
+  gameAccount   GameAccount @relation(fields: [gameAccountId], references: [id])
+
+  status    TransactionStatus @default(PENDING)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  flag Flag?
+}
+
+model Flag {
+  id            String   @id @default(cuid())
+
+  transactionId String   @unique
+  transaction   Transaction @relation(fields: [transactionId], references: [id])
+
+  userId        String
+  user          User   @relation(fields: [userId], references: [id])
+
+  reason        FlagReason
+  status        FlagStatus @default(PENDING)
+
+  createdAt DateTime @default(now())
+}
