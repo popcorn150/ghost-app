@@ -20,17 +20,19 @@ Database schema stable and ready for API development.
 
 ## Day 3 — Authentication
 
-### Features
-- User registration
-- User login
-- Password hashing (argon2)
-- JWT access tokens
+### Endpoints
 
-### Auth Flow
-- Register → hashed password stored
-- Login → credentials verified
-- Access token returned
+POST /auth/register  
+POST /auth/login  
+POST /auth/refresh  
 
-### Notes
-- No refresh tokens yet
-- All non-auth routes will be protected
+### Tokens
+- Access Token: 15 minutes
+- Refresh Token: 7 days
+- Refresh tokens are rotated on use
+- Revoked tokens cannot be reused
+
+### Security
+- Passwords hashed with argon2
+- JWT-based authentication
+- Refresh tokens stored in DB
