@@ -14,7 +14,7 @@ export class AuthService {
   private async issueTokens(userId: string, email: string) {
     const accessToken = await this.jwt.signAsync(
       { sub: userId, email },
-      { expiresIn: '15m' },
+      { expiresIn: '5s' },
     );
 
     const refreshToken = await this.jwt.signAsync(
@@ -105,5 +105,35 @@ export class AuthService {
     });
 
     return this.issueTokens(stored.user.id, stored.user.email);
+  }
+
+  async refreshTokens(token: string) {
+    const stored = await this.prisma.refreshToken.findUnique({
+      where: { token },
+    });
+
+    if (!stored || stored.revoked || stored.expiresAt < new Date()) {
+      throw new UnauthorizedException();
+    }
+
+    await this.prisma.refreshToken.update({
+      where: {token},
+      data: { revoked: true },
+    });
+
+    const user = await this.prisma.user.findUnique({
+      where: { id: stored.userId },
+    });
+
+    if (!user) throw new UnauthorizedException();
+
+    return this.issueTokens(user.id, user.email);
+  }
+
+  async revokeRefreshToken(token: string) {
+    await this.prisma.refreshToken.updateMany({
+      where: { token },
+      data: { revoked: true },
+    });
   }
 }
