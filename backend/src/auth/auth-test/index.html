@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Supabase Auth Test</title>
+  </head>
+  <body>
+    <h1>Supabase Auth Test</h1>
+
+    <button id="login">Continue with Google</button>
+    <button id="logout">Logout</button>
+
+    <pre id="output"></pre>
+
+    <script type="module">
+      import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js/+esm';
+
+      const supabaseUrl = 'https://zjkngqcxeslgzavrgxfw.supabase.co';
+      const supabaseAnonKey =
+        'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inpqa25ncWN4ZXNsZ3phdnJneGZ3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjYwOTMzNzQsImV4cCI6MjA4MTY2OTM3NH0.61R-smXSqpT0DdhUgEAFPtsipc-2Ma6GHdVUayZRGa0';
+
+      const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+        auth: {
+          persistSession: true,
+          autoRefreshToken: true,
+          detectSessionInUrl: true,
+        },
+      });
+
+      const output = document.getElementById('output');
+
+      function log(label, data) {
+        console.log(label, data);
+        output.textContent += `\n${label}\n${JSON.stringify(data, null, 2)}\n`;
+      }
+
+      // 🔑 LOGIN
+      document.getElementById('login').onclick = async () => {
+        const { error } = await supabase.auth.signInWithOAuth({
+          provider: 'google',
+          options: {
+            redirectTo: window.location.origin,
+          },
+        });
+
+        if (error) log('LOGIN ERROR', error);
+      };
+
+      // 🚪 LOGOUT
+      document.getElementById('logout').onclick = async () => {
+        await supabase.auth.signOut();
+        log('SIGNED OUT', {});
+      };
+
+      // 🔄 AUTH STATE CHANGES
+      supabase.auth.onAuthStateChange((event, session) => {
+        log(`AUTH EVENT: ${event}`, session);
+      });
+
+      // 🔍 GET SESSION ON LOAD
+      const { data, error } = await supabase.auth.getSession();
+      log('INITIAL SESSION', data || error);
+    </script>
+  </body>
+</html>
