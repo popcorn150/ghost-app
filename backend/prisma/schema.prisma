@@ -4,8 +4,8 @@ generator client {
 
 datasource db {
   provider  = "postgresql"
-  url        = env("DATABASE_URL")
-  directUrl  = env("DIRECT_URL") // <-- runtime pooler
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL") // <-- runtime pooler
 }
 
 model User {
@@ -19,6 +19,18 @@ model User {
 
   gameAccounts GameAccount[]
   transactions Transaction[]
+}
+
+model Profile {
+  id         String   @id @default(cuid())
+  supabaseId String   @unique
+  email      String
+  username   String?  @unique
+  avatarUrl  String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([supabaseId])
 }
 
 model GameAccount {
