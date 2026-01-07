@@ -22,15 +22,88 @@ model User {
 }
 
 model Profile {
-  id         String   @id @default(cuid())
-  supabaseId String   @unique
+  id         String        @id @default(cuid())
+  supabaseId String        @unique
   email      String
-  username   String?  @unique
-  avatarUrl  String?
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  username   String?       @unique
+  status     ProfileStatus @default(INCOMPLETE)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  listings Listing[]
+  accounts Account[]
 
   @@index([supabaseId])
+}
+
+enum ProfileStatus {
+  INCOMPLETE
+  ACTIVE
+  SUSPENDED
+}
+
+model Listing {
+  id          String        @id @default(cuid())
+  sellerId    String
+  title       String
+  game        String
+  description String
+  price       Int // stored in smallest currency unit (kobo)
+  status      ListingStatus @default(ACTIVE)
+
+  credentials ListingCredential[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  seller Profile @relation(fields: [sellerId], references: [id])
+
+  @@index([sellerId])
+  @@index([game])
+}
+
+enum ListingStatus {
+  ACTIVE
+  SOLD
+  SUSPENDED
+}
+
+model ListingCredential {
+  id        String   @id @default(cuid())
+  listingId String
+  label     String // e.g. "Email", "iCloud", "Phone Number"
+  value     String // encrypted later (Phase 3)
+  createdAt DateTime @default(now())
+
+  listing Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@index([listingId])
+}
+
+model Account {
+  id          String @id @default(cuid())
+  title       String
+  description String
+  price       Int
+  genre       String
+
+  credentials Json
+  screenshots String[]
+
+  status AccountStatus @default(AVAILABLE)
+
+  ownerId String
+  owner   Profile @relation(fields: [ownerId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+enum AccountStatus {
+  AVAILABLE
+  SOLD
+  SUSPENDED
 }
 
 model GameAccount {

@@ -1,30 +1,56 @@
-import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
+import {
+  CanActivate,
+  ExecutionContext,
+  ForbiddenException,
+  Injectable,
+} from '@nestjs/common';
 import { Request } from 'express';
+import {createClient} from '@supabase/supabase-js';
 import { ProfileService } from 'src/profile/profile.service';
-
-declare global {
-  namespace Express {
-    interface Request {
-      profile?: any;
-    }
-  }
-}
 
 @Injectable()
 export class SupabaseAuthGuard implements CanActivate {
-  constructor(private readonly profileService: ProfileService) {}
+  private supabase;
+
+  constructor(private readonly profileService: ProfileService) {
+    this.supabase = createClient(
+      process.env.SUPABASE_URL!,
+      process.env.SUPABASE_ANON_KEY!,
+    )
+  }
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const req = context.switchToHttp().getRequest<Request>();
 
-    if (!req.user) {
-      return false;
+    const authHeader = req.headers['authorization'];
+    if (!authHeader) {
+      throw new ForbiddenException('Missing Authorization header');
+    }
+
+    const token = authHeader.split(' ')[1];
+    if (!token) {
+      throw new ForbiddenException('Missing Authorization format');
+    }
+
+    const {data, error} = await this.supabase.auth.getUser(token);
+
+    if (error || !data.user) {
+      throw new ForbiddenException('Invalid or expired token');
+    }
+
+    req.user = {
+      id: data.user.id,
+      email: data.user.email,
     }
 
     const profile = await this.profileService.findOrCreateFromSupabase({
-      id: (req.user as any).id,
-      email: (req.user as any).email,
+      id: req.user.id,
+      email: req.user.email,
     });
+
+    if (profile.status === 'SUSPENDED') {
+      throw new ForbiddenException('Account suspended');
+    }
 
     req.profile = profile;
 
