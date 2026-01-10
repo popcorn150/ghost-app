@@ -1,3 +1,4 @@
+import { APP_GUARD } from '@nestjs/core';
 import { Module } from '@nestjs/common';
 import { PrismaModule } from './prisma/prisma.module';
 import { HealthController } from './health/health.controller';
@@ -5,6 +6,7 @@ import { AuthModule } from './auth/auth.module';
 import { ProfileModule } from './profile/profile.module';
 import { ListingsModule } from './listings/listings.module';
 import { AccountsModule } from './accounts/accounts.module';
+import { SupabaseAuthGuard } from './auth/supabase-auth.guard';
 
 @Module({
   imports: [
@@ -13,6 +15,12 @@ import { AccountsModule } from './accounts/accounts.module';
     AuthModule,
     ProfileModule,
     ListingsModule,
+  ],
+  providers: [
+    {
+      provide: 'APP_GUARD',
+      useClass: SupabaseAuthGuard,
+    }
   ],
   controllers: [HealthController],
 })

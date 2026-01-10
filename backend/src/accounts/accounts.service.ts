@@ -1,6 +1,13 @@
-import { ForbiddenException, Injectable } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateAccountDto } from './dto/create-account.dto';
+import { UpdateAccountDto } from './dto/update-account.dto';
+
+const EDIT_WINDOW_MINUTES = 30;
 
 @Injectable()
 export class AccountsService {
@@ -12,6 +19,34 @@ export class AccountsService {
         ...dto,
         ownerId: profileId,
       },
+    });
+  }
+
+  async update(profileId: string, accountId: string, dto: UpdateAccountDto) {
+    const account = await this.prisma.account.findUnique({
+      where: { id: accountId },
+    });
+
+    if (!account) {
+      throw new NotFoundException('Account not found');
+    }
+
+    if (account.ownerId !== profileId) {
+      throw new ForbiddenException('You do not own this account');
+    }
+
+    const createdAt = new Date(account.createdAt);
+    const now = new Date();
+
+    const diffMinutes = (now.getTime() - createdAt.getTime()) / (1000 * 60);
+
+    if (diffMinutes > EDIT_WINDOW_MINUTES) {
+      throw new ForbiddenException('You can no longer edit this account');
+    }
+
+    return this.prisma.account.update({
+      where: { id: accountId },
+      data: dto,
     });
   }
 
