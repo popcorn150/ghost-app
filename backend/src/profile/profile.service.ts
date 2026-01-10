@@ -1,6 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
-import { Profile } from '@prisma/client';
 
 @Injectable()
 export class ProfileService {
