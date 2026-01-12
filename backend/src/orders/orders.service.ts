@@ -30,6 +30,14 @@ export class OrdersService {
                     accountId,
                     amount: account.price,
                     status: 'PAID', // simulated payment (for now - test)
+                    escrow: {
+                        create: {
+                            status: 'FUNDS_HELD',
+                        },
+                    },
+                },
+                include: {
+                    escrow: true,
                 },
             })
 
