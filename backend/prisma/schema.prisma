@@ -5,22 +5,14 @@ generator client {
 datasource db {
   provider  = "postgresql"
   url       = env("DATABASE_URL")
-  directUrl = env("DIRECT_URL") // <-- runtime pooler
+  directUrl = env("DIRECT_URL")
 }
 
-model User {
-  id         String  @id @default(cuid())
-  supabaseId String  @unique
-  username   String?
-  balance    Float   @default(0)
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  gameAccounts GameAccount[]
-  transactions Transaction[]
-}
-
+/**
+ * =======================
+ * PROFILE (AUTH IDENTITY)
+ * =======================
+ */
 model Profile {
   id         String        @id @default(cuid())
   supabaseId String        @unique
@@ -28,11 +20,12 @@ model Profile {
   username   String?       @unique
   status     ProfileStatus @default(INCOMPLETE)
 
+  accounts     Account[]
+  buyerOrders  Order[]   @relation("BuyerOrders")
+  sellerOrders Order[]   @relation("SellerOrders")
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-
-  listings Listing[]
-  accounts Account[]
 
   @@index([supabaseId])
 }
@@ -43,44 +36,11 @@ enum ProfileStatus {
   SUSPENDED
 }
 
-model Listing {
-  id          String        @id @default(cuid())
-  sellerId    String
-  title       String
-  game        String
-  description String
-  price       Int // stored in smallest currency unit (kobo)
-  status      ListingStatus @default(ACTIVE)
-
-  credentials ListingCredential[]
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  seller Profile @relation(fields: [sellerId], references: [id])
-
-  @@index([sellerId])
-  @@index([game])
-}
-
-enum ListingStatus {
-  ACTIVE
-  SOLD
-  SUSPENDED
-}
-
-model ListingCredential {
-  id        String   @id @default(cuid())
-  listingId String
-  label     String // e.g. "Email", "iCloud", "Phone Number"
-  value     String // encrypted later (Phase 3)
-  createdAt DateTime @default(now())
-
-  listing Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
-
-  @@index([listingId])
-}
-
+/**
+ * =======================
+ * ACCOUNT (UPLOADED ASSET)
+ * =======================
+ */
 model Account {
   id          String @id @default(cuid())
   title       String
@@ -96,42 +56,83 @@ model Account {
   ownerId String
   owner   Profile @relation(fields: [ownerId], references: [id])
 
+  orders Order[]
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@index([status])
+  @@index([ownerId])
 }
 
 enum AccountStatus {
   AVAILABLE
+  IN_ESCROW
   SOLD
   SUSPENDED
 }
 
-model GameAccount {
-  id          String @id @default(cuid())
-  title       String
-  description String
-  price       Float
-
-  sellerId String
-  seller   User   @relation(fields: [sellerId], references: [id])
-
-  createdAt DateTime @default(now())
-}
-
-model Transaction {
+/**
+ * =======================
+ * ORDER (PURCHASE INTENT)
+ * =======================
+ */
+model Order {
   id String @id @default(cuid())
 
-  buyerId String
-  buyer   User   @relation(fields: [buyerId], references: [id])
+  buyerProfileId  String
+  sellerProfileId String
+  accountId       String
 
-  amount Float
-  status TransactionStatus @default(PENDING)
+  amount Int
+  status OrderStatus @default(PENDING_PAYMENT)
+
+  escrow Escrow?
+
+  buyerProfile  Profile @relation("BuyerOrders", fields: [buyerProfileId], references: [id])
+  sellerProfile Profile @relation("SellerOrders", fields: [sellerProfileId], references: [id])
+  account       Account @relation(fields: [accountId], references: [id])
 
   createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([buyerProfileId])
+  @@index([sellerProfileId])
+  @@index([accountId])
 }
 
-enum TransactionStatus {
-  PENDING
+enum OrderStatus {
+  PENDING_PAYMENT
+  PAID
   COMPLETED
+  DISPUTED
   CANCELLED
+}
+
+/**
+ * =======================
+ * ESCROW (FUNDS + TIMER)
+ * =======================
+ */
+model Escrow {
+  id String @id @default(cuid())
+
+  orderId               String       @unique
+  status                EscrowStatus
+  paymentReference      String?
+  credentialsRevealedAt DateTime?
+  expiresAt             DateTime?
+
+  order Order @relation(fields: [orderId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+enum EscrowStatus {
+  FUNDS_HELD
+  CREDENTIALS_REVEALED
+  RELEASED
+  AUTO_RELEASED
+  FROZEN
 }

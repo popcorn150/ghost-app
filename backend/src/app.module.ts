@@ -6,6 +6,7 @@ import { AuthModule } from './auth/auth.module';
 import { ProfileModule } from './profile/profile.module';
 import { ListingsModule } from './listings/listings.module';
 import { AccountsModule } from './accounts/accounts.module';
+import { OrdersModule } from './orders/orders.module';
 import { SupabaseAuthGuard } from './auth/supabase-auth.guard';
 
 @Module({
@@ -15,12 +16,13 @@ import { SupabaseAuthGuard } from './auth/supabase-auth.guard';
     AuthModule,
     ProfileModule,
     ListingsModule,
+    OrdersModule,
   ],
   providers: [
     {
       provide: 'APP_GUARD',
       useClass: SupabaseAuthGuard,
-    }
+    },
   ],
   controllers: [HealthController],
 })
