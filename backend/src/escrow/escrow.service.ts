@@ -6,6 +6,8 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 
+const EXPIRY_HOURS = 0.01; // 24hrs later
+
 @Injectable()
 export class EscrowService {
   constructor(private prisma: PrismaService) {}
@@ -34,6 +36,7 @@ export class EscrowService {
       data: {
         status: 'CREDENTIALS_REVEALED',
         credentialsRevealedAt: new Date(),
+        expiresAt: new Date(Date.now() + EXPIRY_HOURS * 60 * 60 * 1000),
       },
     });
   }

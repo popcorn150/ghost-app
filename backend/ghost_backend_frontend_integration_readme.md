@@ -20,7 +20,7 @@ Ghost is a **gaming account marketplace** where:
 - Payments are held in **escrow**
 - Credentials are revealed **only after payment**
 - Messaging is **transaction-scoped only**
-
+ 
 A user can be **both a buyer and a seller**.
 
 ---
