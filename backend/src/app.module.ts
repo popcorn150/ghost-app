@@ -10,6 +10,7 @@ import { OrdersModule } from './orders/orders.module';
 import { SupabaseAuthGuard } from './auth/supabase-auth.guard';
 import { EscrowModule } from './escrow/escrow.module';
 import { ScheduleModule } from '@nestjs/schedule';
+import { NotificationsModule } from './notifications/notifications.module';
 
 @Module({
   imports: [
@@ -21,6 +22,7 @@ import { ScheduleModule } from '@nestjs/schedule';
     OrdersModule,
     ScheduleModule.forRoot(),
     EscrowModule,
+    NotificationsModule,
   ],
   providers: [
     {

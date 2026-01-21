@@ -18,25 +18,34 @@ export class EscrowScheduler {
         status: 'CREDENTIALS_REVEALED',
         expiresAt: { lte: now },
       },
-      include: {
-        order: true,
-      },
     });
 
     for (const escrow of expiredEscrows) {
       await this.prisma.$transaction(async (tx) => {
+        // Hard Guard
+        const freshEscrow = await tx.escrow.findUnique({
+          where: {id: escrow.id},
+          include: {order: true},
+        });
+
+        if (!freshEscrow) return;
+
+        if (freshEscrow.status !== 'CREDENTIALS_REVEALED') {
+          return; // already handled by another cron run
+        }
+
         await tx.escrow.update({
           where: { id: escrow.id },
           data: { status: 'AUTO_RELEASED' },
         });
 
         await tx.order.update({
-          where: { id: escrow.orderId },
+          where: { id: freshEscrow.orderId },
           data: { status: 'COMPLETED' },
         });
 
         await tx.account.update({
-          where: { id: escrow.order.accountId },
+          where: { id: freshEscrow.order.accountId },
           data: { status: 'SOLD' },
         });
       });
