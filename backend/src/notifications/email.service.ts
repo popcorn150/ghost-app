@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Resend } from 'resend';
+import { sellerPurchaseEmail } from './templates/seller-purchase';
 
 @Injectable()
 export class EmailService {
@@ -22,5 +23,14 @@ export class EmailService {
       // 🔕 Never break business logic because email failed
       this.logger.error('Email send failed', error);
     }
+  }
+
+  async sendSellerPurchaseEmail(
+    to: string,
+    params: { listingTitle: string; orderId: string },
+  ) {
+    const { subject, text } = sellerPurchaseEmail(params);
+
+    await this.sendPlainTextEmail(to, subject, text);
   }
 }
