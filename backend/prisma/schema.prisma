@@ -130,9 +130,8 @@ model Escrow {
 }
 
 enum EscrowStatus {
-  FUNDS_HELD
-  CREDENTIALS_REVEALED
-  RELEASED
+  IN_ESCROW
+  CONFIRMED
   AUTO_RELEASED
   FROZEN
 }

@@ -2,6 +2,8 @@ import { BadRequestException, ForbiddenException, Injectable } from "@nestjs/com
 import { EmailService } from "src/notifications/email.service";
 import { PrismaService } from "src/prisma/prisma.service";
 
+
+const EXPIRY_HOURS = 0.05; // 24hrs later
 @Injectable()
 export class OrdersService {
     constructor(
@@ -34,6 +36,10 @@ export class OrdersService {
             throw new BadRequestException('Seller profile not found');
         }
 
+        const expiresAt = new Date(
+            Date.now() + EXPIRY_HOURS * 60 * 60 * 1000,
+        );
+
         return this.prisma.$transaction(async (tx) => {
             const order = await tx.order.create({
                 data: {
@@ -44,7 +50,8 @@ export class OrdersService {
                     status: 'PAID', // simulated payment (for now - test)
                     escrow: {
                         create: {
-                            status: 'FUNDS_HELD',
+                            status: 'IN_ESCROW',
+                            expiresAt,
                         },
                     },
                 },
@@ -56,7 +63,7 @@ export class OrdersService {
             await tx.account.update({
                 where: { id: accountId },
                 data: { status: 'IN_ESCROW' },
-            })
+            });
 
             await this.emailService.sendSellerPurchaseEmail(
                 sellerProfile.email,
@@ -66,7 +73,7 @@ export class OrdersService {
                 },
             );
 
-            return order
+            return order;
         });
     };
 }

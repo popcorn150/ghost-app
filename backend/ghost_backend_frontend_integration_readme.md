@@ -90,6 +90,7 @@ All protected routes require this.
 ---
 
 ## 🧩 Backend Base URL
+(run server): `npm run start:dev`
 
 ```
 http://localhost:3000

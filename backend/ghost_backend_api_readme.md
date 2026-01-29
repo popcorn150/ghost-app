@@ -178,11 +178,6 @@ POST /orders
 
 ---
 
-### Seller Reveals Credentials
-```
-POST /escrow/:orderId/reveal
-```
-
 **Rules**
 - Seller only
 - Escrow must be `FUNDS_HELD`

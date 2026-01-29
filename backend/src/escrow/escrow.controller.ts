@@ -7,12 +7,6 @@ import { EscrowService } from './escrow.service';
 export class EscrowController {
   constructor(private readonly escrowService: EscrowService) {}
 
-  // Seller action
-  @Post(':orderId/reveal')
-  reveal(@Req() req, @Param('orderId') orderId: string) {
-    return this.escrowService.revealCredentials(orderId, req.profile.id);
-  }
-
   // Buyer action
   @Post(':orderId/confirm')
   confirm(@Req() req, @Param('orderId') orderId: string) {
