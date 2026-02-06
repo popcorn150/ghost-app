@@ -17,7 +17,8 @@ export function sellerPurchaseEmail(params: {
         No action is required from you at this stage.
         You will be notified if the buyer requests additional credentials or once the transaction is completed.
 
-        — Ghost Support 👻
+        — Ghost Marketplace 👻
+        Secure. Automated. Trustless.
         `,
     };
 }

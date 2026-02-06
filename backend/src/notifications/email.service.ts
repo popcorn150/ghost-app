@@ -1,6 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Resend } from 'resend';
 import { sellerPurchaseEmail } from './templates/seller-purchase';
+import { buyerCredentialsAvailableEmail } from './templates/buyer-credentials-revealed';
+import { buildFundsReleasedTemplate } from './templates/funds-released';
 
 @Injectable()
 export class EmailService {
@@ -32,5 +34,87 @@ export class EmailService {
     const { subject, text } = sellerPurchaseEmail(params);
 
     await this.sendPlainTextEmail(to, subject, text);
+  }
+
+  async sendBuyerCredentialsAvailableEmail(
+    to: string,
+    data: {
+      listingTitle: string;
+      orderId: string;
+      expiryHours: number;
+    },
+  ) {
+    try {
+      const email = buyerCredentialsAvailableEmail(data);
+
+      await this.resend.emails.send({
+        from: process.env.FROM_EMAIL!,
+        to,
+        subject: email.subject,
+        text: email.text,
+      });
+    } catch (error) {
+      this.logger.error('Buyer credentials email failed', error);
+    }
+  }
+
+  async sendTemplateEmail(
+    to: string,
+    template: { subject: string; text: string },
+  ) {
+    try {
+      await this.resend.emails.send({
+        from: process.env.FROM_EMAIL!,
+        to,
+        subject: template.subject,
+        text: template.text,
+      });
+    } catch (error) {
+      this.logger.error('Email send failed', error);
+    }
+  }
+
+  async sendFundsReleasedEmail(payload: {
+    buyerEmail: string;
+    sellerEmail: string;
+    orderId: string;
+    listingTitle: string;
+    releasedBy: 'BUYER' | 'AUTO';
+  }) {
+    try {
+      // Buyer email
+      const buyerTemplate = buildFundsReleasedTemplate({
+        listingTitle: payload.listingTitle,
+        orderId: payload.orderId,
+        recipient: 'BUYER',
+        releasedBy: payload.releasedBy,
+      });
+
+      await this.resend.emails.send({
+        from: process.env.FROM_EMAIL!,
+        to: payload.buyerEmail,
+        subject: buyerTemplate.subject,
+        text: buyerTemplate.text,
+      });
+
+      // Seller email
+      const sellerTemplate = buildFundsReleasedTemplate({
+        listingTitle: payload.listingTitle,
+        orderId: payload.orderId,
+        recipient: 'SELLER',
+        releasedBy: payload.releasedBy,
+      });
+
+      await this.resend.emails.send({
+        from: process.env.FROM_EMAIL!,
+        to: payload.sellerEmail,
+        subject: sellerTemplate.subject,
+        text: sellerTemplate.text,
+      });
+
+    } catch (error) {
+      // 🔕 Never break escrow flow because email failed
+      this.logger.error('Funds released email failed', error);
+    }
   }
 }
