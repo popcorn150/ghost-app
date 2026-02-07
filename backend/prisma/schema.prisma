@@ -14,15 +14,22 @@ datasource db {
  * =======================
  */
 model Profile {
-  id         String        @id @default(cuid())
-  supabaseId String        @unique
+  id         String  @id @default(cuid())
+  supabaseId String  @unique
   email      String
-  username   String?       @unique
-  status     ProfileStatus @default(INCOMPLETE)
+  username   String? @unique
 
-  accounts     Account[]
-  buyerOrders  Order[]   @relation("BuyerOrders")
-  sellerOrders Order[]   @relation("SellerOrders")
+  status       ProfileStatus   @default(INCOMPLETE)
+  riskLevel    SellerRiskLevel @default(NONE)
+  disputeCount Int             @default(0)
+
+  accounts                 Account[]
+  buyerOrders              Order[]             @relation("BuyerOrders")
+  sellerOrders             Order[]             @relation("SellerOrders")
+  buyerCredentialRequests  CredentialRequest[] @relation("BuyerCredentialRequests")
+  sellerCredentialRequests CredentialRequest[] @relation("SellerCredentialRequests")
+  sentMessages             Message[]           @relation("SentMessages")
+  receivedMessages         Message[]           @relation("ReceivedMessages")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -89,6 +96,9 @@ model Order {
 
   escrow Escrow?
 
+  credentialRequests CredentialRequest[] @relation("OrderCredentialRequests")
+  messages           Message[]
+
   buyerProfile  Profile @relation("BuyerOrders", fields: [buyerProfileId], references: [id])
   sellerProfile Profile @relation("SellerOrders", fields: [sellerProfileId], references: [id])
   account       Account @relation(fields: [accountId], references: [id])
@@ -134,4 +144,61 @@ enum EscrowStatus {
   CONFIRMED
   AUTO_RELEASED
   FROZEN
+}
+
+model CredentialRequest {
+  id String @id @default(uuid())
+
+  orderId  String
+  buyerId  String
+  sellerId String
+
+  status CredentialRequestStatus @default(PENDING)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  order  Order   @relation("OrderCredentialRequests", fields: [orderId], references: [id])
+  buyer  Profile @relation("BuyerCredentialRequests", fields: [buyerId], references: [id])
+  seller Profile @relation("SellerCredentialRequests", fields: [sellerId], references: [id])
+}
+
+enum CredentialRequestStatus {
+  PENDING
+  RESPONDED
+  RESOLVED
+  DISPUTED
+  IGNORED
+}
+
+model Message {
+  id String @id @default(uuid())
+
+  orderId    String
+  senderId   String
+  receiverId String
+
+  type    MessageType
+  content String
+
+  credentialRequestId String?
+
+  order    Order   @relation(fields: [orderId], references: [id])
+  sender   Profile @relation("SentMessages", fields: [senderId], references: [id])
+  receiver Profile @relation("ReceivedMessages", fields: [receiverId], references: [id])
+
+  createdAt DateTime @default(now())
+}
+
+enum MessageType {
+  TEXT
+  CREDENTIAL_REQUEST
+  SYSTEM
+}
+
+enum SellerRiskLevel {
+  NONE
+  YELLOW
+  RED
+  BANNED
 }
