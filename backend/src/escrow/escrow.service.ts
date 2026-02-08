@@ -83,4 +83,68 @@ export class EscrowService {
       };
     });
   }
+
+  async contactAdmin(orderId: string, buyerProfileId: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const escrow = await tx.escrow.findUnique({
+        where: { orderId },
+        include: {
+          order: {
+            include: {
+              buyerProfile: true,
+              sellerProfile: true,
+            },
+          },
+        },
+      });
+
+      if (!escrow) throw new NotFoundException('Escrow not found');
+
+      if (escrow.order.buyerProfileId !== buyerProfileId) {
+        throw new ForbiddenException('Only buyer can contact admin about this order');
+      }
+
+      if (escrow.status === 'FROZEN') {
+        throw new BadRequestException('Escrow already under admin review');
+      }
+
+      // 1️⃣ Freeze escrow
+      await tx.escrow.update({
+        where: { id: escrow.id },
+        data: {
+          status: 'FROZEN',
+          expiresAt: null, // stop timer completely
+        },
+      });
+
+      // 2️⃣ Mark latest credential request as disputed
+      await tx.credentialRequest.updateMany({
+        where: {
+          orderId,
+          status: 'PENDING',
+        },
+        data: {
+          status: 'DISPUTED',
+        },
+      });
+
+      // 3️⃣ Create dispute record
+      await tx.dispute.create({
+        data: {
+          orderId,
+          escrowId: escrow.id,
+          openedById: buyerProfileId,
+        },
+      });
+
+      // 4️⃣ Notify admin (email)
+      await this.emailService.sendDisputeAcknowledgedEmail({
+        buyerEmail: escrow.order.buyerProfile.email,
+        sellerEmail: escrow.order.sellerProfile.email,
+        orderId,
+      });
+
+      return { success: true };
+    });
+  }
 }

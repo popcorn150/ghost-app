@@ -31,8 +31,9 @@ model Profile {
   sentMessages             Message[]           @relation("SentMessages")
   receivedMessages         Message[]           @relation("ReceivedMessages")
 
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  disputes  Dispute[]
 
   @@index([supabaseId])
 }
@@ -103,8 +104,9 @@ model Order {
   sellerProfile Profile @relation("SellerOrders", fields: [sellerProfileId], references: [id])
   account       Account @relation(fields: [accountId], references: [id])
 
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  disputes  Dispute[]
 
   @@index([buyerProfileId])
   @@index([sellerProfileId])
@@ -133,10 +135,14 @@ model Escrow {
   credentialsRevealedAt DateTime?
   expiresAt             DateTime?
 
+  paused   Boolean   @default(false)
+  pausedAt DateTime?
+
   order Order @relation(fields: [orderId], references: [id])
 
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  disputes  Dispute[]
 }
 
 enum EscrowStatus {
@@ -201,4 +207,30 @@ enum SellerRiskLevel {
   YELLOW
   RED
   BANNED
+}
+
+model Dispute {
+  id String @id @default(uuid())
+
+  orderId    String
+  escrowId   String
+  openedById String
+
+  reason String?
+  status DisputeStatus @default(OPEN)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  order    Order   @relation(fields: [orderId], references: [id])
+  escrow   Escrow  @relation(fields: [escrowId], references: [id])
+  openedBy Profile @relation(fields: [openedById], references: [id])
+}
+
+enum DisputeStatus {
+  OPEN
+  SELLER_WARNED
+  RESOLVED_BUYER_REFUND
+  RESOLVED_SELLER_RELEASE
+  CLOSED
 }
