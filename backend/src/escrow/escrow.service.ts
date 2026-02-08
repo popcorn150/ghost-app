@@ -93,58 +93,58 @@ export class EscrowService {
             include: {
               buyerProfile: true,
               sellerProfile: true,
+              account: true,
             },
           },
         },
       });
 
-      if (!escrow) throw new NotFoundException('Escrow not found');
+      if (!escrow) {
+        throw new NotFoundException('Escrow not found');
+      }
 
       if (escrow.order.buyerProfileId !== buyerProfileId) {
         throw new ForbiddenException('Only buyer can contact admin about this order');
       }
 
-      if (escrow.status === 'FROZEN') {
+      if (escrow.paused) {
         throw new BadRequestException('Escrow already under admin review');
       }
 
-      // 1️⃣ Freeze escrow
+      // ⛔ PAUSE ESCROW
       await tx.escrow.update({
         where: { id: escrow.id },
         data: {
-          status: 'FROZEN',
-          expiresAt: null, // stop timer completely
+          paused: true,
+          pausedAt: new Date(),
         },
       });
 
-      // 2️⃣ Mark latest credential request as disputed
-      await tx.credentialRequest.updateMany({
-        where: {
-          orderId,
-          status: 'PENDING',
-        },
-        data: {
-          status: 'DISPUTED',
-        },
-      });
-
-      // 3️⃣ Create dispute record
-      await tx.dispute.create({
-        data: {
-          orderId,
-          escrowId: escrow.id,
-          openedById: buyerProfileId,
-        },
-      });
-
-      // 4️⃣ Notify admin (email)
-      await this.emailService.sendDisputeAcknowledgedEmail({
+      // 📨 EMAIL ADMIN
+      await this.emailService.sendAdminDisputeEmail({
+        orderId: escrow.order.id,
         buyerEmail: escrow.order.buyerProfile.email,
         sellerEmail: escrow.order.sellerProfile.email,
-        orderId,
+        listingTitle: escrow.order.account.title,
       });
 
-      return { success: true };
+      // 📨 EMAIL SELLER (24h warning)
+      await this.emailService.sendSellerDisputeWarningEmail({
+        sellerEmail: escrow.order.sellerProfile.email,
+        orderId: escrow.order.id,
+        listingTitle: escrow.order.account.title,
+      });
+
+      // 📨 EMAIL BUYER (reassurance)
+      await this.emailService.sendBuyerCredentialsAvailableEmail(
+        escrow.order.buyerProfile.email,
+        {
+          listingTitle: escrow.order.account.title,
+          orderId: escrow.order.id,
+          expiryHours: 24,
+        });
+
+      return { status: 'ADMIN_CONTACTED' };
     });
   }
 }

@@ -64,6 +64,7 @@ export class EscrowScheduler {
 
           if (!freshEscrow) return;
           if (freshEscrow.status !== 'IN_ESCROW') return;
+          if (freshEscrow.paused) return; // skip if under admin review
 
           // 1️⃣ Update escrow
           await tx.escrow.update({

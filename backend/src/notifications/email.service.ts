@@ -3,6 +3,8 @@ import { Resend } from 'resend';
 import { sellerPurchaseEmail } from './templates/seller-purchase';
 import { buyerCredentialsAvailableEmail } from './templates/buyer-credentials-revealed';
 import { buildFundsReleasedTemplate } from './templates/funds-released';
+import { buildAdminDisputeTemplate } from './templates/admin-dispute-email';
+import { buildSellerDisputeWarningTemplate } from './templates/seller-dispute-warning-email';
 
 @Injectable()
 export class EmailService {
@@ -116,5 +118,24 @@ export class EmailService {
       // 🔕 Never break escrow flow because email failed
       this.logger.error('Funds released email failed', error);
     }
+  }
+
+  async sendAdminDisputeEmail(params: {
+    orderId: string;
+    buyerEmail: string;
+    sellerEmail: string;
+    listingTitle: string;
+  }) {
+    const template = buildAdminDisputeTemplate(params);
+    await this.sendTemplateEmail(process.env.FROM_EMAIL!, template);
+  }
+
+  async sendSellerDisputeWarningEmail(params: {
+    sellerEmail: string;
+    orderId: string;
+    listingTitle: string;
+  }) {
+    const template = buildSellerDisputeWarningTemplate(params);
+    await this.sendTemplateEmail(params.sellerEmail, template);
   }
 }
