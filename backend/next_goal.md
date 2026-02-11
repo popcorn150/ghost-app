@@ -94,7 +94,6 @@ This document summarizes what is already implemented in the backend and the rema
 3. Add rate limiting and audit logs for admin actions.
 
 ## Recommended Immediate Fixes
-- Update `EXPIRY_HOURS` in `backend/src/orders/orders.service.ts` to 24 (or config-based).
 - Decide whether “credentials revealed” is a seller action or automatic and implement it.
 - Start a minimal admin API for dispute resolution to unblock real escrow cases.
 

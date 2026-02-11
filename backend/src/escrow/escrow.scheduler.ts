@@ -32,6 +32,8 @@ export class EscrowScheduler {
       }>[] = await this.prisma.escrow.findMany({
         where: {
           status: 'IN_ESCROW',
+          paused: false,
+          credentialsRevealedAt: { not: null },
           expiresAt: { lte: now },
         },
         include: {
@@ -65,6 +67,9 @@ export class EscrowScheduler {
           if (!freshEscrow) return;
           if (freshEscrow.status !== 'IN_ESCROW') return;
           if (freshEscrow.paused) return; // skip if under admin review
+          if (!freshEscrow.credentialsRevealedAt || !freshEscrow.expiresAt) {
+            return;
+          }
 
           // 1️⃣ Update escrow
           await tx.escrow.update({

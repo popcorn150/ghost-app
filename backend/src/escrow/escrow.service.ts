@@ -6,6 +6,10 @@ import {
 } from '@nestjs/common';
 import { EmailService } from 'src/notifications/email.service';
 import { PrismaService } from 'src/prisma/prisma.service';
+import {
+  computeEscrowExpiry,
+  ESCROW_EXPIRY_HOURS,
+} from './escrow.constants';
 
 @Injectable()
 export class EscrowService {
@@ -13,6 +17,71 @@ export class EscrowService {
     private readonly prisma: PrismaService,
     private readonly emailService: EmailService,
   ) { }
+
+  // SELLER reveals credentials and starts buyer review window
+  async revealCredentials(orderId: string, sellerProfileId: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const escrow = await tx.escrow.findUnique({
+        where: { orderId },
+        include: {
+          order: {
+            include: {
+              buyerProfile: true,
+              account: true,
+            },
+          },
+        },
+      });
+
+      if (!escrow) {
+        throw new NotFoundException('Escrow not found');
+      }
+
+      if (escrow.order.sellerProfileId !== sellerProfileId) {
+        throw new ForbiddenException(
+          'Only seller can reveal credentials for this order',
+        );
+      }
+
+      if (escrow.status !== 'IN_ESCROW') {
+        throw new BadRequestException('Escrow is not in a revealable state');
+      }
+
+      if (escrow.paused) {
+        throw new BadRequestException('Escrow is paused under admin review');
+      }
+
+      if (escrow.credentialsRevealedAt || escrow.expiresAt) {
+        throw new BadRequestException('Credentials already revealed');
+      }
+
+      const revealedAt = new Date();
+      const expiresAt = computeEscrowExpiry(revealedAt);
+
+      await tx.escrow.update({
+        where: { id: escrow.id },
+        data: {
+          credentialsRevealedAt: revealedAt,
+          expiresAt,
+        },
+      });
+
+      await this.emailService.sendBuyerCredentialsAvailableEmail(
+        escrow.order.buyerProfile.email,
+        {
+          listingTitle: escrow.order.account.title,
+          orderId: escrow.order.id,
+          expiryHours: ESCROW_EXPIRY_HOURS,
+        },
+      );
+
+      return {
+        success: true,
+        message: 'Credentials revealed and escrow timer started',
+        expiresAt,
+      };
+    });
+  }
 
   // BUYER confirms everything is good
   async confirmOrder(orderId: string, buyerProfileId: string) {
@@ -41,6 +110,16 @@ export class EscrowService {
       if (escrow.status !== 'IN_ESCROW') {
         throw new BadRequestException(
           'Escrow is not in a confirmable state',
+        );
+      }
+
+      if (escrow.paused) {
+        throw new BadRequestException('Escrow is paused under admin review');
+      }
+
+      if (!escrow.credentialsRevealedAt) {
+        throw new BadRequestException(
+          'Seller must reveal credentials before confirmation',
         );
       }
 
@@ -141,7 +220,7 @@ export class EscrowService {
         {
           listingTitle: escrow.order.account.title,
           orderId: escrow.order.id,
-          expiryHours: 24,
+          expiryHours: ESCROW_EXPIRY_HOURS,
         });
 
       return { status: 'ADMIN_CONTACTED' };

@@ -3,7 +3,6 @@ import { EmailService } from "src/notifications/email.service";
 import { PrismaService } from "src/prisma/prisma.service";
 
 
-const EXPIRY_HOURS = 0.05; // 24hrs later
 @Injectable()
 export class OrdersService {
     constructor(
@@ -36,18 +35,6 @@ export class OrdersService {
             throw new BadRequestException('Seller profile not found');
         }
 
-        const buyerProfile = await this.prisma.profile.findUnique({
-            where: { id: buyerProfileId },
-        });
-
-        if (!buyerProfile) {
-            throw new BadRequestException('Buyer profile not found');
-        }
-
-        const expiresAt = new Date(
-            Date.now() + EXPIRY_HOURS * 60 * 60 * 1000,
-        );
-
         return this.prisma.$transaction(async (tx) => {
             const order = await tx.order.create({
                 data: {
@@ -59,7 +46,6 @@ export class OrdersService {
                     escrow: {
                         create: {
                             status: 'IN_ESCROW',
-                            expiresAt,
                         },
                     },
                 },
@@ -78,15 +64,6 @@ export class OrdersService {
                 {
                     listingTitle: account.title,
                     orderId: order.id,
-                },
-            );
-
-            await this.emailService.sendBuyerCredentialsAvailableEmail(
-                buyerProfile.email,
-                {
-                    listingTitle: account.title,
-                    orderId: order.id,
-                    expiryHours: EXPIRY_HOURS,
                 },
             );
 
