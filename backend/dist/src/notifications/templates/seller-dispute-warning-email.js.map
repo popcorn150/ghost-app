@@ -1,0 +1,1 @@
+{"version":3,"file":"seller-dispute-warning-email.js","sourceRoot":"","sources":["../../../../src/notifications/templates/seller-dispute-warning-email.ts"],"names":[],"mappings":";;AAAA,8EAWC;AAXD,SAAgB,iCAAiC,CAAC,MAIjD;IACG,OAAO;QACH,OAAO,EAAE,0BAA0B,MAAM,CAAC,OAAO,EAAE;QACnD,IAAI,EAAE,+CAA+C,MAAM,CAAC,YAAY,YAAY,MAAM,CAAC,OAAO;;mFAEvB;KAC9E,CAAC;AACN,CAAC"}
