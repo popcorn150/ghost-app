@@ -10,6 +10,7 @@ import {
   computeEscrowExpiry,
   ESCROW_EXPIRY_HOURS,
 } from './escrow.constants';
+import { RevealCredentialsResponseDto } from './dto/reveal-credentials-response.dto';
 
 @Injectable()
 export class EscrowService {
@@ -19,7 +20,10 @@ export class EscrowService {
   ) { }
 
   // SELLER reveals credentials and starts buyer review window
-  async revealCredentials(orderId: string, sellerProfileId: string) {
+  async revealCredentials(
+    orderId: string,
+    sellerProfileId: string,
+  ): Promise<RevealCredentialsResponseDto> {
     return this.prisma.$transaction(async (tx) => {
       const escrow = await tx.escrow.findUnique({
         where: { orderId },
@@ -77,7 +81,10 @@ export class EscrowService {
 
       return {
         success: true,
+        status: 'CREDENTIALS_REVEALED',
         message: 'Credentials revealed and escrow timer started',
+        orderId: escrow.order.id,
+        revealedAt,
         expiresAt,
       };
     });

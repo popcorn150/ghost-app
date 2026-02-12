@@ -31,7 +31,6 @@ This document summarizes what is already implemented in the backend and the rema
 
 ### Payment Flow
 - Payment is simulated; orders are created as `PAID` immediately.
-- `EXPIRY_HOURS` is set to `0.05` (3 minutes) but comment says 24 hours. (`backend/src/orders/orders.service.ts`)
 
 ### Escrow State Coverage
 - Escrow enum includes `FROZEN`, but it is not used.
@@ -50,13 +49,6 @@ This document summarizes what is already implemented in the backend and the rema
    - Move `account.status` to `IN_ESCROW` after payment is verified.
 3. Add webhook handler to confirm payment and transition order to `PAID`.
 4. Update email triggers to run after real payment confirmation.
-
-### 2) Fix Escrow Timing and Reveal Step
-1. Set `EXPIRY_HOURS` to 24 or drive it from config.
-2. Add explicit “credentials revealed” event:
-   - Store `credentialsRevealedAt` when seller reveals.
-   - Only start expiry timer after reveal.
-3. Decide who reveals credentials (seller action or auto-unlock) and create the endpoint.
 
 ### 3) Complete Admin / Dispute Workflow
 1. Add admin API endpoints:

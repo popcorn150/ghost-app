@@ -1,5 +1,7 @@
 import { Controller, Param, Post, Req, UseGuards } from '@nestjs/common';
+import type { Request } from 'express';
 import { SupabaseAuthGuard } from 'src/auth/guards/supabase-auth.guard';
+import { RevealCredentialsResponseDto } from './dto/reveal-credentials-response.dto';
 import { EscrowService } from './escrow.service';
 
 @Controller('escrow')
@@ -9,8 +11,11 @@ export class EscrowController {
 
   // Seller action
   @Post(':orderId/reveal-credentials')
-  revealCredentials(@Req() req, @Param('orderId') orderId: string) {
-    return this.escrowService.revealCredentials(orderId, req.profile.id);
+  revealCredentials(
+    @Req() req: Request,
+    @Param('orderId') orderId: string,
+  ): Promise<RevealCredentialsResponseDto> {
+    return this.escrowService.revealCredentials(orderId, req.profile!.id);
   }
 
   // Buyer action
