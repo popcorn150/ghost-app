@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import { Request } from 'express';
 import {createClient} from '@supabase/supabase-js';
-import { ProfileService } from 'src/profile/profile.service';
+import { ProfileService } from '../../profile/profile.service';
 
 @Injectable()
 export class SupabaseAuthGuard implements CanActivate {
