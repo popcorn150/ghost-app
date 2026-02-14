@@ -1,5 +1,5 @@
 import { Body, Controller, Param, Post, Req, UseGuards } from "@nestjs/common";
-import { SupabaseAuthGuard } from "src/auth/guards/supabase-auth.guard";
+import { SupabaseAuthGuard } from "../auth/guards/supabase-auth.guard";
 import { CredentialRequestsService } from "./credential-requests.service";
 
 @Controller('credential-requests')

@@ -4,8 +4,8 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { EmailService } from 'src/notifications/email.service';
-import { PrismaService } from 'src/prisma/prisma.service';
+import { EmailService } from '../notifications/email.service';
+import { PrismaService } from '../prisma/prisma.service';
 import {
   computeEscrowExpiry,
   ESCROW_EXPIRY_HOURS,

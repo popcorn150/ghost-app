@@ -8,9 +8,9 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import type { Request } from 'express';
-import { Public } from 'src/auth/decorators/public.decorator';
+import { Public } from '../auth/decorators/public.decorator';
 import { OrdersService } from "./orders.service";
-import { SupabaseAuthGuard } from "src/auth/guards/supabase-auth.guard";
+import { SupabaseAuthGuard } from "../auth/guards/supabase-auth.guard";
 import { CreateOrderDto } from "./dto/create-order.dto";
 
 @Controller('orders')

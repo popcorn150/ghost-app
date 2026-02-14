@@ -5,8 +5,8 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { createHmac, timingSafeEqual } from 'crypto';
-import { EmailService } from 'src/notifications/email.service';
-import { PrismaService } from 'src/prisma/prisma.service';
+import { EmailService } from '../notifications/email.service';
+import { PrismaService } from '../prisma/prisma.service';
 
 interface PaystackInitializeResponse {
   status: boolean;

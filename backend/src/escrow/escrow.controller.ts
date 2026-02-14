@@ -1,6 +1,6 @@
 import { Controller, Param, Post, Req, UseGuards } from '@nestjs/common';
 import type { Request } from 'express';
-import { SupabaseAuthGuard } from 'src/auth/guards/supabase-auth.guard';
+import { SupabaseAuthGuard } from '../auth/guards/supabase-auth.guard';
 import { RevealCredentialsResponseDto } from './dto/reveal-credentials-response.dto';
 import { EscrowService } from './escrow.service';
 

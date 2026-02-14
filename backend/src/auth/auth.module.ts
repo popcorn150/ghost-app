@@ -1,6 +1,6 @@
 import { Module } from "@nestjs/common";
 import { AuthController } from "./auth.controller";
-import { ProfileModule } from "src/profile/profile.module";
+import { ProfileModule } from "../profile/profile.module";
 import { SupabaseAuthGuard } from "./guards/supabase-auth.guard";
 
 @Module({

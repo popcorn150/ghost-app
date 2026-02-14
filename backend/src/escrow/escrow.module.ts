@@ -1,11 +1,11 @@
 import { Module } from '@nestjs/common';
-import { PrismaModule } from 'src/prisma/prisma.module';
-import { ProfileModule } from 'src/profile/profile.module';
+import { PrismaModule } from '../prisma/prisma.module';
+import { ProfileModule } from '../profile/profile.module';
 import { EscrowService } from './escrow.service';
 import { EscrowController } from './escrow.controller';
 import { ScheduleModule } from '@nestjs/schedule';
 import { EscrowScheduler } from './escrow.scheduler';
-import { PrismaService } from 'src/prisma/prisma.service';
+import { PrismaService } from '../prisma/prisma.service';
 
 @Module({
   imports: [PrismaModule, ProfileModule, ScheduleModule.forRoot()],

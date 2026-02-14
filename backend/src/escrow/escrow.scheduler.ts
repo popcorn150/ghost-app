@@ -1,8 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { Prisma } from '@prisma/client';
-import { EmailService } from 'src/notifications/email.service';
-import { PrismaService } from 'src/prisma/prisma.service';
+import { EmailService } from '../notifications/email.service';
+import { PrismaService } from '../prisma/prisma.service';
 
 @Injectable()
 export class EscrowScheduler {
