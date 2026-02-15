@@ -11,6 +11,7 @@ import { SupabaseAuthGuard } from './auth/supabase-auth.guard';
 import { EscrowModule } from './escrow/escrow.module';
 import { ScheduleModule } from '@nestjs/schedule';
 import { NotificationsModule } from './notifications/notifications.module';
+import { AdminDisputesModule } from './admin-disputes/admin-disputes.module';
 
 @Module({
   imports: [
@@ -23,6 +24,7 @@ import { NotificationsModule } from './notifications/notifications.module';
     ScheduleModule.forRoot(),
     EscrowModule,
     NotificationsModule,
+    AdminDisputesModule,
   ],
   providers: [
     {

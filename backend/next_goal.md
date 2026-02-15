@@ -42,24 +42,7 @@ This document summarizes what is already implemented in the backend and the rema
 
 ## What’s Left To Do (Step-by-Step)
 
-### 1) Finalize Payment Integration
-1. Add payment provider integration (e.g., Paystack/Stripe) and store payment reference on order/escrow.
-2. Change order creation flow:
-   - Create order with `PENDING_PAYMENT` and escrow with `IN_ESCROW` only after payment confirmation.
-   - Move `account.status` to `IN_ESCROW` after payment is verified.
-3. Add webhook handler to confirm payment and transition order to `PAID`.
-4. Update email triggers to run after real payment confirmation.
 
-### 3) Complete Admin / Dispute Workflow
-1. Add admin API endpoints:
-   - List disputes and escrow pauses.
-   - Resolve dispute (refund buyer or release to seller).
-   - Freeze/unfreeze escrow.
-2. Write service logic to:
-   - Update `Dispute` records.
-   - Set escrow status (`FROZEN`, `CONFIRMED`, or refund path).
-   - Update order + account status correctly.
-3. Add admin notification templates for outcomes.
 
 ### 4) Finish Messaging + Credential Request Flow
 1. Implement `messages` service/controller.
