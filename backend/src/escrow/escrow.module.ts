@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { NotificationsModule } from 'src/notifications/notifications.module';
 import { PrismaModule } from '../prisma/prisma.module';
 import { ProfileModule } from '../profile/profile.module';
 import { EscrowService } from './escrow.service';
@@ -8,8 +9,8 @@ import { EscrowScheduler } from './escrow.scheduler';
 import { PrismaService } from '../prisma/prisma.service';
 
 @Module({
-  imports: [PrismaModule, ProfileModule, ScheduleModule.forRoot()],
+  imports: [NotificationsModule, PrismaModule, ProfileModule, ScheduleModule.forRoot()],
   controllers: [EscrowController],
   providers: [EscrowService, EscrowScheduler, PrismaService],
 })
-export class EscrowModule {}
+export class EscrowModule { }
