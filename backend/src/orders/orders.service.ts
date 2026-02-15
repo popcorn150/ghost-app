@@ -1,10 +1,12 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
 import { createHmac, timingSafeEqual } from 'crypto';
+import { Prisma } from '@prisma/client';
 import { EmailService } from '../notifications/email.service';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -18,12 +20,28 @@ interface PaystackInitializeResponse {
   };
 }
 
+type PaymentWebhookEventDelegate = {
+  create(args: { data: Prisma.PaymentWebhookEventCreateInput }): Promise<{
+    id: string;
+  }>;
+  update(args: {
+    where: { id: string };
+    data: Prisma.PaymentWebhookEventUpdateInput;
+  }): Promise<unknown>;
+};
+
 @Injectable()
 export class OrdersService {
   constructor(
     private prisma: PrismaService,
     private emailService: EmailService,
   ) {}
+
+  private get paymentWebhookEventDelegate(): PaymentWebhookEventDelegate {
+    return (this.prisma as unknown as {
+      paymentWebhookEvent: PaymentWebhookEventDelegate;
+    }).paymentWebhookEvent;
+  }
 
   async initializePayment(buyerProfileId: string, accountId: string) {
     const account = await this.prisma.account.findUnique({
@@ -58,27 +76,49 @@ export class OrdersService {
       throw new BadRequestException('Buyer profile not found');
     }
 
-    const order = await this.prisma.order.create({
-      data: {
-        buyerProfileId,
-        sellerProfileId: account.ownerId,
-        accountId,
-        amount: account.price,
-        status: 'PENDING_PAYMENT',
-      },
-    });
+    let order;
+    try {
+      order = await this.prisma.order.create({
+        data: {
+          buyerProfileId,
+          sellerProfileId: account.ownerId,
+          accountId,
+          amount: account.price,
+          status: 'PENDING_PAYMENT',
+        },
+      });
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        throw new ConflictException(
+          'Another payment is already pending for this account',
+        );
+      }
+      throw error;
+    }
 
     const reference = `ghost_${order.id}_${Date.now()}`;
 
-    const initResponse = await this.callPaystackInitialize({
-      email: buyerProfile.email,
-      amount: order.amount,
-      reference,
-      metadata: {
-        orderId: order.id,
-        accountId,
-      },
-    });
+    let initResponse: PaystackInitializeResponse;
+    try {
+      initResponse = await this.callPaystackInitialize({
+        email: buyerProfile.email,
+        amount: order.amount,
+        reference,
+        metadata: {
+          orderId: order.id,
+          accountId,
+        },
+      });
+    } catch (error) {
+      await this.prisma.order.update({
+        where: { id: order.id },
+        data: { status: 'CANCELLED' },
+      });
+      throw error;
+    }
 
     return {
       success: true,
@@ -113,11 +153,34 @@ export class OrdersService {
     const metadataOrderId = paymentData.metadata?.orderId as string | undefined;
     const orderId = metadataOrderId ?? this.extractOrderIdFromReference(reference);
 
+    const webhookEvent = await this.paymentWebhookEventDelegate.create({
+      data: {
+        provider: 'PAYSTACK',
+        eventType: payload.event,
+        reference,
+        signature,
+        payload,
+        ...(orderId ? { order: { connect: { id: orderId } } } : {}),
+      },
+    });
+
     if (!orderId) {
-      return { received: true, ignored: true, reason: 'missing_order_id' };
+      const result = {
+        received: true,
+        ignored: true,
+        reason: 'missing_order_id',
+      };
+      await this.paymentWebhookEventDelegate.update({
+        where: { id: webhookEvent.id },
+        data: {
+          processed: true,
+          processResult: this.toJsonValue(result),
+        },
+      });
+      return result;
     }
 
-    return this.prisma.$transaction(async (tx) => {
+    const result = await this.prisma.$transaction(async (tx) => {
       const order = await tx.order.findUnique({
         where: { id: orderId },
         include: {
@@ -197,6 +260,16 @@ export class OrdersService {
         orderId,
       };
     });
+
+    await this.paymentWebhookEventDelegate.update({
+      where: { id: webhookEvent.id },
+      data: {
+        processed: true,
+        processResult: this.toJsonValue(result),
+      },
+    });
+
+    return result;
   }
 
   private verifyPaystackSignature(
@@ -281,5 +354,9 @@ export class OrdersService {
     }
 
     return parts[1] ?? null;
+  }
+
+  private toJsonValue(data: unknown): Prisma.InputJsonValue {
+    return JSON.parse(JSON.stringify(data)) as Prisma.InputJsonValue;
   }
 }

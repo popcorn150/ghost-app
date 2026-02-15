@@ -104,9 +104,10 @@ model Order {
   sellerProfile Profile @relation("SellerOrders", fields: [sellerProfileId], references: [id])
   account       Account @relation(fields: [accountId], references: [id])
 
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
-  disputes  Dispute[]
+  createdAt     DateTime              @default(now())
+  updatedAt     DateTime              @updatedAt
+  disputes      Dispute[]
+  webhookEvents PaymentWebhookEvent[]
 
   @@index([buyerProfileId])
   @@index([sellerProfileId])
@@ -233,4 +234,27 @@ enum DisputeStatus {
   RESOLVED_BUYER_REFUND
   RESOLVED_SELLER_RELEASE
   CLOSED
+}
+
+model PaymentWebhookEvent {
+  id String @id @default(cuid())
+
+  provider  String
+  eventType String
+  reference String?
+  orderId   String?
+
+  signature     String?
+  payload       Json
+  processResult Json?
+  processed     Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  order Order? @relation(fields: [orderId], references: [id])
+
+  @@index([provider, eventType, createdAt])
+  @@index([orderId])
+  @@index([reference])
 }
