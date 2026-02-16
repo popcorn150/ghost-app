@@ -91,18 +91,6 @@ This document tracks what is done, what is now in progress, and what remains to 
 
 ## Remaining Work
 
-### 5) Harden Validation + Authorization (In Progress)
-Done now:
-- Global `ValidationPipe` enabled (`whitelist`, `forbidNonWhitelisted`, `transform`).
-- Profile completion now uses DTO validation.
-- Global auth guard now uses the correct Supabase/profile guard with `@Public()` support.
-- `CreateOrderDto` tightened with non-empty validation.
-
-Still to finish:
-- Add DTO/query validation for remaining endpoints with raw params.
-- Add stricter seller/buyer state checks where business-critical.
-- Add request throttling for sensitive routes (auth/admin/dispute).
-
 ### 6) Add Tests and QA Coverage
 - Add unit tests for escrow transitions and payment edge cases.
 - Add e2e flows:
