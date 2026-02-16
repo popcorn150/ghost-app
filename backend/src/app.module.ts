@@ -7,11 +7,13 @@ import { ProfileModule } from './profile/profile.module';
 import { ListingsModule } from './listings/listings.module';
 import { AccountsModule } from './accounts/accounts.module';
 import { OrdersModule } from './orders/orders.module';
-import { SupabaseAuthGuard } from './auth/supabase-auth.guard';
+import { SupabaseAuthGuard } from './auth/guards/supabase-auth.guard';
 import { EscrowModule } from './escrow/escrow.module';
 import { ScheduleModule } from '@nestjs/schedule';
 import { NotificationsModule } from './notifications/notifications.module';
 import { AdminDisputesModule } from './admin-disputes/admin-disputes.module';
+import { MessagesModule } from './messages/messages.module';
+import { CredentialRequestsModule } from './credentials/credential-requests.module';
 
 @Module({
   imports: [
@@ -25,10 +27,12 @@ import { AdminDisputesModule } from './admin-disputes/admin-disputes.module';
     EscrowModule,
     NotificationsModule,
     AdminDisputesModule,
+    MessagesModule,
+    CredentialRequestsModule,
   ],
   providers: [
     {
-      provide: 'APP_GUARD',
+      provide: APP_GUARD,
       useClass: SupabaseAuthGuard,
     },
   ],

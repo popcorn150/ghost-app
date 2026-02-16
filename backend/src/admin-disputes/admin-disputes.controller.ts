@@ -7,10 +7,10 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { DisputeStatus } from '@prisma/client';
 import { Public } from 'src/auth/decorators/public.decorator';
 import { AdminApiKeyGuard } from './admin-api-key.guard';
 import { AdminDisputesService } from './admin-disputes.service';
+import { ListDisputesQueryDto } from './dto/list-disputes-query.dto';
 import { OpenDisputeDto } from './dto/open-dispute.dto';
 import { ResolveDisputeDto } from './dto/resolve-dispute.dto';
 
@@ -21,8 +21,8 @@ export class AdminDisputesController {
   constructor(private readonly adminDisputesService: AdminDisputesService) {}
 
   @Get()
-  list(@Query('status') status?: DisputeStatus) {
-    return this.adminDisputesService.listDisputes(status);
+  list(@Query() query: ListDisputesQueryDto) {
+    return this.adminDisputesService.listDisputes(query.status);
   }
 
   @Post('orders/:orderId/open')

@@ -1,77 +1,121 @@
 # Ghost Backend — Status and Next Steps
 
-This document summarizes what is already implemented in the backend and the remaining steps to complete it.
+This document tracks what is done, what is now in progress, and what remains to complete the backend.
 
-## What’s Done (Current Functionality)
+## Completed So Far
 
-### Core Architecture
-- NestJS app with modular structure and global auth guard. (`backend/src/app.module.ts`)
-- Prisma schema with Profile, Account, Order, Escrow, CredentialRequest, Message, Dispute models. (`backend/prisma/schema.prisma`)
+### 1) Real Payment Integration
+- `POST /orders` now initializes Paystack payment and creates `PENDING_PAYMENT` order.
+- `POST /orders/webhook/paystack` verifies signature and transitions order to `PAID`.
+- Escrow is created only after confirmed payment.
+- Account moves to `IN_ESCROW` only after payment confirmation.
+- Duplicate pending payments per account are blocked with DB unique index.
+- Webhook events are audited in `PaymentWebhookEvent`.
 
-### Authentication + Profiles
-- Supabase JWT auth guard that attaches `req.user` and `req.profile`. (`backend/src/auth/guards/supabase-auth.guard.ts`)
-- Auto-create Profile on first authenticated request.
-- Profile completion endpoint to set username and activate account. (`backend/src/profile/*`)
+### 2) Escrow Timing + Credential Reveal
+- Escrow timer starts only when seller reveals credentials.
+- Added `POST /escrow/:orderId/reveal-credentials`.
+- Buyer confirm is blocked until credentials are revealed.
+- Auto-release only processes revealed escrows with expired timer.
 
-### Accounts + Listings
-- Sellers can create, update (30-minute window), and delete accounts. (`backend/src/accounts/*`)
-- Listings are read-only public views of available accounts. (`backend/src/listings/*`)
+### 3) Admin/Dispute Workflow
+- Added admin endpoints to open, freeze, unfreeze, and resolve disputes.
+- Added admin API key guard (`x-admin-key`, `ADMIN_API_KEY`).
+- Resolution paths implemented:
+  - buyer refund -> order cancelled, account relisted
+  - seller release -> order completed, account sold
+- Added outcome emails for admin resolutions.
 
-### Orders + Escrow (MVP)
-- Order creation simulates payment by setting `status = PAID` and creates escrow in `IN_ESCROW`. (`backend/src/orders/orders.service.ts`)
-- Account is moved to `IN_ESCROW` at purchase time.
-- Buyer can confirm escrow, which completes order and marks account `SOLD`. (`backend/src/escrow/*`)
-- Auto-release job runs every 5 minutes and completes escrow after expiry. (`backend/src/escrow/escrow.scheduler.ts`)
-- Buyer can contact admin to pause escrow and trigger dispute emails. (`backend/src/escrow/escrow.service.ts`)
+### 4) Messaging + Credential Request Flow
+- Implemented messages module:
+  - list messages per order
+  - send message per order
+- Chat gating enforced:
+  - only order buyer/seller
+  - only after credential reveal
+  - blocked for invalid order states
+- Credential requests hardened:
+  - buyer request only after reveal and valid states
+  - duplicate pending request prevention
+  - seller response only for pending/respondable request
 
-### Notifications
-- Email service via Resend with templates for seller purchase, buyer credentials available, funds released, admin dispute, and seller warning. (`backend/src/notifications/*`)
+## API Contract Additions (Frontend Reference)
 
-## What’s Partially Done
+### Payment
+- `POST /orders`
+  - Auth required
+  - Body: `{ "accountId": "..." }`
+  - Returns pending order + Paystack authorization URL/access code/reference
+- `POST /orders/webhook/paystack`
+  - Public route
+  - Requires header: `x-paystack-signature`
 
-### Payment Flow
-- Payment is simulated; orders are created as `PAID` immediately.
+### Escrow
+- `POST /escrow/:orderId/reveal-credentials`
+  - Seller only
+  - Starts timer and returns `revealedAt`, `expiresAt`
+- `POST /escrow/:orderId/confirm`
+  - Buyer only
+  - Requires credentials already revealed
+- `POST /escrow/:orderId/contact-admin`
+  - Buyer only
+  - Pauses escrow and triggers dispute escalation emails
 
-### Escrow State Coverage
-- Escrow enum includes `FROZEN`, but it is not used.
-- Dispute model exists but no admin resolution endpoints exist.
+### Admin Disputes
+- `GET /admin/disputes?status=OPEN|SELLER_WARNED|RESOLVED_BUYER_REFUND|RESOLVED_SELLER_RELEASE|CLOSED`
+  - Header: `x-admin-key`
+- `POST /admin/disputes/orders/:orderId/open`
+  - Header: `x-admin-key`
+  - Body: `{ "openedByProfileId"?: "...", "reason"?: "..." }`
+- `POST /admin/disputes/:disputeId/freeze`
+  - Header: `x-admin-key`
+- `POST /admin/disputes/:disputeId/unfreeze`
+  - Header: `x-admin-key`
+- `POST /admin/disputes/:disputeId/resolve`
+  - Header: `x-admin-key`
+  - Body: `{ "outcome": "BUYER_REFUND" | "SELLER_RELEASE", "note"?: "..." }`
 
-### Messaging + Credential Requests
-- Credential request endpoints exist but no visibility/gating logic connects them to escrow status or chat availability. (`backend/src/credentials/*`, `backend/prisma/schema.prisma`)
-- `messages` module is empty (no implementation). (`backend/src/messages/*`)
+### Messages
+- `GET /messages/:orderId`
+  - Buyer/seller only, gated by reveal
+- `POST /messages/:orderId`
+  - Buyer/seller only, gated by reveal
+  - Body: `{ "content": "..." }`
 
-## What’s Left To Do (Step-by-Step)
+### Credential Requests
+- `POST /credential-requests/:orderId/request`
+  - Buyer only
+  - Body: `{ "message": "..." }`
+- `POST /credential-requests/:requestId/responded`
+  - Seller only
 
+## Remaining Work
 
+### 5) Harden Validation + Authorization (In Progress)
+Done now:
+- Global `ValidationPipe` enabled (`whitelist`, `forbidNonWhitelisted`, `transform`).
+- Profile completion now uses DTO validation.
+- Global auth guard now uses the correct Supabase/profile guard with `@Public()` support.
+- `CreateOrderDto` tightened with non-empty validation.
 
-### 4) Finish Messaging + Credential Request Flow
-1. Implement `messages` service/controller.
-2. Enforce gating rules:
-   - Only allow chat after payment + credential reveal.
-3. Connect credential requests to escrow state:
-   - Allow buyer to request only after reveal.
-   - Allow seller to respond only for active order.
-4. Add message list endpoints per order.
-
-### 5) Harden Validation + Authorization
-1. Add DTO validation everywhere (currently only `CreateOrderDto` uses class-validator).
-2. Enforce ownership checks across all endpoints (some are present, but not consistent).
-3. Add checks for profile status on all seller actions.
+Still to finish:
+- Add DTO/query validation for remaining endpoints with raw params.
+- Add stricter seller/buyer state checks where business-critical.
+- Add request throttling for sensitive routes (auth/admin/dispute).
 
 ### 6) Add Tests and QA Coverage
-1. Unit tests for escrow transitions, order creation, disputes.
-2. E2E tests for main flows (buy, confirm, auto-release, dispute).
-3. Test email integration failure handling.
+- Add unit tests for escrow transitions and payment edge cases.
+- Add e2e flows:
+  - buy -> paid -> reveal -> confirm
+  - buy -> paid -> reveal -> auto-release
+  - dispute open -> resolve refund/release
+- Add tests for webhook signature rejection and idempotency.
 
 ### 7) Production Readiness
-1. Centralize config with `@nestjs/config` for env validation.
-2. Add logging and metrics for escrow state changes.
-3. Add rate limiting and audit logs for admin actions.
+- Centralize env validation with `@nestjs/config` + schema.
+- Add structured logs and metrics for escrow/payment/disputes.
+- Add admin action audit trail endpoints and operational dashboards.
+- Add rate limits on admin and payment webhook routes.
 
-## Recommended Immediate Fixes
-- Decide whether “credentials revealed” is a seller action or automatic and implement it.
-- Start a minimal admin API for dispute resolution to unblock real escrow cases.
-
----
-
-If you want, I can start implementing any of the steps above and open a PR-style change set.
+## Recommended Next Priority
+- Continue and finish `#5` (Validation + Authorization hardening), then proceed to `#6` tests/e2e.

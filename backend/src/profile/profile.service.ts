@@ -22,8 +22,10 @@ export class ProfileService {
   }
 
   async completeProfile(profileId: string, username: string) {
+    const normalizedUsername = username.trim();
+
     const usernameTaken = await this.prisma.profile.findUnique({
-      where: { username },
+      where: { username: normalizedUsername },
     });
 
     if (usernameTaken) {
@@ -33,7 +35,7 @@ export class ProfileService {
     return this.prisma.profile.update({
       where: { id: profileId },
       data: {
-        username,
+        username: normalizedUsername,
         status: 'ACTIVE',
       },
     });

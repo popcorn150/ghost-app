@@ -1,79 +1,143 @@
 import {
+    BadRequestException,
     ForbiddenException,
     Injectable,
     NotFoundException
-} from "@nestjs/common";
-import { PrismaService } from "../prisma/prisma.service";
+} from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service';
 
 @Injectable()
 export class CredentialRequestsService {
-    constructor(private prisma: PrismaService) { }
+    constructor(private prisma: PrismaService) {}
 
     // Buyer requests additional credentials
-    async requestAdditionalCredentials(
-        buyerProfileId: string,
-        orderId: string,
-        message: string,
-    ) {
-        const order = await this.prisma.order.findUnique({
-            where: { id: orderId },
-            include: {
-                sellerProfile: true,
-                buyerProfile: true,
-            },
-        });
+  async requestAdditionalCredentials(
+    buyerProfileId: string,
+    orderId: string,
+    message: string,
+  ) {
+    const order = await this.prisma.order.findUnique({
+      where: { id: orderId },
+      include: {
+        sellerProfile: true,
+        buyerProfile: true,
+        escrow: true,
+      },
+    });
 
-        if (!order) throw new NotFoundException('Order not found');
+    if (!order) throw new NotFoundException('Order not found');
 
-        if (order.buyerProfileId !== buyerProfileId) {
-            throw new ForbiddenException('Not your order');
-        }
-
-        return this.prisma.$transaction(async (tx) => {
-            const credentialRequest = await tx.credentialRequest.create({
-                data: {
-                    orderId,
-                    buyerId: order.buyerProfileId,
-                    sellerId: order.sellerProfileId,
-                    status: 'PENDING',
-                },
-            });
-
-            await tx.message.create({
-                data: {
-                    orderId,
-                    senderId: order.buyerProfileId,
-                    receiverId: order.sellerProfileId,
-                    type: 'CREDENTIAL_REQUEST',
-                    content: message,
-                    credentialRequestId: credentialRequest.id,
-                },
-            });
-
-            return credentialRequest;
-        });
+    if (order.buyerProfileId !== buyerProfileId) {
+      throw new ForbiddenException('Not your order');
     }
+
+    if (!order.escrow || !order.escrow.credentialsRevealedAt) {
+      throw new BadRequestException(
+        'Credential requests are available only after credential reveal',
+      );
+    }
+
+    if (!['PAID', 'DISPUTED'].includes(order.status)) {
+      throw new BadRequestException(
+        'Credential requests are not available for this order status',
+      );
+    }
+
+    const cleanedMessage = message.trim();
+    if (!cleanedMessage) {
+      throw new BadRequestException('Message cannot be empty');
+    }
+
+    const pendingRequest = await this.prisma.credentialRequest.findFirst({
+      where: {
+        orderId,
+        status: 'PENDING',
+      },
+    });
+
+    if (pendingRequest) {
+      throw new BadRequestException(
+        'You already have a pending credential request for this order',
+      );
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      const credentialRequest = await tx.credentialRequest.create({
+        data: {
+          orderId,
+          buyerId: order.buyerProfileId,
+          sellerId: order.sellerProfileId,
+          status: 'PENDING',
+        },
+      });
+
+      await tx.message.create({
+        data: {
+          orderId,
+          senderId: order.buyerProfileId,
+          receiverId: order.sellerProfileId,
+          type: 'CREDENTIAL_REQUEST',
+          content: cleanedMessage,
+          credentialRequestId: credentialRequest.id,
+        },
+      });
+
+      return credentialRequest;
+    });
+  }
 
     // Seller marks request as responded
-    async markAsResponded(
-        sellerProfileId: string,
-        credentialRequestId: string,
-    ) {
-        const request = await this.prisma.credentialRequest.findUnique({
-            where: { id: credentialRequestId },
-        });
+  async markAsResponded(
+    sellerProfileId: string,
+    credentialRequestId: string,
+  ) {
+    const request = await this.prisma.credentialRequest.findUnique({
+      where: { id: credentialRequestId },
+      include: {
+        order: {
+          include: { escrow: true },
+        },
+      },
+    });
 
-        if (!request) throw new NotFoundException('Request not found');
+    if (!request) throw new NotFoundException('Request not found');
 
-        if (request.sellerId !== sellerProfileId) {
-            throw new ForbiddenException('Not your request');
-        }
-
-        return this.prisma.credentialRequest.update({
-            where: { id: credentialRequestId },
-            data: {
-                status: 'RESPONDED',
-            },
-        });
+    if (request.sellerId !== sellerProfileId) {
+      throw new ForbiddenException('Not your request');
     }
+
+    if (request.status !== 'PENDING') {
+      throw new BadRequestException('Request is not pending');
+    }
+
+    if (
+      !request.order.escrow ||
+      !request.order.escrow.credentialsRevealedAt ||
+      !['PAID', 'DISPUTED'].includes(request.order.status)
+    ) {
+      throw new BadRequestException('Order is not in a respondable state');
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.credentialRequest.update({
+        where: { id: credentialRequestId },
+        data: {
+          status: 'RESPONDED',
+        },
+      });
+
+      await tx.message.create({
+        data: {
+          orderId: request.orderId,
+          senderId: request.sellerId,
+          receiverId: request.buyerId,
+          type: 'SYSTEM',
+          content: 'Seller has marked your credential request as responded.',
+          credentialRequestId: request.id,
+        },
+      });
+
+      return updated;
+    });
+  }
 }

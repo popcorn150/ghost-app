@@ -4,8 +4,8 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { DisputeStatus } from '@prisma/client';
-import { EmailService } from 'src/notifications/email.service';
-import { PrismaService } from 'src/prisma/prisma.service';
+import { EmailService } from '../notifications/email.service';
+import { PrismaService } from '../prisma/prisma.service';
 import {
   AdminDisputeResolution,
   ResolveDisputeDto,
