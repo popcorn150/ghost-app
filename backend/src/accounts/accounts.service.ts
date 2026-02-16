@@ -3,6 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateAccountDto } from './dto/create-account.dto';
 import { UpdateAccountDto } from './dto/update-account.dto';
@@ -16,7 +17,12 @@ export class AccountsService {
   create(profileId: string, dto: CreateAccountDto) {
     return this.prisma.account.create({
       data: {
-        ...dto,
+        title: dto.title,
+        description: dto.description,
+        price: dto.price,
+        genre: dto.genre,
+        screenshots: dto.screenshots,
+        credentials: dto.credentials as unknown as Prisma.InputJsonValue,
         ownerId: profileId,
       },
     });

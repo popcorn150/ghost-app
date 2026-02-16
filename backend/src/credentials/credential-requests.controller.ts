@@ -1,6 +1,7 @@
 import { Body, Controller, Param, Post, Req, UseGuards } from '@nestjs/common';
 import type { Request } from 'express';
 import { SupabaseAuthGuard } from '../auth/guards/supabase-auth.guard';
+import { OrderIdParamDto, RequestIdParamDto } from '../common/dto/id-param.dto';
 import { RequestCredentialsDto } from './dto/request-credentials.dto';
 import { CredentialRequestsService } from './credential-requests.service';
 
@@ -12,28 +13,28 @@ export class CredentialRequestsController {
   ) {}
 
     // Buyer
-    @Post(':orderId/request')
+  @Post(':orderId/request')
   request(
     @Req() req: Request,
-    @Param('orderId') orderId: string,
+    @Param() params: OrderIdParamDto,
     @Body() dto: RequestCredentialsDto,
   ) {
     return this.credentialRequestsService.requestAdditionalCredentials(
       req.profile!.id,
-      orderId,
+      params.id,
       dto.message,
     );
   }
 
-    // Seller
-    @Post(':requestId/responded')
+  // Seller
+  @Post(':requestId/responded')
   markResponded(
     @Req() req: Request,
-    @Param('requestId') requestId: string,
+    @Param() params: RequestIdParamDto,
   ) {
     return this.credentialRequestsService.markAsResponded(
       req.profile!.id,
-      requestId,
+      params.id,
     );
   }
 }

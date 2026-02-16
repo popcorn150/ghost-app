@@ -4,13 +4,14 @@ import {
   Delete,
   ForbiddenException,
   Param,
-  Post,
   Patch,
+  Post,
   Req,
   UseGuards,
 } from '@nestjs/common';
 import type { Request } from 'express';
 import { SupabaseAuthGuard } from '../auth/guards/supabase-auth.guard';
+import { AccountIdParamDto } from '../common/dto/id-param.dto';
 import { AccountsService } from './accounts.service';
 import { CreateAccountDto } from './dto/create-account.dto';
 import { UpdateAccountDto } from './dto/update-account.dto';
@@ -32,20 +33,20 @@ export class AccountsController {
   @Patch(':id')
   update(
     @Req() req: Request,
-    @Param('id') accountId: string,
+    @Param() params: AccountIdParamDto,
     @Body() dto: UpdateAccountDto,
   ) {
-    if (!req.profile) {
-      throw new ForbiddenException('Profile not found');
+    if (!req.profile || req.profile.status !== 'ACTIVE') {
+      throw new ForbiddenException('Complete your profile');
     }
-    return this.accountsService.update(req.profile.id, accountId, dto);
+    return this.accountsService.update(req.profile.id, params.id, dto);
   }
 
   @Delete(':id')
-  deleteAccount(@Req() req: Request, @Param('id') id: string) {
-    if (!req.profile) {
-      throw new ForbiddenException('Profile not found');
+  deleteAccount(@Req() req: Request, @Param() params: AccountIdParamDto) {
+    if (!req.profile || req.profile.status !== 'ACTIVE') {
+      throw new ForbiddenException('Complete your profile');
     }
-    return this.accountsService.delete(req.profile.id, id);
+    return this.accountsService.delete(req.profile.id, params.id);
   }
 }
