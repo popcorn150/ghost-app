@@ -8,7 +8,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { DisputeIdParamDto, OrderIdParamDto } from '../common/dto/id-param.dto';
-import { Public } from 'src/auth/decorators/public.decorator';
+import { Public } from '../auth/decorators/public.decorator';
 import { AdminApiKeyGuard } from './admin-api-key.guard';
 import { AdminDisputesService } from './admin-disputes.service';
 import { ListDisputesQueryDto } from './dto/list-disputes-query.dto';

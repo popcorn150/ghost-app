@@ -1,5 +1,6 @@
 import { APP_GUARD } from '@nestjs/core';
 import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
 import { PrismaModule } from './prisma/prisma.module';
 import { HealthController } from './health/health.controller';
 import { AuthModule } from './auth/auth.module';
@@ -14,9 +15,14 @@ import { NotificationsModule } from './notifications/notifications.module';
 import { AdminDisputesModule } from './admin-disputes/admin-disputes.module';
 import { MessagesModule } from './messages/messages.module';
 import { CredentialRequestsModule } from './credentials/credential-requests.module';
+import { validateEnv } from './config/env.validation';
 
 @Module({
   imports: [
+    ConfigModule.forRoot({
+      isGlobal: true,
+      validate: validateEnv,
+    }),
     AccountsModule,
     PrismaModule,
     AuthModule,
