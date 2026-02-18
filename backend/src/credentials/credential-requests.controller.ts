@@ -1,12 +1,10 @@
-import { Body, Controller, Param, Post, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Param, Post, Req } from '@nestjs/common';
 import type { Request } from 'express';
-import { SupabaseAuthGuard } from '../auth/guards/supabase-auth.guard';
 import { OrderIdParamDto, RequestIdParamDto } from '../common/dto/id-param.dto';
 import { RequestCredentialsDto } from './dto/request-credentials.dto';
 import { CredentialRequestsService } from './credential-requests.service';
 
 @Controller('credential-requests')
-@UseGuards(SupabaseAuthGuard)
 export class CredentialRequestsController {
   constructor(
     private readonly credentialRequestsService: CredentialRequestsService,

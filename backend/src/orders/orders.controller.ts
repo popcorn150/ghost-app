@@ -5,11 +5,10 @@ import {
   HttpCode,
   Post,
   Req,
-  UseGuards,
+  UseGuards
 } from '@nestjs/common';
 import type { Request } from 'express';
 import { Public } from '../auth/decorators/public.decorator';
-import { SupabaseAuthGuard } from '../auth/guards/supabase-auth.guard';
 import { RateLimit } from '../common/decorators/rate-limit.decorator';
 import { RateLimitGuard } from '../common/guards/rate-limit.guard';
 import { CreateOrderDto } from './dto/create-order.dto';
@@ -19,7 +18,6 @@ import { OrdersService } from './orders.service';
 export class OrdersController {
   constructor(private readonly ordersService: OrdersService) {}
 
-  @UseGuards(SupabaseAuthGuard)
   @Post()
   create(@Req() req: Request, @Body() dto: CreateOrderDto) {
     return this.ordersService.initializePayment(req.profile!.id, dto.accountId);

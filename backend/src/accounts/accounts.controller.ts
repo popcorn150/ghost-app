@@ -7,17 +7,14 @@ import {
   Patch,
   Post,
   Req,
-  UseGuards,
 } from '@nestjs/common';
 import type { Request } from 'express';
-import { SupabaseAuthGuard } from '../auth/guards/supabase-auth.guard';
 import { AccountIdParamDto } from '../common/dto/id-param.dto';
 import { AccountsService } from './accounts.service';
 import { CreateAccountDto } from './dto/create-account.dto';
 import { UpdateAccountDto } from './dto/update-account.dto';
 
 @Controller('accounts')
-@UseGuards(SupabaseAuthGuard)
 export class AccountsController {
   constructor(private readonly accountsService: AccountsService) {}
 
