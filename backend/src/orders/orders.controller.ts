@@ -10,6 +10,8 @@ import {
 import type { Request } from 'express';
 import { Public } from '../auth/decorators/public.decorator';
 import { SupabaseAuthGuard } from '../auth/guards/supabase-auth.guard';
+import { RateLimit } from '../common/decorators/rate-limit.decorator';
+import { RateLimitGuard } from '../common/guards/rate-limit.guard';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { OrdersService } from './orders.service';
 
@@ -24,6 +26,8 @@ export class OrdersController {
   }
 
   @Public()
+  @UseGuards(RateLimitGuard)
+  @RateLimit({ windowMs: 60_000, max: 30 })
   @HttpCode(200)
   @Post('webhook/paystack')
   webhook(

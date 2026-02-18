@@ -25,6 +25,7 @@ describe('AdminDisputesService.resolveDispute notifications', () => {
       escrow: { update: jest.fn().mockResolvedValue({}) },
       order: { update: jest.fn().mockResolvedValue({}) },
       account: { update: jest.fn().mockResolvedValue({}) },
+      adminAuditLog: { create: jest.fn().mockResolvedValue({}) },
     };
   }
 
@@ -93,6 +94,49 @@ describe('AdminDisputesService.resolveDispute notifications', () => {
       listingTitle: 'Fortnite OG',
       outcome: AdminDisputeResolution.SELLER_RELEASE,
       note: 'release approved',
+    });
+  });
+});
+
+describe('AdminDisputesService.listAuditLogs', () => {
+  it('returns paginated admin audit logs', async () => {
+    const findMany = jest.fn().mockResolvedValue([
+      { id: 'log_1', action: 'DISPUTE_OPENED' },
+    ]);
+    const count = jest.fn().mockResolvedValue(1);
+
+    const prisma = {
+      adminAuditLog: {
+        findMany,
+        count,
+      },
+    } as any;
+
+    const service = new AdminDisputesService(prisma, {} as any);
+
+    const result = await service.listAuditLogs({
+      action: 'DISPUTE_OPENED',
+      page: 1,
+      limit: 20,
+    });
+
+    expect(findMany).toHaveBeenCalledWith({
+      where: { action: 'DISPUTE_OPENED' },
+      orderBy: { createdAt: 'desc' },
+      skip: 0,
+      take: 20,
+    });
+    expect(count).toHaveBeenCalledWith({
+      where: { action: 'DISPUTE_OPENED' },
+    });
+    expect(result).toEqual({
+      items: [{ id: 'log_1', action: 'DISPUTE_OPENED' }],
+      pagination: {
+        page: 1,
+        limit: 20,
+        total: 1,
+        totalPages: 1,
+      },
     });
   });
 });

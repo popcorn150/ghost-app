@@ -1,5 +1,5 @@
 import { APP_GUARD } from '@nestjs/core';
-import { Module } from '@nestjs/common';
+import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { PrismaModule } from './prisma/prisma.module';
 import { HealthController } from './health/health.controller';
@@ -16,6 +16,7 @@ import { AdminDisputesModule } from './admin-disputes/admin-disputes.module';
 import { MessagesModule } from './messages/messages.module';
 import { CredentialRequestsModule } from './credentials/credential-requests.module';
 import { validateEnv } from './config/env.validation';
+import { RequestLoggingMiddleware } from './common/middleware/request-logging.middleware';
 
 @Module({
   imports: [
@@ -44,4 +45,8 @@ import { validateEnv } from './config/env.validation';
   ],
   controllers: [HealthController],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer) {
+    consumer.apply(RequestLoggingMiddleware).forRoutes('*');
+  }
+}

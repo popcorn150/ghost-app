@@ -9,21 +9,30 @@ import {
 } from '@nestjs/common';
 import { DisputeIdParamDto, OrderIdParamDto } from '../common/dto/id-param.dto';
 import { Public } from '../auth/decorators/public.decorator';
+import { RateLimit } from '../common/decorators/rate-limit.decorator';
+import { RateLimitGuard } from '../common/guards/rate-limit.guard';
 import { AdminApiKeyGuard } from './admin-api-key.guard';
 import { AdminDisputesService } from './admin-disputes.service';
+import { ListAdminAuditLogsQueryDto } from './dto/list-admin-audit-logs-query.dto';
 import { ListDisputesQueryDto } from './dto/list-disputes-query.dto';
 import { OpenDisputeDto } from './dto/open-dispute.dto';
 import { ResolveDisputeDto } from './dto/resolve-dispute.dto';
 
 @Public()
 @Controller('admin/disputes')
-@UseGuards(AdminApiKeyGuard)
+@UseGuards(RateLimitGuard, AdminApiKeyGuard)
+@RateLimit({ windowMs: 60_000, max: 20 })
 export class AdminDisputesController {
   constructor(private readonly adminDisputesService: AdminDisputesService) {}
 
   @Get()
   list(@Query() query: ListDisputesQueryDto) {
     return this.adminDisputesService.listDisputes(query.status);
+  }
+
+  @Get('audit-logs')
+  listAuditLogs(@Query() query: ListAdminAuditLogsQueryDto) {
+    return this.adminDisputesService.listAuditLogs(query);
   }
 
   @Post('orders/:orderId/open')

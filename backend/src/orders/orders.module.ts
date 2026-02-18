@@ -1,4 +1,5 @@
 import { Module } from "@nestjs/common";
+import { RateLimitGuard } from "../common/guards/rate-limit.guard";
 import { PrismaModule } from "../prisma/prisma.module";
 import { OrdersController } from "./orders.controller";
 import { OrdersService } from "./orders.service";
@@ -12,6 +13,6 @@ import { NotificationsModule } from "../notifications/notifications.module";
         NotificationsModule,
     ],
     controllers: [OrdersController],
-    providers: [OrdersService],
+    providers: [OrdersService, RateLimitGuard],
 })
 export class OrdersModule {}

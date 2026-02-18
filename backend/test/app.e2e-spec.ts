@@ -218,6 +218,9 @@ describe('Core flows (e2e)', () => {
         return dispute;
       }),
     },
+    adminAuditLog: {
+      create: jest.fn(async ({ data }: any) => ({ id: `audit_${Date.now()}`, ...data })),
+    },
     profile: {
       findUnique: jest.fn(async ({ where }: any) => {
         if (where.id === buyerProfile.id) return { ...buyerProfile };

@@ -223,9 +223,10 @@ model Dispute {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  order    Order   @relation(fields: [orderId], references: [id])
-  escrow   Escrow  @relation(fields: [escrowId], references: [id])
-  openedBy Profile @relation(fields: [openedById], references: [id])
+  order     Order           @relation(fields: [orderId], references: [id])
+  escrow    Escrow          @relation(fields: [escrowId], references: [id])
+  openedBy  Profile         @relation(fields: [openedById], references: [id])
+  auditLogs AdminAuditLog[]
 }
 
 enum DisputeStatus {
@@ -257,4 +258,21 @@ model PaymentWebhookEvent {
   @@index([provider, eventType, createdAt])
   @@index([orderId])
   @@index([reference])
+}
+
+model AdminAuditLog {
+  id String @id @default(cuid())
+
+  action    String
+  disputeId String?
+  orderId   String?
+  details   Json?
+
+  createdAt DateTime @default(now())
+
+  dispute Dispute? @relation(fields: [disputeId], references: [id])
+
+  @@index([action, createdAt])
+  @@index([disputeId])
+  @@index([orderId])
 }

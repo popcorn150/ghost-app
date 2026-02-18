@@ -64,6 +64,9 @@ This document tracks what is done, what is now in progress, and what remains to 
 ### Admin Disputes
 - `GET /admin/disputes?status=OPEN|SELLER_WARNED|RESOLVED_BUYER_REFUND|RESOLVED_SELLER_RELEASE|CLOSED`
   - Header: `x-admin-key`
+- `GET /admin/disputes/audit-logs?action=...&disputeId=...&orderId=...&from=...&to=...&page=1&limit=20`
+  - Header: `x-admin-key`
+  - Returns paginated admin audit history
 - `POST /admin/disputes/orders/:orderId/open`
   - Header: `x-admin-key`
   - Body: `{ "openedByProfileId"?: "...", "reason"?: "..." }`
@@ -91,19 +94,6 @@ This document tracks what is done, what is now in progress, and what remains to 
 
 ## Remaining Work
 
-### 6) Add Tests and QA Coverage
-- Add unit tests for escrow transitions and payment edge cases.
-- Add e2e flows:
-  - buy -> paid -> reveal -> confirm
-  - buy -> paid -> reveal -> auto-release
-  - dispute open -> resolve refund/release
-- Add tests for webhook signature rejection and idempotency.
-
 ### 7) Production Readiness
-- Centralize env validation with `@nestjs/config` + schema.
-- Add structured logs and metrics for escrow/payment/disputes.
-- Add admin action audit trail endpoints and operational dashboards.
-- Add rate limits on admin and payment webhook routes.
-
-## Recommended Next Priority
-- Continue and finish `#5` (Validation + Authorization hardening), then proceed to `#6` tests/e2e.
+- Add operational dashboards/alerts (Render + log provider) for webhook errors, dispute volume, and escrow release failures.
+- Add periodic backup/restore checks for Postgres and secret rotation runbook.

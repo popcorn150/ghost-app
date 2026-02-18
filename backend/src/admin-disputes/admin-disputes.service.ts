@@ -3,9 +3,10 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { DisputeStatus } from '@prisma/client';
+import { DisputeStatus, Prisma } from '@prisma/client';
 import { EmailService } from '../notifications/email.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { ListAdminAuditLogsQueryDto } from './dto/list-admin-audit-logs-query.dto';
 import {
   AdminDisputeResolution,
   ResolveDisputeDto,
@@ -17,6 +18,20 @@ export class AdminDisputesService {
     private readonly prisma: PrismaService,
     private readonly emailService: EmailService,
   ) {}
+
+  private async createAuditLog(
+    tx: unknown,
+    data: Prisma.AdminAuditLogUncheckedCreateInput,
+  ) {
+    const delegate = (
+      tx as {
+        adminAuditLog: {
+          create(args: { data: Prisma.AdminAuditLogUncheckedCreateInput }): Promise<unknown>;
+        };
+      }
+    ).adminAuditLog;
+    await delegate.create({ data });
+  }
 
   async listDisputes(status?: DisputeStatus) {
     return this.prisma.dispute.findMany({
@@ -34,6 +49,46 @@ export class AdminDisputesService {
       },
       orderBy: { createdAt: 'desc' },
     });
+  }
+
+  async listAuditLogs(query: ListAdminAuditLogsQueryDto) {
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 20;
+    const skip = (page - 1) * limit;
+
+    const where: Prisma.AdminAuditLogWhereInput = {
+      ...(query.action ? { action: query.action } : {}),
+      ...(query.disputeId ? { disputeId: query.disputeId } : {}),
+      ...(query.orderId ? { orderId: query.orderId } : {}),
+      ...(query.from || query.to
+        ? {
+            createdAt: {
+              ...(query.from ? { gte: new Date(query.from) } : {}),
+              ...(query.to ? { lte: new Date(query.to) } : {}),
+            },
+          }
+        : {}),
+    };
+
+    const [items, total] = await Promise.all([
+      this.prisma.adminAuditLog.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take: limit,
+      }),
+      this.prisma.adminAuditLog.count({ where }),
+    ]);
+
+    return {
+      items,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+      },
+    };
   }
 
   async openDispute(orderId: string, openedByProfileId?: string, reason?: string) {
@@ -102,6 +157,16 @@ export class AdminDisputesService {
         data: { status: 'DISPUTED' },
       });
 
+      await this.createAuditLog(tx, {
+        action: 'DISPUTE_OPENED',
+        disputeId: dispute.id,
+        orderId: order.id,
+        details: {
+          openedByProfileId: openerId,
+          reason: reason ?? null,
+        },
+      });
+
       return {
         status: 'OPEN',
         disputeId: dispute.id,
@@ -134,6 +199,12 @@ export class AdminDisputesService {
         data: { status: 'DISPUTED' },
       });
 
+      await this.createAuditLog(tx, {
+        action: 'DISPUTE_FROZEN',
+        disputeId,
+        orderId: dispute.orderId,
+      });
+
       return {
         success: true,
         status: 'FROZEN',
@@ -164,6 +235,12 @@ export class AdminDisputesService {
       await tx.order.update({
         where: { id: dispute.orderId },
         data: { status: 'PAID' },
+      });
+
+      await this.createAuditLog(tx, {
+        action: 'DISPUTE_UNFROZEN',
+        disputeId,
+        orderId: dispute.orderId,
       });
 
       return {
@@ -230,6 +307,15 @@ export class AdminDisputesService {
           },
         });
 
+        await this.createAuditLog(tx, {
+          action: 'DISPUTE_RESOLVED_BUYER_REFUND',
+          disputeId: dispute.id,
+          orderId: dispute.order.id,
+          details: {
+            note: dto.note ?? null,
+          },
+        });
+
         return {
           success: true,
           disputeId,
@@ -265,6 +351,15 @@ export class AdminDisputesService {
         data: {
           status: 'RESOLVED_SELLER_RELEASE',
           reason: dto.note ?? dispute.reason,
+        },
+      });
+
+      await this.createAuditLog(tx, {
+        action: 'DISPUTE_RESOLVED_SELLER_RELEASE',
+        disputeId: dispute.id,
+        orderId: dispute.order.id,
+        details: {
+          note: dto.note ?? null,
         },
       });
 
