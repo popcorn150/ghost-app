@@ -1,0 +1,91 @@
+export type ProfileStatus = "INCOMPLETE" | "ACTIVE" | "SUSPENDED";
+
+export type ProfileMe = {
+  id: string;
+  supabaseId: string;
+  email: string;
+  username: string | null;
+  status: ProfileStatus;
+  riskLevel: string;
+  disputeCount: number;
+  createdAt: string;
+  updatedAt: string;
+};
+
+function apiBaseUrl() {
+  const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
+
+  if (!baseUrl) {
+    throw new Error("Missing NEXT_PUBLIC_API_BASE_URL");
+  }
+
+  return baseUrl;
+}
+
+export async function fetchMyProfile(accessToken: string): Promise<ProfileMe> {
+  const baseUrl = apiBaseUrl();
+  const endpoint = `${baseUrl}/profile/me`;
+  let response: Response;
+  try {
+    response = await fetch(endpoint, {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+      cache: "no-store",
+    });
+  } catch {
+    throw new Error(
+      `Cannot reach backend at ${baseUrl}. Start backend server and verify NEXT_PUBLIC_API_BASE_URL.`,
+    );
+  }
+
+  if (!response.ok) {
+    if (response.status === 404) {
+      throw new Error(
+        `Profile check failed with 404 at ${endpoint}. Confirm NEXT_PUBLIC_API_BASE_URL points to your backend server.`,
+      );
+    }
+
+    throw new Error(`Profile check failed with status ${response.status}`);
+  }
+
+  return (await response.json()) as ProfileMe;
+}
+
+export async function completeMyProfile(accessToken: string, username: string) {
+  const baseUrl = apiBaseUrl();
+  let response: Response;
+  try {
+    response = await fetch(`${baseUrl}/profile/complete`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify({ username }),
+    });
+  } catch {
+    throw new Error(
+      `Cannot reach backend at ${baseUrl}. Start backend server and verify NEXT_PUBLIC_API_BASE_URL.`,
+    );
+  }
+
+  if (!response.ok) {
+    let message = `Profile completion failed with status ${response.status}`;
+
+    try {
+      const payload = (await response.json()) as { message?: string | string[] };
+      if (Array.isArray(payload.message)) {
+        message = payload.message.join(". ");
+      } else if (payload.message) {
+        message = payload.message;
+      }
+    } catch {
+      // Keep fallback message.
+    }
+
+    throw new Error(message);
+  }
+
+  return (await response.json()) as ProfileMe;
+}
