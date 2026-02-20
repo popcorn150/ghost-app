@@ -1,5 +1,7 @@
 # Ghost Frontend Plan (Draft for Approval)
 
+dev run cmd important! - `npm run dev -- --port 3001`
+
 ## Status
 - This is a planning-only document.
 - No frontend code should be generated until you approve this stack and flow.

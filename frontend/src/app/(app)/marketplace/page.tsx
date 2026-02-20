@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { FaCompass, FaSearch } from "react-icons/fa";
 import { fetchListings, formatListingPrice, type Listing } from "@/lib/api/listings";
+import { getSupabaseClient } from "@/lib/supabase/client";
+import { useRouter } from "next/navigation";
 
 export const dynamic = "force-dynamic";
 
@@ -13,13 +15,24 @@ export default function MarketplacePage() {
   const [genre, setGenre] = useState("all");
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const router = useRouter();
 
   useEffect(() => {
     let mounted = true;
 
     const load = async () => {
       try {
-        const data = await fetchListings();
+        const supabase = getSupabaseClient();
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+
+        if (!session?.access_token) {
+          router.replace("/login");
+          return;
+        }
+
+        const data = await fetchListings(session.access_token);
 
         if (mounted) {
           setListings(data);
@@ -40,7 +53,7 @@ export default function MarketplacePage() {
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [router]);
 
   const genres = useMemo(() => {
     const values = new Set(listings.map((item) => item.genre).filter(Boolean));
@@ -79,10 +92,10 @@ export default function MarketplacePage() {
 
           <div className="flex items-center gap-3">
             <Link
-              href="/login"
+              href="/sell"
               className="rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-sm text-foreground hover:bg-white/10"
             >
-              Sign In
+              Sell Account
             </Link>
             <Link
               href="/dashboard"

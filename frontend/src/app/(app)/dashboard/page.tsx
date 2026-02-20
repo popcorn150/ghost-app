@@ -112,6 +112,12 @@ export default function DashboardPage() {
             <p className="text-sm text-muted-foreground">
               Create, edit, and control listing visibility from your private dashboard.
             </p>
+            <Link
+              href="/sell"
+              className="mt-4 inline-flex rounded-xl bg-primary px-3 py-2 text-xs font-medium text-primary-foreground hover:brightness-110"
+            >
+              Create Listing
+            </Link>
           </article>
 
           <article className="rounded-2xl border border-white/10 bg-background/55 p-5">

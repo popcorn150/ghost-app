@@ -21,13 +21,22 @@ function apiBaseUrl() {
   return baseUrl;
 }
 
-export async function fetchListings(): Promise<Listing[]> {
+function authHeaders(accessToken: string) {
+  return {
+    Authorization: `Bearer ${accessToken}`,
+  };
+}
+
+export async function fetchListings(accessToken: string): Promise<Listing[]> {
   const baseUrl = apiBaseUrl();
   const endpoint = `${baseUrl}/listings`;
 
   let response: Response;
   try {
-    response = await fetch(endpoint, { cache: "no-store" });
+    response = await fetch(endpoint, {
+      cache: "no-store",
+      headers: authHeaders(accessToken),
+    });
   } catch {
     throw new Error(
       `Cannot reach backend at ${baseUrl}. Start backend server or verify NEXT_PUBLIC_API_BASE_URL.`,
@@ -35,19 +44,25 @@ export async function fetchListings(): Promise<Listing[]> {
   }
 
   if (!response.ok) {
+    if (response.status === 403) {
+      throw new Error("Unauthorized listings request (403). Please sign in again.");
+    }
     throw new Error(`Failed to load listings (${response.status})`);
   }
 
   return (await response.json()) as Listing[];
 }
 
-export async function fetchListingById(id: string): Promise<Listing> {
+export async function fetchListingById(id: string, accessToken: string): Promise<Listing> {
   const baseUrl = apiBaseUrl();
   const endpoint = `${baseUrl}/listings/${id}`;
 
   let response: Response;
   try {
-    response = await fetch(endpoint, { cache: "no-store" });
+    response = await fetch(endpoint, {
+      cache: "no-store",
+      headers: authHeaders(accessToken),
+    });
   } catch {
     throw new Error(
       `Cannot reach backend at ${baseUrl}. Start backend server or verify NEXT_PUBLIC_API_BASE_URL.`,
@@ -55,6 +70,9 @@ export async function fetchListingById(id: string): Promise<Listing> {
   }
 
   if (!response.ok) {
+    if (response.status === 403) {
+      throw new Error("Unauthorized listing request (403). Please sign in again.");
+    }
     if (response.status === 404) {
       throw new Error("Listing not found.");
     }

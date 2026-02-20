@@ -5,12 +5,15 @@ import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { FaArrowLeft, FaShoppingCart } from "react-icons/fa";
 import { fetchListingById, formatListingPrice, type Listing } from "@/lib/api/listings";
+import { getSupabaseClient } from "@/lib/supabase/client";
+import { useRouter } from "next/navigation";
 
 export const dynamic = "force-dynamic";
 
 export default function ListingDetailsPage() {
   const params = useParams<{ id: string }>();
   const listingId = params.id;
+  const router = useRouter();
 
   const [listing, setListing] = useState<Listing | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -21,7 +24,17 @@ export default function ListingDetailsPage() {
 
     const load = async () => {
       try {
-        const data = await fetchListingById(listingId);
+        const supabase = getSupabaseClient();
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+
+        if (!session?.access_token) {
+          router.replace("/login");
+          return;
+        }
+
+        const data = await fetchListingById(listingId, session.access_token);
 
         if (mounted) {
           setListing(data);
@@ -45,7 +58,7 @@ export default function ListingDetailsPage() {
     return () => {
       mounted = false;
     };
-  }, [listingId]);
+  }, [listingId, router]);
 
   return (
     <main className="mx-auto min-h-screen w-full max-w-6xl px-6 py-10 sm:px-10">
