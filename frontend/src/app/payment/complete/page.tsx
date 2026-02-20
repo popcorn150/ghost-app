@@ -1,22 +1,58 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { FaCheckCircle, FaClock, FaExclamationTriangle } from "react-icons/fa";
+import { getSupabaseClient } from "@/lib/supabase/client";
 
 export const dynamic = "force-dynamic";
 
 export default function PaymentCompletePage() {
-  const searchParams = useSearchParams();
-
-  const reference =
-    searchParams.get("reference") ||
-    searchParams.get("trxref") ||
-    searchParams.get("tx_ref");
-  const status = searchParams.get("status");
+  const router = useRouter();
+  const [hasSession, setHasSession] = useState<boolean | null>(null);
+  const [reference, setReference] = useState<string | null>(null);
+  const [status, setStatus] = useState<string | null>(null);
 
   const isSuccess = status === "success";
   const isPending = status === "pending";
+
+  useEffect(() => {
+    let mounted = true;
+
+    const bootstrap = async () => {
+      const supabase = getSupabaseClient();
+      const params = new URLSearchParams(window.location.search);
+      if (mounted) {
+        setReference(
+          params.get("reference") || params.get("trxref") || params.get("tx_ref"),
+        );
+        setStatus(params.get("status"));
+      }
+
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
+      if (!mounted) {
+        return;
+      }
+
+      setHasSession(Boolean(session));
+
+      if (session && (isSuccess || isPending)) {
+        window.setTimeout(() => {
+          router.replace("/dashboard");
+        }, 900);
+      }
+    };
+
+    bootstrap();
+
+    return () => {
+      mounted = false;
+    };
+  }, [isPending, isSuccess, router]);
 
   return (
     <main className="mx-auto min-h-screen w-full max-w-3xl px-6 py-12 sm:px-10">
@@ -46,6 +82,12 @@ export default function PaymentCompletePage() {
           <p className="text-sm text-muted-foreground">
             We received your return from Paystack. Final order/escrow state is confirmed by webhook.
           </p>
+
+          {hasSession === false ? (
+            <p className="mt-3 text-xs text-amber-300">
+              Session not found on this browser. Sign in again to continue.
+            </p>
+          ) : null}
 
           {reference ? (
             <p className="mt-3 text-xs text-foreground/80">
