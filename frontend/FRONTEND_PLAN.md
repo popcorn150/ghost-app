@@ -1,143 +1,76 @@
-# Ghost Frontend Plan (Draft for Approval)
+# Ghost Frontend Plan (Live Roadmap)
 
-dev run cmd important! - `npm run dev -- --port 3001`
+Dev run command:
+- `npm run dev -- --port 3001`
 
-## Status
-- This is a planning-only document.
-- No frontend code should be generated until you approve this stack and flow.
-- Approved by user on February 18, 2026 with auth scope adjustments below.
+## 1. Project Direction
+- Product model:
+  - Marketplace: shared/public for authenticated users.
+  - Dashboard: private per authenticated user.
+- Auth model:
+  - Google OAuth only (Supabase).
+  - No email/password, no forgot/reset password.
+- Theme direction:
+  - Current functional theme approved.
+  - Steam-like marketplace visual polish scheduled as a dedicated later phase.
 
-## Proposed Build Order
-1. Project bootstrap and base architecture
-2. Design system foundations (tokens, typography, spacing, reusable primitives)
-3. Public landing page
-4. Authentication flow (Google OAuth only)
-5. Onboarding/profile completion flow
-6. Authenticated app shell (navbar/sidebar/mobile nav)
-7. Homepage/dashboard
-8. Core marketplace flows (listings, listing details, create listing)
-9. Order/escrow flows
-10. Messages/inbox
-11. Notifications and UX polish (loading/skeletons/empty states/errors)
-12. QA pass, performance optimization, accessibility checks
+## 2. Progress Tracker
 
-## Tech Stack (Proposed)
+### Completed
+- [x] Frontend scaffold (Next.js + TypeScript + Tailwind + shadcn)
+- [x] Theme foundation + typography baseline
+- [x] Google OAuth auth flow
+- [x] Session guard + onboarding/profile completion
+- [x] Protected routing for dashboard + marketplace
+- [x] Marketplace listing feed (`/marketplace`)
+- [x] Listing detail page (`/marketplace/[id]`)
+- [x] Seller create listing flow (`/sell`)
+- [x] Screenshot upload switched to Supabase Storage URLs
 
-### Core (Required by you)
-- Next.js (App Router)
-- TypeScript
-- Tailwind CSS
-- React Icons
-- Supabase Auth (Google OAuth)
+### In Progress
+- [ ] Stabilize listing image upload path/policies (final pass with your bucket rules)
 
-### Animation Library (Recommended)
-- Framer Motion
-- Why: mature ecosystem, smooth page/element transitions, good with Next.js App Router
+### Pending
+- [ ] Purchase flow from listing detail (`POST /orders`)
+- [ ] Payment redirect + return state handling
+- [ ] Seller "My Listings" management (view own listings)
+- [ ] Edit/Delete listing actions (backend `PATCH/DELETE`)
+- [ ] Basic order history for buyer/seller
+- [ ] Escrow actions UI (reveal credentials/confirm/contact admin)
+- [ ] Messaging flow (`/messages/:orderId`)
+- [ ] Steam-style marketplace visual pass
+- [ ] QA hardening (errors/empty states/loading states/accessibility)
 
-### Component Library (Recommended)
-- shadcn/ui (with Radix UI primitives)
-- Why: production-quality accessible primitives, highly customizable, avoids heavy pre-styled lock-in
+## 3. Next Execution Order (Recommended)
+1. Purchase initialization from listing detail
+2. Payment return UX + order status handling
+3. My Listings page + edit/delete controls
+4. Orders overview page
+5. Escrow core actions pages
+6. Messaging/inbox
+7. Steam-marketplace UI polish pass
+8. Final QA + bugfix + release checklist
 
-## Dependency List (Initial)
+## 4. Immediate Next Task (Current)
+- Implement **Purchase Flow v1**:
+  - Add "Buy now" action on listing detail.
+  - Call backend `POST /orders` with selected listing/account.
+  - Redirect user to payment authorization URL.
+  - Add clear loading + error states.
 
-### Runtime dependencies
-- `next`
-- `react`
-- `react-dom`
-- `react-icons`
-- `framer-motion`
-- `@supabase/supabase-js`
-- `@tanstack/react-query`
-- `axios`
-- `zod`
-- `react-hook-form`
-- `@hookform/resolvers`
-- `zustand`
-- `sonner` (toast notifications)
-- `date-fns`
-- `clsx`
-- `tailwind-merge`
-- `class-variance-authority`
-- `lucide-react` (optional secondary icon set used by shadcn)
+## 5. Technical Notes
+- Keep all protected backend API calls authenticated with Supabase access token.
+- Keep uploads going through Supabase Storage and store only resulting URLs in backend.
+- Continue mobile-first responsive behavior on every new page.
 
-### shadcn/radix dependencies (added as needed per component)
-- `@radix-ui/react-dialog`
-- `@radix-ui/react-dropdown-menu`
-- `@radix-ui/react-select`
-- `@radix-ui/react-tabs`
-- `@radix-ui/react-tooltip`
-- `@radix-ui/react-avatar`
-- `@radix-ui/react-label`
-- `@radix-ui/react-slot`
+## 6. Environment Checklist
+Frontend (`frontend/.env.local`):
+- `NEXT_PUBLIC_SUPABASE_URL`
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+- `NEXT_PUBLIC_SUPABASE_STORAGE_BUCKET`
+- `NEXT_PUBLIC_API_BASE_URL`
+- `NEXT_PUBLIC_APP_URL`
 
-### Dev dependencies
-- `typescript`
-- `tailwindcss`
-- `postcss`
-- `autoprefixer`
-- `eslint`
-- `eslint-config-next`
-- `prettier`
-- `prettier-plugin-tailwindcss`
-- `@types/node`
-- `@types/react`
-- `@types/react-dom`
-
-## Architecture Decisions (Draft)
-- Routing: Next.js App Router with route groups for `(public)` and `(app)`.
-- State: React Query for server state, Zustand for light client/global UI state.
-- Forms: React Hook Form + Zod for validation and typed schemas.
-- API Layer: typed service layer per domain (`auth`, `listings`, `orders`, etc.).
-- Styling: Tailwind utility-first + shared component variants via `cva`.
-- UI System: shadcn components customized to a unique Ghost visual identity.
-- Animations: Framer Motion for page transitions and key interaction moments only.
-- Auth model: Supabase Google OAuth flow aligned with `backend/src/auth/auth-test/index.html`.
-- Session handling: persist session and auto-refresh token in frontend auth client.
-
-## Folder Structure (Planned)
-```txt
-frontend/
-  src/
-    app/
-      (public)/
-      (auth)/
-      (app)/
-    components/
-      ui/
-      shared/
-      marketing/
-    features/
-      auth/
-      listings/
-      orders/
-      messages/
-      profile/
-    lib/
-      api/
-      utils/
-      validations/
-    store/
-    styles/
-```
-
-## UI/UX Direction (Initial)
-- Not using generic boilerplate visuals.
-- Build a distinctive brand style with custom typography, spacing rhythm, gradients/textures, and purposeful motion.
-- Mobile-first responsive behavior from day one.
-
-## Open Items for Your Approval
-1. `Framer Motion`: Approved
-2. `shadcn/ui + Radix`: Approved
-3. Auth order: Build auth early unless it blocks speed; fallback is base pages first
-4. Build order flexibility: landing page is optional to start first
-
-## Auth Scope (Confirmed)
-- No email/password auth.
-- No forgot/reset password flow.
-- Use Google OAuth login/logout session model from `backend/src/auth/auth-test/index.html`.
-
-## After Approval
-- Step 1: scaffold a `frontend` Next.js app with TypeScript + Tailwind.
-- Step 2: initialize shadcn and base UI primitives.
-- Step 3: implement Auth flow (Google OAuth) and protected app shell baseline.
-- Step 4: implement core app pages (dashboard/listings/orders/messages), then landing page polish.
+Backend must allow:
+- CORS for frontend origin
+- Payload size enough for non-image metadata only (images now in storage)

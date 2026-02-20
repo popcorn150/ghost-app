@@ -4,23 +4,23 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { ChangeEvent } from "react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
 import { z } from "zod";
 import { createAccount } from "@/lib/api/accounts";
 import { getSupabaseClient } from "@/lib/supabase/client";
+import { uploadListingScreenshot } from "@/lib/supabase/storage";
 
 export const dynamic = "force-dynamic";
 
 const MAX_SCREENSHOTS = 10;
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024;
-const MAX_SCREENSHOT_WIDTH = 1600;
-const IMAGE_QUALITY = 0.82;
 
 type UploadedScreenshot = {
   id: string;
   name: string;
-  dataUrl: string;
+  file: File;
+  previewUrl: string;
 };
 
 const credentialSchema = z.object({
@@ -37,44 +37,6 @@ const sellSchema = z.object({
 });
 
 type SellFormValues = z.infer<typeof sellSchema>;
-
-function compressImageToDataUrl(file: File) {
-  return new Promise<string>((resolve, reject) => {
-    const image = new Image();
-    const objectUrl = URL.createObjectURL(file);
-
-    image.onload = () => {
-      const { width, height } = image;
-
-      const ratio = width > MAX_SCREENSHOT_WIDTH ? MAX_SCREENSHOT_WIDTH / width : 1;
-      const targetWidth = Math.round(width * ratio);
-      const targetHeight = Math.round(height * ratio);
-
-      const canvas = document.createElement("canvas");
-      canvas.width = targetWidth;
-      canvas.height = targetHeight;
-
-      const context = canvas.getContext("2d");
-      if (!context) {
-        URL.revokeObjectURL(objectUrl);
-        reject(new Error("Failed to process screenshot file."));
-        return;
-      }
-
-      context.drawImage(image, 0, 0, targetWidth, targetHeight);
-      const dataUrl = canvas.toDataURL("image/jpeg", IMAGE_QUALITY);
-      URL.revokeObjectURL(objectUrl);
-      resolve(dataUrl);
-    };
-
-    image.onerror = () => {
-      URL.revokeObjectURL(objectUrl);
-      reject(new Error("Failed to read screenshot file."));
-    };
-
-    image.src = objectUrl;
-  });
-}
 
 export default function SellPage() {
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -98,7 +60,13 @@ export default function SellPage() {
     name: "credentials",
   });
 
-  const handleScreenshotUpload = async (event: ChangeEvent<HTMLInputElement>) => {
+  useEffect(() => {
+    return () => {
+      uploadedScreenshots.forEach((shot) => URL.revokeObjectURL(shot.previewUrl));
+    };
+  }, [uploadedScreenshots]);
+
+  const handleScreenshotUpload = (event: ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(event.target.files ?? []);
 
     if (files.length === 0) {
@@ -127,25 +95,25 @@ export default function SellPage() {
       }
     }
 
-    try {
-      const next = await Promise.all(
-        files.map(async (file) => ({
-          id: crypto.randomUUID(),
-          name: file.name,
-          dataUrl: await compressImageToDataUrl(file),
-        })),
-      );
+    const next = files.map((file) => ({
+      id: crypto.randomUUID(),
+      name: file.name,
+      file,
+      previewUrl: URL.createObjectURL(file),
+    }));
 
-      setUploadedScreenshots((prev) => [...prev, ...next]);
-    } catch (error) {
-      setScreenshotError(error instanceof Error ? error.message : "Failed to process screenshot.");
-    } finally {
-      event.target.value = "";
-    }
+    setUploadedScreenshots((prev) => [...prev, ...next]);
+    event.target.value = "";
   };
 
   const removeScreenshot = (id: string) => {
-    setUploadedScreenshots((prev) => prev.filter((item) => item.id !== id));
+    setUploadedScreenshots((prev) => {
+      const target = prev.find((item) => item.id === id);
+      if (target) {
+        URL.revokeObjectURL(target.previewUrl);
+      }
+      return prev.filter((item) => item.id !== id);
+    });
     setScreenshotError(null);
   };
 
@@ -163,17 +131,21 @@ export default function SellPage() {
         data: { session },
       } = await supabase.auth.getSession();
 
-      if (!session?.access_token) {
+      if (!session?.access_token || !session.user?.id) {
         router.replace("/login");
         return;
       }
+
+      const screenshotUrls = await Promise.all(
+        uploadedScreenshots.map((item) => uploadListingScreenshot(item.file, session.user.id)),
+      );
 
       const created = await createAccount(session.access_token, {
         title: values.title,
         description: values.description,
         price: values.priceNaira * 100,
         genre: values.genre,
-        screenshots: uploadedScreenshots.map((item) => item.dataUrl),
+        screenshots: screenshotUrls,
         credentials: values.credentials.map((item: { label: string; value: string }) => ({
           label: item.label.trim(),
           value: item.value.trim(),
@@ -275,7 +247,7 @@ export default function SellPage() {
             </div>
 
             <p className="text-xs text-muted-foreground">
-              Upload up to {MAX_SCREENSHOTS} images. Max 5MB each (auto-compressed on upload).
+              Upload up to {MAX_SCREENSHOTS} images. Max 5MB each. Images are stored in Supabase Storage.
             </p>
 
             {uploadedScreenshots.length > 0 ? (
@@ -283,7 +255,7 @@ export default function SellPage() {
                 {uploadedScreenshots.map((shot) => (
                   <div key={shot.id} className="overflow-hidden rounded-xl border border-white/10 bg-background/45">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={shot.dataUrl} alt={shot.name} className="h-40 w-full object-cover" />
+                    <img src={shot.previewUrl} alt={shot.name} className="h-40 w-full object-cover" />
                     <div className="flex items-center justify-between gap-3 p-2">
                       <p className="truncate text-xs text-muted-foreground">{shot.name}</p>
                       <button
@@ -375,7 +347,7 @@ export default function SellPage() {
               disabled={form.formState.isSubmitting}
               className="rounded-xl bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-70"
             >
-              {form.formState.isSubmitting ? "Publishing..." : "Publish Listing"}
+              {form.formState.isSubmitting ? "Uploading & Publishing..." : "Publish Listing"}
             </button>
 
             <Link

@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { FaArrowLeft, FaShoppingCart } from "react-icons/fa";
 import { fetchListingById, formatListingPrice, type Listing } from "@/lib/api/listings";
+import { initializeOrder } from "@/lib/api/orders";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
 
@@ -18,6 +19,8 @@ export default function ListingDetailsPage() {
   const [listing, setListing] = useState<Listing | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [isPurchasing, setIsPurchasing] = useState(false);
+  const [purchaseError, setPurchaseError] = useState<string | null>(null);
 
   useEffect(() => {
     let mounted = true;
@@ -60,6 +63,43 @@ export default function ListingDetailsPage() {
     };
   }, [listingId, router]);
 
+  const handlePurchase = async () => {
+    if (!listing) {
+      return;
+    }
+
+    setPurchaseError(null);
+    setIsPurchasing(true);
+
+    try {
+      const supabase = getSupabaseClient();
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
+      if (!session?.access_token) {
+        router.replace("/login");
+        return;
+      }
+
+      const init = await initializeOrder(session.access_token, listing.id);
+      const authUrl = init.payment.authorizationUrl;
+
+      if (!authUrl) {
+        throw new Error("Payment initialization succeeded but no payment URL was returned.");
+      }
+
+      window.location.assign(authUrl);
+    } catch (purchaseInitError) {
+      setPurchaseError(
+        purchaseInitError instanceof Error
+          ? purchaseInitError.message
+          : "Failed to initialize purchase.",
+      );
+      setIsPurchasing(false);
+    }
+  };
+
   return (
     <main className="mx-auto min-h-screen w-full max-w-6xl px-6 py-10 sm:px-10">
       <section className="space-y-6 rounded-3xl border border-white/10 bg-card/75 p-6 shadow-2xl shadow-black/30 backdrop-blur-sm sm:p-8">
@@ -73,10 +113,10 @@ export default function ListingDetailsPage() {
           </Link>
 
           <Link
-            href="/login"
+            href="/dashboard"
             className="rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:brightness-110"
           >
-            Sign in to purchase
+            Dashboard
           </Link>
         </div>
 
@@ -138,11 +178,15 @@ export default function ListingDetailsPage() {
 
               <button
                 type="button"
+                onClick={handlePurchase}
+                disabled={isPurchasing}
                 className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground hover:brightness-110"
               >
                 <FaShoppingCart className="text-xs" />
-                Purchase flow next
+                {isPurchasing ? "Redirecting to payment..." : "Buy now"}
               </button>
+
+              {purchaseError ? <p className="text-sm text-red-300">{purchaseError}</p> : null}
             </div>
           </article>
         ) : null}
