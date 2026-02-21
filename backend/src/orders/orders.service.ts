@@ -9,6 +9,7 @@ import { createHmac, timingSafeEqual } from 'crypto';
 import { Prisma } from '@prisma/client';
 import { EmailService } from '../notifications/email.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { computeEscrowExpiry, ESCROW_EXPIRY_HOURS } from '../escrow/escrow.constants';
 
 interface PaystackInitializeResponse {
   status: boolean;
@@ -163,6 +164,15 @@ export class OrdersService {
             },
           },
         },
+        escrow: {
+          select: {
+            status: true,
+            credentialsRevealedAt: true,
+            expiresAt: true,
+            paused: true,
+            pausedAt: true,
+          },
+        },
       },
       orderBy: {
         createdAt: 'desc',
@@ -173,6 +183,7 @@ export class OrdersService {
       orderId: order.id,
       orderStatus: order.status,
       purchasedAt: order.createdAt,
+      escrow: order.escrow,
       account: {
         id: order.account.id,
         title: order.account.title,
@@ -288,11 +299,14 @@ export class OrdersService {
       });
 
       if (!order.escrow) {
+        const revealedAt = new Date();
         await tx.escrow.create({
           data: {
             orderId: order.id,
             status: 'IN_ESCROW',
             paymentReference: reference,
+            credentialsRevealedAt: revealedAt,
+            expiresAt: computeEscrowExpiry(revealedAt),
           },
         });
       }
@@ -306,6 +320,15 @@ export class OrdersService {
         listingTitle: order.account.title,
         orderId: order.id,
       });
+
+      await this.emailService.sendBuyerCredentialsAvailableEmail(
+        order.buyerProfile.email,
+        {
+          listingTitle: order.account.title,
+          orderId: order.id,
+          expiryHours: ESCROW_EXPIRY_HOURS,
+        },
+      );
 
       return {
         received: true,
