@@ -176,6 +176,21 @@ export default function ListingDetailsPage() {
 
               <p className="text-sm leading-7 text-muted-foreground">{listing.description}</p>
 
+              {listing.credentials.length > 0 ? (
+                <div className="space-y-2 rounded-xl border border-white/10 bg-white/5 p-3">
+                  <p className="text-xs tracking-wide text-muted-foreground uppercase">
+                    Credentials (blurred preview)
+                  </p>
+                  <div className="space-y-1">
+                    {listing.credentials.map((credential, index) => (
+                      <p key={`${credential.label}-${index}`} className="text-xs text-foreground/85">
+                        {credential.label}: <span className="font-mono">{credential.value}</span>
+                      </p>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+
               <button
                 type="button"
                 onClick={handlePurchase}

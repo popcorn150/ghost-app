@@ -5,6 +5,10 @@ export type Listing = {
   price: number;
   genre: string;
   screenshots: string[];
+  credentials: Array<{
+    label: string;
+    value: string;
+  }>;
   createdAt: string;
   owner: {
     username: string | null;

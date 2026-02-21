@@ -172,6 +172,24 @@ export default function MarketplacePage() {
 
                     <p className="line-clamp-2 text-sm text-muted-foreground">{listing.description}</p>
 
+                    {listing.credentials.length > 0 ? (
+                      <div className="space-y-1 rounded-xl border border-white/10 bg-white/5 p-2.5">
+                        <p className="text-[11px] tracking-wide text-muted-foreground uppercase">
+                          Credentials (blurred)
+                        </p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {listing.credentials.slice(0, 3).map((credential, index) => (
+                            <span
+                              key={`${credential.label}-${index}`}
+                              className="rounded-full border border-white/15 bg-background/60 px-2 py-0.5 text-[11px] text-foreground/85"
+                            >
+                              {credential.label}: {credential.value}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    ) : null}
+
                     <div className="flex items-center justify-between">
                       <div>
                         <p className="text-xs text-muted-foreground">Seller</p>
