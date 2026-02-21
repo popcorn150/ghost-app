@@ -14,6 +14,13 @@ export type OwnedAccountOrder = {
   orderId: string;
   orderStatus: string;
   purchasedAt: string;
+  escrow: {
+    status: string;
+    credentialsRevealedAt: string | null;
+    expiresAt: string | null;
+    paused: boolean;
+    pausedAt: string | null;
+  } | null;
   account: {
     id: string;
     title: string;
@@ -115,4 +122,70 @@ export async function fetchOwnedAccounts(accessToken: string) {
   }
 
   return (await response.json()) as OwnedAccountOrder[];
+}
+
+export async function releaseEscrowFunds(accessToken: string, orderId: string) {
+  const baseUrl = apiBaseUrl();
+
+  const response = await fetch(`${baseUrl}/escrow/${orderId}/confirm`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+    },
+  });
+
+  if (!response.ok) {
+    let message = `Failed to release funds (${response.status})`;
+
+    try {
+      const payload = (await response.json()) as { message?: string | string[] };
+      if (Array.isArray(payload.message)) {
+        message = payload.message.join(". ");
+      } else if (payload.message) {
+        message = payload.message;
+      }
+    } catch {
+      // keep fallback
+    }
+
+    throw new Error(message);
+  }
+
+  return (await response.json()) as { success: boolean; message: string };
+}
+
+export async function requestAdditionalCredentials(
+  accessToken: string,
+  orderId: string,
+  message: string,
+) {
+  const baseUrl = apiBaseUrl();
+
+  const response = await fetch(`${baseUrl}/credential-requests/${orderId}/request`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify({ message }),
+  });
+
+  if (!response.ok) {
+    let errorMessage = `Failed to request additional credentials (${response.status})`;
+
+    try {
+      const payload = (await response.json()) as { message?: string | string[] };
+      if (Array.isArray(payload.message)) {
+        errorMessage = payload.message.join(". ");
+      } else if (payload.message) {
+        errorMessage = payload.message;
+      }
+    } catch {
+      // keep fallback
+    }
+
+    throw new Error(errorMessage);
+  }
+
+  return (await response.json()) as { id: string; status: string };
 }
