@@ -14,7 +14,8 @@ export default function PaymentCompletePage() {
   const [reference, setReference] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
 
-  const isSuccess = status === "success";
+  const hasPaymentReference = Boolean(reference);
+  const isSuccess = status === "success" || (hasPaymentReference && status === null);
   const isPending = status === "pending";
 
   useEffect(() => {
@@ -27,12 +28,19 @@ export default function PaymentCompletePage() {
         setReference(
           params.get("reference") || params.get("trxref") || params.get("tx_ref"),
         );
-        setStatus(params.get("status"));
+        const paystackStatus = params.get("status");
+        setStatus(paystackStatus);
       }
 
       const {
-        data: { session },
+        data: { session: initialSession },
       } = await supabase.auth.getSession();
+
+      let session = initialSession;
+      if (!session) {
+        const { data: refreshed } = await supabase.auth.refreshSession();
+        session = refreshed.session;
+      }
 
       if (!mounted) {
         return;
@@ -40,9 +48,17 @@ export default function PaymentCompletePage() {
 
       setHasSession(Boolean(session));
 
-      if (session && (isSuccess || isPending)) {
+      if (session && (isSuccess || isPending || hasPaymentReference)) {
         window.setTimeout(() => {
-          router.replace("/dashboard");
+          window.location.replace("/dashboard");
+        }, 900);
+        return;
+      }
+
+      if (!session && hasPaymentReference) {
+        const next = encodeURIComponent(`/payment/complete${window.location.search}`);
+        window.setTimeout(() => {
+          window.location.replace(`/login?next=${next}`);
         }, 900);
       }
     };
@@ -52,7 +68,7 @@ export default function PaymentCompletePage() {
     return () => {
       mounted = false;
     };
-  }, [isPending, isSuccess, router]);
+  }, [hasPaymentReference, isPending, isSuccess, router]);
 
   return (
     <main className="mx-auto min-h-screen w-full max-w-3xl px-6 py-12 sm:px-10">
@@ -85,7 +101,7 @@ export default function PaymentCompletePage() {
 
           {hasSession === false ? (
             <p className="mt-3 text-xs text-amber-300">
-              Session not found on this browser. Sign in again to continue.
+              Session not found on this browser. Redirecting to login...
             </p>
           ) : null}
 
