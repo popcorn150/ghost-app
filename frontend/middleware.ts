@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
-const CANONICAL_HOST = "ghostplay.store";
-const WWW_HOST = `www.${CANONICAL_HOST}`;
+const ROOT_HOST = "ghostplay.store";
+const CANONICAL_HOST = `www.${ROOT_HOST}`;
 
 function isLocalHost(hostname: string) {
   return hostname === "localhost" || hostname === "127.0.0.1";
@@ -16,7 +16,7 @@ export function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
-  if (hostname === WWW_HOST) {
+  if (hostname === ROOT_HOST) {
     url.hostname = CANONICAL_HOST;
     return NextResponse.redirect(url, 308);
   }
