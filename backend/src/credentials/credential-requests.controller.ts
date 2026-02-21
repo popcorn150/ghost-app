@@ -1,6 +1,5 @@
 import { Body, Controller, Param, Post, Req } from '@nestjs/common';
 import type { Request } from 'express';
-import { OrderIdParamDto, RequestIdParamDto } from '../common/dto/id-param.dto';
 import { RequestCredentialsDto } from './dto/request-credentials.dto';
 import { CredentialRequestsService } from './credential-requests.service';
 
@@ -14,12 +13,12 @@ export class CredentialRequestsController {
   @Post(':orderId/request')
   request(
     @Req() req: Request,
-    @Param() params: OrderIdParamDto,
+    @Param('orderId') orderId: string,
     @Body() dto: RequestCredentialsDto,
   ) {
     return this.credentialRequestsService.requestAdditionalCredentials(
       req.profile!.id,
-      params.id,
+      orderId,
       dto.message,
     );
   }
@@ -28,11 +27,11 @@ export class CredentialRequestsController {
   @Post(':requestId/responded')
   markResponded(
     @Req() req: Request,
-    @Param() params: RequestIdParamDto,
+    @Param('requestId') requestId: string,
   ) {
     return this.credentialRequestsService.markAsResponded(
       req.profile!.id,
-      params.id,
+      requestId,
     );
   }
 }
