@@ -1,12 +1,18 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+
+type CredentialPreview = {
+  label: string;
+  value: string;
+};
 
 @Injectable()
 export class ListingsService {
   constructor(private readonly prisma: PrismaService) {}
 
   async getAllAvailable() {
-    return this.prisma.account.findMany({
+    const accounts = await this.prisma.account.findMany({
       where: { status: 'AVAILABLE' },
       select: {
         id: true,
@@ -15,6 +21,7 @@ export class ListingsService {
         price: true,
         genre: true,
         screenshots: true,
+        credentials: true,
         createdAt: true,
         owner: {
           select: {
@@ -23,6 +30,11 @@ export class ListingsService {
         },
       },
     });
+
+    return accounts.map((account) => ({
+      ...account,
+      credentials: this.toBlurredCredentials(account.credentials),
+    }));
   }
 
   async getOne(id: string) {
@@ -35,6 +47,7 @@ export class ListingsService {
         price: true,
         genre: true,
         screenshots: true,
+        credentials: true,
         createdAt: true,
         owner: {
           select: {
@@ -46,6 +59,33 @@ export class ListingsService {
 
     if (!account) throw new NotFoundException('Listing not found');
 
-    return account;
+    return {
+      ...account,
+      credentials: this.toBlurredCredentials(account.credentials),
+    };
+  }
+
+  private toBlurredCredentials(payload: Prisma.JsonValue): CredentialPreview[] {
+    if (!Array.isArray(payload)) {
+      return [];
+    }
+
+    return payload
+      .map((entry) => {
+        if (!entry || typeof entry !== 'object') {
+          return null;
+        }
+
+        const maybeEntry = entry as { label?: unknown };
+        if (typeof maybeEntry.label !== 'string') {
+          return null;
+        }
+
+        return {
+          label: maybeEntry.label,
+          value: '••••••••',
+        };
+      })
+      .filter((entry): entry is CredentialPreview => entry !== null);
   }
 }

@@ -30,6 +30,11 @@ type PaymentWebhookEventDelegate = {
   }): Promise<unknown>;
 };
 
+type AccountCredential = {
+  label: string;
+  value: string;
+};
+
 @Injectable()
 export class OrdersService {
   constructor(
@@ -131,6 +136,54 @@ export class OrdersService {
         accessCode: initResponse.data!.access_code,
       },
     };
+  }
+
+  async getOwnedAccounts(buyerProfileId: string) {
+    const orders = await this.prisma.order.findMany({
+      where: {
+        buyerProfileId,
+        status: {
+          in: ['PAID', 'COMPLETED', 'DISPUTED'],
+        },
+      },
+      include: {
+        account: {
+          select: {
+            id: true,
+            title: true,
+            description: true,
+            genre: true,
+            price: true,
+            screenshots: true,
+            credentials: true,
+            owner: {
+              select: {
+                username: true,
+              },
+            },
+          },
+        },
+      },
+      orderBy: {
+        createdAt: 'desc',
+      },
+    });
+
+    return orders.map((order) => ({
+      orderId: order.id,
+      orderStatus: order.status,
+      purchasedAt: order.createdAt,
+      account: {
+        id: order.account.id,
+        title: order.account.title,
+        description: order.account.description,
+        genre: order.account.genre,
+        price: order.account.price,
+        screenshots: order.account.screenshots,
+        owner: order.account.owner,
+        credentials: this.parseCredentials(order.account.credentials),
+      },
+    }));
   }
 
   async handlePaystackWebhook(
@@ -358,5 +411,32 @@ export class OrdersService {
 
   private toJsonValue(data: unknown): Prisma.InputJsonValue {
     return JSON.parse(JSON.stringify(data)) as Prisma.InputJsonValue;
+  }
+
+  private parseCredentials(payload: Prisma.JsonValue): AccountCredential[] {
+    if (!Array.isArray(payload)) {
+      return [];
+    }
+
+    return payload
+      .map((entry) => {
+        if (!entry || typeof entry !== 'object') {
+          return null;
+        }
+
+        const maybeEntry = entry as { label?: unknown; value?: unknown };
+        if (
+          typeof maybeEntry.label !== 'string' ||
+          typeof maybeEntry.value !== 'string'
+        ) {
+          return null;
+        }
+
+        return {
+          label: maybeEntry.label,
+          value: maybeEntry.value,
+        };
+      })
+      .filter((entry): entry is AccountCredential => entry !== null);
   }
 }

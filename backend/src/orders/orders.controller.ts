@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Get,
   Headers,
   HttpCode,
   Post,
@@ -17,6 +18,11 @@ import { OrdersService } from './orders.service';
 @Controller('orders')
 export class OrdersController {
   constructor(private readonly ordersService: OrdersService) {}
+
+  @Get('owned')
+  getOwned(@Req() req: Request) {
+    return this.ordersService.getOwnedAccounts(req.profile!.id);
+  }
 
   @Post()
   create(@Req() req: Request, @Body() dto: CreateOrderDto) {
