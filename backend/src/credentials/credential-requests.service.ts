@@ -8,9 +8,48 @@ import { PrismaService } from '../prisma/prisma.service';
 
 @Injectable()
 export class CredentialRequestsService {
-    constructor(private prisma: PrismaService) {}
+  constructor(private prisma: PrismaService) {}
 
-    // Buyer requests additional credentials
+  async listForProfile(profileId: string) {
+    return this.prisma.credentialRequest.findMany({
+      where: {
+        OR: [{ buyerId: profileId }, { sellerId: profileId }],
+      },
+      include: {
+        order: {
+          select: {
+            id: true,
+            status: true,
+            amount: true,
+            createdAt: true,
+            account: {
+              select: {
+                id: true,
+                title: true,
+              },
+            },
+          },
+        },
+        buyer: {
+          select: {
+            id: true,
+            username: true,
+            email: true,
+          },
+        },
+        seller: {
+          select: {
+            id: true,
+            username: true,
+            email: true,
+          },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  // Buyer requests additional credentials
   async requestAdditionalCredentials(
     buyerProfileId: string,
     orderId: string,
@@ -86,7 +125,7 @@ export class CredentialRequestsService {
     });
   }
 
-    // Seller marks request as responded
+  // Seller marks request as responded
   async markAsResponded(
     sellerProfileId: string,
     credentialRequestId: string,

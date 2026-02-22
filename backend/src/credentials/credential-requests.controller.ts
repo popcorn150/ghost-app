@@ -1,4 +1,4 @@
-import { Body, Controller, Param, Post, Req } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Req } from '@nestjs/common';
 import type { Request } from 'express';
 import { RequestCredentialsDto } from './dto/request-credentials.dto';
 import { CredentialRequestsService } from './credential-requests.service';
@@ -9,7 +9,12 @@ export class CredentialRequestsController {
     private readonly credentialRequestsService: CredentialRequestsService,
   ) {}
 
-    // Buyer
+  @Get('mine')
+  mine(@Req() req: Request) {
+    return this.credentialRequestsService.listForProfile(req.profile!.id);
+  }
+
+  // Buyer
   @Post(':orderId/request')
   request(
     @Req() req: Request,
