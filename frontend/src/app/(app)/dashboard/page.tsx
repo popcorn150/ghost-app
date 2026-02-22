@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { FaGlobe, FaKey, FaPlusSquare, FaShieldAlt, FaUserCog } from "react-icons/fa";
+import { FaComments, FaGlobe, FaKey, FaPlusSquare, FaShieldAlt, FaUserCog } from "react-icons/fa";
 import Link from "next/link";
 import { LogoutButton } from "@/features/auth/logout-button";
 import { fetchOwnedAccounts, type OwnedAccountOrder } from "@/lib/api/orders";
@@ -140,7 +140,7 @@ export default function DashboardPage() {
               </article>
             </div>
 
-            <section className="grid gap-4 sm:grid-cols-3">
+            <section className="grid gap-4 sm:grid-cols-4">
               <article className="rounded-2xl border border-white/10 bg-background/55 p-5">
                 <div className="mb-2 inline-flex items-center gap-2 text-sm text-foreground">
                   <FaPlusSquare className="text-blue-300" />
@@ -173,6 +173,22 @@ export default function DashboardPage() {
                   className="inline-flex w-full items-center justify-center rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:brightness-110"
                 >
                   Visit Marketplace
+                </Link>
+              </article>
+
+              <article className="rounded-2xl border border-white/10 bg-background/55 p-5">
+                <div className="mb-2 inline-flex items-center gap-2 text-sm text-foreground">
+                  <FaComments className="text-amber-300" />
+                  Escrow Messages
+                </div>
+                <p className="text-sm text-muted-foreground">
+                  View buyer and seller credential-request conversations.
+                </p>
+                <Link
+                  href="/requests"
+                  className="mt-4 inline-flex rounded-xl bg-primary px-3 py-2 text-xs font-medium text-primary-foreground hover:brightness-110"
+                >
+                  Open Requests
                 </Link>
               </article>
             </section>

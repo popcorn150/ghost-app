@@ -1,0 +1,128 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
+import { FaComments } from "react-icons/fa";
+import { fetchMyCredentialRequests, type CredentialRequestSummary } from "@/lib/api/messaging";
+import { fetchMyProfile } from "@/lib/api/profile";
+import { getSupabaseClient } from "@/lib/supabase/client";
+
+export const dynamic = "force-dynamic";
+
+export default function RequestsPage() {
+  const [requests, setRequests] = useState<CredentialRequestSummary[]>([]);
+  const [myProfileId, setMyProfileId] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let mounted = true;
+
+    const load = async () => {
+      try {
+        const supabase = getSupabaseClient();
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+
+        if (!session?.access_token) {
+          throw new Error("Session expired. Please sign in again.");
+        }
+
+        const [profile, rows] = await Promise.all([
+          fetchMyProfile(session.access_token),
+          fetchMyCredentialRequests(session.access_token),
+        ]);
+
+        if (!mounted) {
+          return;
+        }
+
+        setMyProfileId(profile.id);
+        setRequests(rows);
+        setError(null);
+      } catch (loadError) {
+        if (mounted) {
+          setError(loadError instanceof Error ? loadError.message : "Failed to load requests.");
+        }
+      } finally {
+        if (mounted) {
+          setIsLoading(false);
+        }
+      }
+    };
+
+    load();
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const sortedRequests = useMemo(
+    () =>
+      [...requests].sort(
+        (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
+      ),
+    [requests],
+  );
+
+  return (
+    <main className="mx-auto flex min-h-screen w-full max-w-5xl px-6 py-12 sm:px-10">
+      <section className="w-full space-y-5 rounded-3xl border border-white/10 bg-card/75 p-6 shadow-2xl shadow-black/30 backdrop-blur-sm sm:p-8">
+        <header className="space-y-2">
+          <p className="text-xs tracking-wide text-muted-foreground uppercase">Escrow Support</p>
+          <h1 className="text-2xl font-semibold text-foreground">Credential Requests</h1>
+          <p className="text-sm text-muted-foreground">
+            Buyer and seller messages for additional credentials are managed here.
+          </p>
+        </header>
+
+        {isLoading ? <p className="text-sm text-muted-foreground">Loading requests...</p> : null}
+        {error ? <p className="text-sm text-red-300">{error}</p> : null}
+
+        {!isLoading && !error && sortedRequests.length === 0 ? (
+          <div className="rounded-2xl border border-white/10 bg-background/55 p-5 text-sm text-muted-foreground">
+            No credential requests yet.
+          </div>
+        ) : null}
+
+        {!isLoading && !error && sortedRequests.length > 0 ? (
+          <div className="grid gap-3">
+            {sortedRequests.map((request) => {
+              const isBuyer = request.buyerId === myProfileId;
+              const counterpart = isBuyer ? request.seller : request.buyer;
+
+              return (
+                <article
+                  key={request.id}
+                  className="rounded-2xl border border-white/10 bg-background/55 p-4"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <h2 className="text-base font-medium text-foreground">{request.order.account.title}</h2>
+                      <p className="text-xs text-muted-foreground">
+                        Order: {request.orderId} • Request: {request.status}
+                      </p>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        You are {isBuyer ? "buyer" : "seller"}. With: {counterpart.username || counterpart.email}
+                      </p>
+                    </div>
+
+                    <Link
+                      href={`/messages/${request.orderId}`}
+                      className="inline-flex items-center gap-2 rounded-xl bg-primary px-3 py-2 text-xs font-medium text-primary-foreground hover:brightness-110"
+                    >
+                      <FaComments />
+                      Open chat
+                    </Link>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        ) : null}
+      </section>
+    </main>
+  );
+}

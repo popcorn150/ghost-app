@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { FaChevronDown, FaChevronUp, FaClock, FaExchangeAlt } from "react-icons/fa";
 import {
   fetchOwnedAccounts,
@@ -22,6 +23,7 @@ function formatRemaining(ms: number) {
 }
 
 export function BuyerEscrowWidget() {
+  const router = useRouter();
   const [isMinimized, setIsMinimized] = useState(false);
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const [activeEscrows, setActiveEscrows] = useState<OwnedAccountOrder[]>([]);
@@ -138,6 +140,7 @@ export function BuyerEscrowWidget() {
           "I still found linked accounts. Please provide additional credentials for full ownership transfer.",
         );
         setStatusMessage("Additional credentials requested from seller.");
+        router.push(`/messages/${selectedEscrow.orderId}`);
       }
 
       const refreshed = await fetchOwnedAccounts(session.access_token);
