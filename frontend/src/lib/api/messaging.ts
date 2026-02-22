@@ -79,10 +79,10 @@ export async function fetchMyCredentialRequests(accessToken: string) {
   return (await response.json()) as CredentialRequestSummary[];
 }
 
-export async function markCredentialRequestResponded(accessToken: string, requestId: string) {
+export async function closeCredentialRequest(accessToken: string, requestId: string) {
   const baseUrl = apiBaseUrl();
 
-  const response = await fetch(`${baseUrl}/credential-requests/${requestId}/responded`, {
+  const response = await fetch(`${baseUrl}/credential-requests/${requestId}/close`, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${accessToken}`,
@@ -90,7 +90,7 @@ export async function markCredentialRequestResponded(accessToken: string, reques
   });
 
   if (!response.ok) {
-    let errorMessage = `Failed to mark request as responded (${response.status})`;
+    let errorMessage = `Failed to close request (${response.status})`;
 
     try {
       const payload = (await response.json()) as { message?: string | string[] };
@@ -108,7 +108,7 @@ export async function markCredentialRequestResponded(accessToken: string, reques
 
   return (await response.json()) as {
     id: string;
-    status: "RESPONDED";
+    status: "RESOLVED";
     updatedAt: string;
   };
 }

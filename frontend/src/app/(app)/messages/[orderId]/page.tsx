@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { FaCheckCircle, FaPaperPlane } from "react-icons/fa";
 import {
+  closeCredentialRequest,
   fetchMyCredentialRequests,
   fetchOrderMessages,
-  markCredentialRequestResponded,
   sendOrderMessage,
   type CredentialRequestSummary,
   type OrderMessage,
@@ -20,6 +20,7 @@ export const dynamic = "force-dynamic";
 export default function OrderMessagesPage() {
   const params = useParams<{ orderId: string }>();
   const orderId = params.orderId;
+  const router = useRouter();
 
   const [accessToken, setAccessToken] = useState<string | null>(null);
   const [myProfileId, setMyProfileId] = useState<string | null>(null);
@@ -28,7 +29,7 @@ export default function OrderMessagesPage() {
   const [draft, setDraft] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [isSending, setIsSending] = useState(false);
-  const [isResponding, setIsResponding] = useState(false);
+  const [isClosing, setIsClosing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const loadThread = useCallback(
@@ -104,8 +105,14 @@ export default function OrderMessagesPage() {
     [requests, orderId],
   );
 
-  const amSeller = threadRequest ? threadRequest.sellerId === myProfileId : false;
-  const canMarkResponded = Boolean(threadRequest && amSeller && threadRequest.status === "PENDING");
+  const amBuyer = threadRequest ? threadRequest.buyerId === myProfileId : false;
+  const canCloseRequest = Boolean(threadRequest && amBuyer && threadRequest.status === "PENDING");
+
+  useEffect(() => {
+    if (threadRequest?.status === "RESOLVED") {
+      router.replace("/dashboard");
+    }
+  }, [router, threadRequest?.status]);
 
   const handleSend = async (event: FormEvent) => {
     event.preventDefault();
@@ -129,21 +136,21 @@ export default function OrderMessagesPage() {
     }
   };
 
-  const handleMarkResponded = async () => {
+  const handleCloseRequest = async () => {
     if (!accessToken || !threadRequest) {
       return;
     }
 
-    setIsResponding(true);
+    setIsClosing(true);
     setError(null);
 
     try {
-      await markCredentialRequestResponded(accessToken, threadRequest.id);
-      await loadThread(accessToken);
+      await closeCredentialRequest(accessToken, threadRequest.id);
+      router.replace("/dashboard");
     } catch (respondError) {
-      setError(respondError instanceof Error ? respondError.message : "Failed to update request.");
+      setError(respondError instanceof Error ? respondError.message : "Failed to close request.");
     } finally {
-      setIsResponding(false);
+      setIsClosing(false);
     }
   };
 
@@ -166,15 +173,15 @@ export default function OrderMessagesPage() {
             >
               All requests
             </Link>
-            {canMarkResponded ? (
+            {canCloseRequest ? (
               <button
                 type="button"
-                onClick={handleMarkResponded}
-                disabled={isResponding}
+                onClick={handleCloseRequest}
+                disabled={isClosing}
                 className="inline-flex items-center gap-2 rounded-xl bg-primary px-3 py-2 text-xs font-medium text-primary-foreground hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-70"
               >
                 <FaCheckCircle />
-                {isResponding ? "Updating..." : "Mark responded"}
+                {isClosing ? "Closing..." : "Close request"}
               </button>
             ) : null}
           </div>
