@@ -28,13 +28,13 @@ export class CredentialRequestsController {
     );
   }
 
-  // Seller
-  @Post(':requestId/responded')
-  markResponded(
+  // Buyer
+  @Post(':requestId/close')
+  closeRequest(
     @Req() req: Request,
     @Param('requestId') requestId: string,
   ) {
-    return this.credentialRequestsService.markAsResponded(
+    return this.credentialRequestsService.closeByBuyer(
       req.profile!.id,
       requestId,
     );

@@ -125,9 +125,9 @@ export class CredentialRequestsService {
     });
   }
 
-  // Seller marks request as responded
-  async markAsResponded(
-    sellerProfileId: string,
+  // Buyer closes request after seller has provided additional credentials
+  async closeByBuyer(
+    buyerProfileId: string,
     credentialRequestId: string,
   ) {
     const request = await this.prisma.credentialRequest.findUnique({
@@ -141,7 +141,7 @@ export class CredentialRequestsService {
 
     if (!request) throw new NotFoundException('Request not found');
 
-    if (request.sellerId !== sellerProfileId) {
+    if (request.buyerId !== buyerProfileId) {
       throw new ForbiddenException('Not your request');
     }
 
@@ -154,24 +154,24 @@ export class CredentialRequestsService {
       !request.order.escrow.credentialsRevealedAt ||
       !['PAID', 'DISPUTED'].includes(request.order.status)
     ) {
-      throw new BadRequestException('Order is not in a respondable state');
+      throw new BadRequestException('Order is not in a closeable state');
     }
 
     return this.prisma.$transaction(async (tx) => {
       const updated = await tx.credentialRequest.update({
         where: { id: credentialRequestId },
         data: {
-          status: 'RESPONDED',
+          status: 'RESOLVED',
         },
       });
 
       await tx.message.create({
         data: {
           orderId: request.orderId,
-          senderId: request.sellerId,
-          receiverId: request.buyerId,
+          senderId: request.buyerId,
+          receiverId: request.sellerId,
           type: 'SYSTEM',
-          content: 'Seller has marked your credential request as responded.',
+          content: 'Buyer has closed this credential request.',
           credentialRequestId: request.id,
         },
       });
