@@ -1,68 +1,84 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect } from "react";
 import { resolvePostLoginPath } from "@/features/auth/post-login-path";
 import { getSupabaseClient } from "@/lib/supabase/client";
 
 export const dynamic = "force-dynamic";
 
-export default function AuthCallbackPage() {
-  const router = useRouter();
-  const [error, setError] = useState<string | null>(null);
+const SESSION_WAIT_TIMEOUT_MS = 2500;
+const PROFILE_RESOLVE_TIMEOUT_MS = 1500;
 
-  useEffect(() => {
-    let mounted = true;
+function raceWithTimeout<T>(promise: Promise<T>, timeoutMs: number, fallback: T): Promise<T> {
+  return new Promise((resolve) => {
+    const timeoutId = window.setTimeout(() => resolve(fallback), timeoutMs);
+    promise
+      .then((value) => {
+        window.clearTimeout(timeoutId);
+        resolve(value);
+      })
+      .catch(() => {
+        window.clearTimeout(timeoutId);
+        resolve(fallback);
+      });
+  });
+}
 
-    const finishAuth = async () => {
-      try {
-        const supabase = getSupabaseClient();
-        const nextPath = new URLSearchParams(window.location.search).get("next");
+function waitForSession(timeoutMs: number) {
+  return new Promise<string | null>((resolve) => {
+    const supabase = getSupabaseClient();
+    const startedAt = Date.now();
 
-        // Trigger session detection after OAuth redirect.
-        const { data, error: sessionError } = await supabase.auth.getSession();
+    const readSession = async () => {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
 
-        if (sessionError) {
-          throw sessionError;
-        }
-
-        if (!data.session) {
-          throw new Error("No session created after OAuth callback.");
-        }
-
-        const destination = await resolvePostLoginPath({
-          accessToken: data.session.access_token,
-          nextPath,
-        });
-        router.replace(destination);
-      } catch (callbackError) {
-        if (mounted) {
-          const message =
-            callbackError instanceof Error
-              ? callbackError.message
-              : "Authentication callback failed.";
-          setError(message);
-        }
+      if (session?.access_token) {
+        resolve(session.access_token);
+        return;
       }
+
+      if (Date.now() - startedAt >= timeoutMs) {
+        resolve(null);
+        return;
+      }
+
+      window.setTimeout(readSession, 120);
     };
 
-    finishAuth();
+    readSession().catch(() => resolve(null));
+  });
+}
 
-    return () => {
-      mounted = false;
+export default function AuthCallbackPage() {
+  useEffect(() => {
+    const finishAuth = async () => {
+      const nextPath = new URLSearchParams(window.location.search).get("next");
+      const fallbackPath = nextPath && nextPath.startsWith("/") ? nextPath : "/dashboard";
+
+      const accessToken = await waitForSession(SESSION_WAIT_TIMEOUT_MS);
+      if (!accessToken) {
+        window.location.replace(`/login?next=${encodeURIComponent(fallbackPath)}`);
+        return;
+      }
+
+      const destination = await raceWithTimeout(
+        resolvePostLoginPath({
+          accessToken,
+          nextPath,
+        }),
+        PROFILE_RESOLVE_TIMEOUT_MS,
+        fallbackPath,
+      );
+
+      window.location.replace(destination);
     };
-  }, [router]);
 
-  return (
-    <main className="flex min-h-screen items-center justify-center px-6">
-      <section className="w-full max-w-md rounded-2xl border border-white/10 bg-card/75 p-6 text-center shadow-xl shadow-black/30 backdrop-blur-sm">
-        <h1 className="text-lg font-medium text-foreground">Completing sign in...</h1>
-        {error ? (
-          <p className="mt-3 text-sm text-red-300">{error}</p>
-        ) : (
-          <p className="mt-3 text-sm text-muted-foreground">Please wait a moment.</p>
-        )}
-      </section>
-    </main>
-  );
+    finishAuth().catch(() => {
+      window.location.replace("/login");
+    });
+  }, []);
+
+  return null;
 }
