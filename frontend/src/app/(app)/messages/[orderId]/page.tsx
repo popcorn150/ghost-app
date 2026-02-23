@@ -109,10 +109,10 @@ export default function OrderMessagesPage() {
   const canCloseRequest = Boolean(threadRequest && amBuyer && threadRequest.status === "PENDING");
 
   useEffect(() => {
-    if (threadRequest?.status === "RESOLVED") {
+    if (threadRequest?.status === "RESOLVED" || threadRequest?.order.status === "COMPLETED") {
       router.replace("/dashboard");
     }
-  }, [router, threadRequest?.status]);
+  }, [router, threadRequest?.order.status, threadRequest?.status]);
 
   const handleSend = async (event: FormEvent) => {
     event.preventDefault();
