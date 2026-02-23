@@ -4,11 +4,15 @@ import {
     Injectable,
     NotFoundException
 } from '@nestjs/common';
+import { EscrowService } from '../escrow/escrow.service';
 import { PrismaService } from '../prisma/prisma.service';
 
 @Injectable()
 export class CredentialRequestsService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private escrowService: EscrowService,
+  ) {}
 
   async listForProfile(profileId: string) {
     return this.prisma.credentialRequest.findMany({
@@ -157,6 +161,9 @@ export class CredentialRequestsService {
       throw new BadRequestException('Order is not in a closeable state');
     }
 
+    // Closing a request should end escrow review and release funds.
+    await this.escrowService.confirmOrder(request.orderId, request.buyerId);
+
     return this.prisma.$transaction(async (tx) => {
       const updated = await tx.credentialRequest.update({
         where: { id: credentialRequestId },
@@ -171,7 +178,7 @@ export class CredentialRequestsService {
           senderId: request.buyerId,
           receiverId: request.sellerId,
           type: 'SYSTEM',
-          content: 'Buyer has closed this credential request.',
+          content: 'Buyer closed this request and released funds to seller.',
           credentialRequestId: request.id,
         },
       });

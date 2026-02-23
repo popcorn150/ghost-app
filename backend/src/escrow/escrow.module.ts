@@ -12,5 +12,6 @@ import { PrismaService } from '../prisma/prisma.service';
   imports: [NotificationsModule, PrismaModule, ProfileModule, ScheduleModule.forRoot()],
   controllers: [EscrowController],
   providers: [EscrowService, EscrowScheduler, PrismaService],
+  exports: [EscrowService],
 })
 export class EscrowModule { }
