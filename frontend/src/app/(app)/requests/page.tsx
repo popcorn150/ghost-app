@@ -12,6 +12,7 @@ export const dynamic = "force-dynamic";
 export default function RequestsPage() {
   const [requests, setRequests] = useState<CredentialRequestSummary[]>([]);
   const [myProfileId, setMyProfileId] = useState<string | null>(null);
+  const [showResolved, setShowResolved] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -61,10 +62,12 @@ export default function RequestsPage() {
 
   const sortedRequests = useMemo(
     () =>
-      [...requests].sort(
+      [...requests]
+        .filter((request) => (showResolved ? true : request.status === "PENDING"))
+        .sort(
         (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
-      ),
-    [requests],
+        ),
+    [requests, showResolved],
   );
 
   return (
@@ -76,6 +79,15 @@ export default function RequestsPage() {
           <p className="text-sm text-muted-foreground">
             Buyer and seller messages for additional credentials are managed here.
           </p>
+          <label className="inline-flex items-center gap-2 pt-1 text-xs text-muted-foreground">
+            <input
+              type="checkbox"
+              checked={showResolved}
+              onChange={(event) => setShowResolved(event.target.checked)}
+              className="h-3.5 w-3.5 rounded border-white/20 bg-background/70"
+            />
+            Show resolved requests
+          </label>
         </header>
 
         {isLoading ? <p className="text-sm text-muted-foreground">Loading requests...</p> : null}
@@ -83,7 +95,7 @@ export default function RequestsPage() {
 
         {!isLoading && !error && sortedRequests.length === 0 ? (
           <div className="rounded-2xl border border-white/10 bg-background/55 p-5 text-sm text-muted-foreground">
-            No credential requests yet.
+            No {showResolved ? "" : "active "}credential requests yet.
           </div>
         ) : null}
 

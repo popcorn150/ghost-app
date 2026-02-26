@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { FaComments, FaGlobe, FaKey, FaPlusSquare, FaShieldAlt, FaUserCog } from "react-icons/fa";
 import Link from "next/link";
 import { LogoutButton } from "@/features/auth/logout-button";
+import { fetchUnreadNotificationCount } from "@/lib/api/notifications";
 import { fetchOwnedAccounts, type OwnedAccountOrder } from "@/lib/api/orders";
 import { fetchMyProfile, type ProfileMe } from "@/lib/api/profile";
 import { formatListingPrice } from "@/lib/api/listings";
@@ -22,6 +23,7 @@ export default function DashboardPage() {
   const [ownedError, setOwnedError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isOwnedLoading, setIsOwnedLoading] = useState(true);
+  const [unreadNotifications, setUnreadNotifications] = useState(0);
   const router = useRouter();
 
   useEffect(() => {
@@ -58,6 +60,11 @@ export default function DashboardPage() {
           setError(null);
           setOwnedError(null);
         }
+
+        const notificationSummary = await fetchUnreadNotificationCount(session.access_token);
+        if (mounted) {
+          setUnreadNotifications(notificationSummary.unreadCount);
+        }
       } catch (loadError) {
         if (mounted) {
           const message =
@@ -79,6 +86,36 @@ export default function DashboardPage() {
       mounted = false;
     };
   }, [router]);
+
+  useEffect(() => {
+    let mounted = true;
+
+    const pollUnread = async () => {
+      try {
+        const supabase = getSupabaseClient();
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+
+        if (!session?.access_token || !mounted) {
+          return;
+        }
+
+        const summary = await fetchUnreadNotificationCount(session.access_token);
+        if (mounted) {
+          setUnreadNotifications(summary.unreadCount);
+        }
+      } catch {
+        // ignore transient failures and keep previous count
+      }
+    };
+
+    const intervalId = window.setInterval(pollUnread, 15_000);
+    return () => {
+      mounted = false;
+      window.clearInterval(intervalId);
+    };
+  }, []);
 
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-6xl px-6 py-12 sm:px-10">
@@ -180,6 +217,11 @@ export default function DashboardPage() {
                 <div className="mb-2 inline-flex items-center gap-2 text-sm text-foreground">
                   <FaComments className="text-amber-300" />
                   Escrow Messages
+                  {unreadNotifications > 0 ? (
+                    <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-red-500 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                      {unreadNotifications > 99 ? "99+" : unreadNotifications}
+                    </span>
+                  ) : null}
                 </div>
                 <p className="text-sm text-muted-foreground">
                   View buyer and seller credential-request conversations.
@@ -188,7 +230,7 @@ export default function DashboardPage() {
                   href="/requests"
                   className="mt-4 inline-flex rounded-xl bg-primary px-3 py-2 text-xs font-medium text-primary-foreground hover:brightness-110"
                 >
-                  Open Requests
+                  Open Requests{unreadNotifications > 0 ? ` (${unreadNotifications})` : ""}
                 </Link>
               </article>
             </section>
