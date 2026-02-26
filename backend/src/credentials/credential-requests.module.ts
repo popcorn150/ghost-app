@@ -10,4 +10,4 @@ import { CredentialRequestsService } from './credential-requests.service';
   controllers: [CredentialRequestsController],
   providers: [CredentialRequestsService],
 })
-export class CredentialRequestsModule {} 
+export class CredentialRequestsModule {}

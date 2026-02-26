@@ -22,6 +22,19 @@ function requireInteger(name: string, value: string | undefined, fallback: numbe
   return parsed;
 }
 
+function requireIntegerMax(
+  name: string,
+  value: string | undefined,
+  fallback: number,
+  max: number,
+) {
+  const parsed = requireInteger(name, value, fallback);
+  if (parsed > max) {
+    throw new Error(`${name} must be less than or equal to ${max}`);
+  }
+  return parsed;
+}
+
 export function validateEnv(config: Record<string, unknown>) {
   const env = config as Record<string, string | undefined>;
 
@@ -40,11 +53,18 @@ export function validateEnv(config: Record<string, unknown>) {
     env.ESCROW_EXPIRY_HOURS,
     24,
   );
+  const notificationUnreadEmailDelayMinutes = requireIntegerMax(
+    'NOTIFICATION_UNREAD_EMAIL_DELAY_MINUTES',
+    env.NOTIFICATION_UNREAD_EMAIL_DELAY_MINUTES,
+    3,
+    5,
+  );
 
   return {
     ...env,
     NODE_ENV: nodeEnv,
     PORT: port,
     ESCROW_EXPIRY_HOURS: String(escrowExpiryHours),
+    NOTIFICATION_UNREAD_EMAIL_DELAY_MINUTES: String(notificationUnreadEmailDelayMinutes),
   };
 }

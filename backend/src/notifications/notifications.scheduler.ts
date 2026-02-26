@@ -4,7 +4,13 @@ import { EmailService } from './email.service';
 import { buildNewMessageNotificationEmail } from './templates/new-message-notification-email';
 import { NotificationsService } from './notifications.service';
 
-const UNREAD_EMAIL_DELAY_MINUTES = 10;
+function unreadDelayMinutes() {
+  const parsed = Number(process.env.NOTIFICATION_UNREAD_EMAIL_DELAY_MINUTES ?? '3');
+  if (!Number.isInteger(parsed) || parsed <= 0) {
+    return 3;
+  }
+  return Math.min(parsed, 5);
+}
 
 @Injectable()
 export class NotificationsScheduler {
@@ -19,7 +25,7 @@ export class NotificationsScheduler {
   async sendUnreadNotificationEmails() {
     try {
       const notifications = await this.notificationsService.listUnreadForEmailing(
-        UNREAD_EMAIL_DELAY_MINUTES,
+        unreadDelayMinutes(),
         100,
       );
 
