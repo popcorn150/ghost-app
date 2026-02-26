@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { NotificationType } from '@prisma/client';
 import { EscrowService } from '../escrow/escrow.service';
+import { EmailService } from '../notifications/email.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -15,6 +16,7 @@ export class CredentialRequestsService {
     private prisma: PrismaService,
     private escrowService: EscrowService,
     private notificationsService: NotificationsService,
+    private emailService: EmailService,
   ) {}
 
   async listForProfile(profileId: string) {
@@ -138,6 +140,12 @@ export class CredentialRequestsService {
       body: `${order.buyerProfile.username || order.buyerProfile.email} requested additional credentials.`,
       link: `/messages/${orderId}`,
       metadata: { orderId, credentialRequestId: credentialRequest.id },
+    });
+
+    const messageUrl = this.notificationsService.buildAbsoluteLink(`/messages/${orderId}`);
+    await this.emailService.sendTemplateEmail(order.sellerProfile.email, {
+      subject: 'Ghost: Additional credentials requested',
+      text: `${order.buyerProfile.username || order.buyerProfile.email} requested additional credentials for "${orderId}".\n\nOpen conversation: ${messageUrl}\n`,
     });
 
     return credentialRequest;
