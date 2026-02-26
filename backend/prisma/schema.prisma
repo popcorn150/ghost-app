@@ -30,6 +30,7 @@ model Profile {
   sellerCredentialRequests CredentialRequest[] @relation("SellerCredentialRequests")
   sentMessages             Message[]           @relation("SentMessages")
   receivedMessages         Message[]           @relation("ReceivedMessages")
+  notifications            Notification[]
 
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -201,6 +202,31 @@ enum MessageType {
   TEXT
   CREDENTIAL_REQUEST
   SYSTEM
+}
+
+model Notification {
+  id       String           @id @default(cuid())
+  profileId String
+  type     NotificationType
+  title    String
+  body     String
+  link     String
+  metadata Json?
+  readAt   DateTime?
+  emailedAt DateTime?
+  createdAt DateTime @default(now())
+
+  profile Profile @relation(fields: [profileId], references: [id])
+
+  @@index([profileId, createdAt(sort: Desc)])
+  @@index([profileId, readAt])
+  @@index([profileId, emailedAt, readAt, createdAt])
+}
+
+enum NotificationType {
+  MESSAGE_RECEIVED
+  CREDENTIAL_REQUEST_CREATED
+  CREDENTIAL_REQUEST_CLOSED
 }
 
 enum SellerRiskLevel {

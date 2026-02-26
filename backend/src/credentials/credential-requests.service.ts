@@ -1,10 +1,12 @@
 import {
-    BadRequestException,
-    ForbiddenException,
-    Injectable,
-    NotFoundException
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
 } from '@nestjs/common';
+import { NotificationType } from '@prisma/client';
 import { EscrowService } from '../escrow/escrow.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 
 @Injectable()
@@ -12,6 +14,7 @@ export class CredentialRequestsService {
   constructor(
     private prisma: PrismaService,
     private escrowService: EscrowService,
+    private notificationsService: NotificationsService,
   ) {}
 
   async listForProfile(profileId: string) {
@@ -104,7 +107,7 @@ export class CredentialRequestsService {
       );
     }
 
-    return this.prisma.$transaction(async (tx) => {
+    const credentialRequest = await this.prisma.$transaction(async (tx) => {
       const credentialRequest = await tx.credentialRequest.create({
         data: {
           orderId,
@@ -127,6 +130,17 @@ export class CredentialRequestsService {
 
       return credentialRequest;
     });
+
+    await this.notificationsService.createNotification({
+      recipientProfileId: order.sellerProfileId,
+      type: NotificationType.CREDENTIAL_REQUEST_CREATED,
+      title: 'Additional credentials requested',
+      body: `${order.buyerProfile.username || order.buyerProfile.email} requested additional credentials.`,
+      link: `/messages/${orderId}`,
+      metadata: { orderId, credentialRequestId: credentialRequest.id },
+    });
+
+    return credentialRequest;
   }
 
   // Buyer closes request after seller has provided additional credentials
@@ -164,7 +178,7 @@ export class CredentialRequestsService {
     // Closing a request should end escrow review and release funds.
     await this.escrowService.confirmOrder(request.orderId, request.buyerId);
 
-    return this.prisma.$transaction(async (tx) => {
+    const updated = await this.prisma.$transaction(async (tx) => {
       const updated = await tx.credentialRequest.update({
         where: { id: credentialRequestId },
         data: {
@@ -185,5 +199,16 @@ export class CredentialRequestsService {
 
       return updated;
     });
+
+    await this.notificationsService.createNotification({
+      recipientProfileId: request.sellerId,
+      type: NotificationType.CREDENTIAL_REQUEST_CLOSED,
+      title: 'Credential request closed',
+      body: `${request.buyerId === buyerProfileId ? 'Buyer' : 'User'} closed the request and released funds.`,
+      link: '/requests',
+      metadata: { orderId: request.orderId, credentialRequestId: request.id },
+    });
+
+    return updated;
   }
 }

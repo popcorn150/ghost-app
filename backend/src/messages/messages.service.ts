@@ -4,11 +4,16 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { NotificationType } from '@prisma/client';
+import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 
 @Injectable()
 export class MessagesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notificationsService: NotificationsService,
+  ) {}
 
   async listMessages(profileId: string, orderId: string) {
     const order = await this.ensureMessagingAccess(orderId, profileId);
@@ -36,7 +41,7 @@ export class MessagesService {
       throw new ForbiddenException('Not your order');
     }
 
-    return this.prisma.message.create({
+    const message = await this.prisma.message.create({
       data: {
         orderId: order.id,
         senderId: profileId,
@@ -45,6 +50,17 @@ export class MessagesService {
         content: cleaned,
       },
     });
+
+    await this.notificationsService.createNotification({
+      recipientProfileId: receiverId,
+      type: NotificationType.MESSAGE_RECEIVED,
+      title: 'New escrow message',
+      body: `You received a new message on order ${order.id}.`,
+      link: `/messages/${order.id}`,
+      metadata: { orderId: order.id, messageId: message.id },
+    });
+
+    return message;
   }
 
   private async ensureMessagingAccess(orderId: string, profileId: string) {
