@@ -6,6 +6,7 @@ import { buildFundsReleasedTemplate } from './templates/funds-released';
 import { buildAdminDisputeTemplate } from './templates/admin-dispute-email';
 import { buildSellerDisputeWarningTemplate } from './templates/seller-dispute-warning-email';
 import { buildAdminDisputeResolutionTemplate } from './templates/admin-dispute-resolution-email';
+import { buildBuyerAdminReviewTemplate } from './templates/buyer-admin-review';
 
 @Injectable()
 export class EmailService {
@@ -135,9 +136,20 @@ export class EmailService {
     sellerEmail: string;
     orderId: string;
     listingTitle: string;
+    deadlineHours?: number;
   }) {
     const template = buildSellerDisputeWarningTemplate(params);
     await this.sendTemplateEmail(params.sellerEmail, template);
+  }
+
+  async sendBuyerAdminReviewEmail(params: {
+    buyerEmail: string;
+    orderId: string;
+    listingTitle: string;
+    sellerResponseHours: number;
+  }) {
+    const template = buildBuyerAdminReviewTemplate(params);
+    await this.sendTemplateEmail(params.buyerEmail, template);
   }
 
   async sendAdminDisputeResolutionEmail(params: {

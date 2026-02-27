@@ -12,6 +12,8 @@ import {
 } from './escrow.constants';
 import { RevealCredentialsResponseDto } from './dto/reveal-credentials-response.dto';
 
+const SELLER_WARNING_HOURS = 12;
+
 @Injectable()
 export class EscrowService {
   constructor(
@@ -193,17 +195,51 @@ export class EscrowService {
         throw new ForbiddenException('Only buyer can contact admin about this order');
       }
 
-      if (escrow.paused) {
-        throw new BadRequestException('Escrow already under admin review');
+      if (escrow.status !== 'IN_ESCROW') {
+        throw new BadRequestException('Escrow is not in a state that can be escalated');
       }
 
-      // ⛔ PAUSE ESCROW
+      if (escrow.paused) {
+        return {
+          status: 'ADMIN_CONTACTED',
+          disputeId: null,
+          orderId: escrow.order.id,
+        };
+      }
+
+      const existingDispute = await tx.dispute.findFirst({
+        where: {
+          orderId: escrow.order.id,
+          status: {
+            in: ['OPEN', 'SELLER_WARNED'],
+          },
+        },
+      });
+
+      const dispute =
+        existingDispute ??
+        (await tx.dispute.create({
+          data: {
+            orderId: escrow.order.id,
+            escrowId: escrow.id,
+            openedById: buyerProfileId,
+            reason: 'Buyer requested admin intervention for additional credentials.',
+            status: 'OPEN',
+          },
+        }));
+
+      // ⛔ FREEZE escrow and mark order disputed
       await tx.escrow.update({
         where: { id: escrow.id },
         data: {
+          status: 'FROZEN',
           paused: true,
           pausedAt: new Date(),
         },
+      });
+      await tx.order.update({
+        where: { id: escrow.order.id },
+        data: { status: 'DISPUTED' },
       });
 
       // 📨 EMAIL ADMIN
@@ -219,18 +255,22 @@ export class EscrowService {
         sellerEmail: escrow.order.sellerProfile.email,
         orderId: escrow.order.id,
         listingTitle: escrow.order.account.title,
+        deadlineHours: SELLER_WARNING_HOURS,
       });
 
-      // 📨 EMAIL BUYER (reassurance)
-      await this.emailService.sendBuyerCredentialsAvailableEmail(
-        escrow.order.buyerProfile.email,
-        {
-          listingTitle: escrow.order.account.title,
-          orderId: escrow.order.id,
-          expiryHours: ESCROW_EXPIRY_HOURS,
-        });
+      // 📨 EMAIL BUYER (reassurance while manual review runs)
+      await this.emailService.sendBuyerAdminReviewEmail({
+        buyerEmail: escrow.order.buyerProfile.email,
+        orderId: escrow.order.id,
+        listingTitle: escrow.order.account.title,
+        sellerResponseHours: SELLER_WARNING_HOURS,
+      });
 
-      return { status: 'ADMIN_CONTACTED' };
+      return {
+        status: 'ADMIN_CONTACTED',
+        disputeId: dispute.id,
+        orderId: escrow.order.id,
+      };
     });
   }
 }

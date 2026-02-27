@@ -307,12 +307,21 @@ export class AdminDisputesService {
           },
         });
 
+        await tx.profile.update({
+          where: { id: dispute.order.sellerProfileId },
+          data: {
+            disputeCount: { increment: 1 },
+            riskLevel: 'RED',
+          },
+        });
+
         await this.createAuditLog(tx, {
           action: 'DISPUTE_RESOLVED_BUYER_REFUND',
           disputeId: dispute.id,
           orderId: dispute.order.id,
           details: {
             note: dto.note ?? null,
+            sellerRiskLevel: 'RED',
           },
         });
 
