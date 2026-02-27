@@ -12,6 +12,7 @@ import {
   type CredentialRequestSummary,
   type OrderMessage,
 } from "@/lib/api/messaging";
+import { requestEscrowAdminIntervention } from "@/lib/api/orders";
 import { fetchMyProfile } from "@/lib/api/profile";
 import { getSupabaseClient } from "@/lib/supabase/client";
 
@@ -30,6 +31,7 @@ export default function OrderMessagesPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isSending, setIsSending] = useState(false);
   const [isClosing, setIsClosing] = useState(false);
+  const [isRequestingAdmin, setIsRequestingAdmin] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const loadThread = useCallback(
@@ -107,6 +109,12 @@ export default function OrderMessagesPage() {
 
   const amBuyer = threadRequest ? threadRequest.buyerId === myProfileId : false;
   const canCloseRequest = Boolean(threadRequest && amBuyer && threadRequest.status === "PENDING");
+  const canRequestAdmin = Boolean(
+    threadRequest &&
+      amBuyer &&
+      threadRequest.status === "PENDING" &&
+      threadRequest.order.status !== "DISPUTED",
+  );
 
   useEffect(() => {
     if (threadRequest?.status === "RESOLVED" || threadRequest?.order.status === "COMPLETED") {
@@ -154,6 +162,26 @@ export default function OrderMessagesPage() {
     }
   };
 
+  const handleRequestAdmin = async () => {
+    if (!accessToken || !threadRequest) {
+      return;
+    }
+
+    setIsRequestingAdmin(true);
+    setError(null);
+
+    try {
+      await requestEscrowAdminIntervention(accessToken, orderId);
+      router.replace("/dashboard");
+    } catch (requestError) {
+      setError(
+        requestError instanceof Error ? requestError.message : "Failed to request admin intervention.",
+      );
+    } finally {
+      setIsRequestingAdmin(false);
+    }
+  };
+
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-5xl px-6 py-12 sm:px-10">
       <section className="w-full space-y-5 rounded-3xl border border-white/10 bg-card/75 p-6 shadow-2xl shadow-black/30 backdrop-blur-sm sm:p-8">
@@ -182,6 +210,16 @@ export default function OrderMessagesPage() {
               >
                 <FaCheckCircle />
                 {isClosing ? "Closing..." : "Close request"}
+              </button>
+            ) : null}
+            {canRequestAdmin ? (
+              <button
+                type="button"
+                onClick={handleRequestAdmin}
+                disabled={isRequestingAdmin}
+                className="inline-flex items-center gap-2 rounded-xl border border-amber-300/30 bg-amber-400/10 px-3 py-2 text-xs font-medium text-amber-200 hover:bg-amber-400/20 disabled:cursor-not-allowed disabled:opacity-70"
+              >
+                {isRequestingAdmin ? "Requesting..." : "Request Admin"}
               </button>
             ) : null}
           </div>

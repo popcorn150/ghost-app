@@ -154,6 +154,40 @@ export async function releaseEscrowFunds(accessToken: string, orderId: string) {
   return (await response.json()) as { success: boolean; message: string };
 }
 
+export async function requestEscrowAdminIntervention(accessToken: string, orderId: string) {
+  const baseUrl = apiBaseUrl();
+
+  const response = await fetch(`${baseUrl}/escrow/${orderId}/contact-admin`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+    },
+  });
+
+  if (!response.ok) {
+    let message = `Failed to request admin intervention (${response.status})`;
+
+    try {
+      const payload = (await response.json()) as { message?: string | string[] };
+      if (Array.isArray(payload.message)) {
+        message = payload.message.join(". ");
+      } else if (payload.message) {
+        message = payload.message;
+      }
+    } catch {
+      // keep fallback
+    }
+
+    throw new Error(message);
+  }
+
+  return (await response.json()) as {
+    status: "ADMIN_CONTACTED";
+    disputeId: string | null;
+    orderId: string;
+  };
+}
+
 export async function requestAdditionalCredentials(
   accessToken: string,
   orderId: string,
