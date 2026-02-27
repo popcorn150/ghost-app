@@ -13,6 +13,7 @@ import {
 import { RevealCredentialsResponseDto } from './dto/reveal-credentials-response.dto';
 
 const SELLER_WARNING_HOURS = 12;
+const DEFAULT_FRONTEND_BASE_URL = 'https://www.ghostplay.store';
 
 @Injectable()
 export class EscrowService {
@@ -20,6 +21,12 @@ export class EscrowService {
     private readonly prisma: PrismaService,
     private readonly emailService: EmailService,
   ) { }
+
+  private appUrl(path: string) {
+    const base = (process.env.FRONTEND_BASE_URL || DEFAULT_FRONTEND_BASE_URL).replace(/\/+$/, '');
+    const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+    return `${base}${normalizedPath}`;
+  }
 
   // SELLER reveals credentials and starts buyer review window
   async revealCredentials(
@@ -195,18 +202,6 @@ export class EscrowService {
         throw new ForbiddenException('Only buyer can contact admin about this order');
       }
 
-      if (escrow.status !== 'IN_ESCROW') {
-        throw new BadRequestException('Escrow is not in a state that can be escalated');
-      }
-
-      if (escrow.paused) {
-        return {
-          status: 'ADMIN_CONTACTED',
-          disputeId: null,
-          orderId: escrow.order.id,
-        };
-      }
-
       const existingDispute = await tx.dispute.findFirst({
         where: {
           orderId: escrow.order.id,
@@ -227,6 +222,35 @@ export class EscrowService {
             status: 'OPEN',
           },
         }));
+
+      // If already paused from older flow, normalize state to expected dispute state.
+      if (escrow.paused) {
+        if (escrow.status !== 'FROZEN' || escrow.order.status !== 'DISPUTED') {
+          await tx.escrow.update({
+            where: { id: escrow.id },
+            data: {
+              status: 'FROZEN',
+              paused: true,
+              pausedAt: escrow.pausedAt ?? new Date(),
+            },
+          });
+
+          await tx.order.update({
+            where: { id: escrow.order.id },
+            data: { status: 'DISPUTED' },
+          });
+        }
+
+        return {
+          status: 'ADMIN_CONTACTED',
+          disputeId: dispute.id,
+          orderId: escrow.order.id,
+        };
+      }
+
+      if (escrow.status !== 'IN_ESCROW') {
+        throw new BadRequestException('Escrow is not in a state that can be escalated');
+      }
 
       // ⛔ FREEZE escrow and mark order disputed
       await tx.escrow.update({
@@ -256,6 +280,7 @@ export class EscrowService {
         orderId: escrow.order.id,
         listingTitle: escrow.order.account.title,
         deadlineHours: SELLER_WARNING_HOURS,
+        conversationUrl: this.appUrl(`/messages/${escrow.order.id}`),
       });
 
       // 📨 EMAIL BUYER (reassurance while manual review runs)
@@ -264,6 +289,7 @@ export class EscrowService {
         orderId: escrow.order.id,
         listingTitle: escrow.order.account.title,
         sellerResponseHours: SELLER_WARNING_HOURS,
+        reviewUrl: this.appUrl(`/requests`),
       });
 
       return {

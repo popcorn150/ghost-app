@@ -137,6 +137,7 @@ export class EmailService {
     orderId: string;
     listingTitle: string;
     deadlineHours?: number;
+    conversationUrl?: string;
   }) {
     const template = buildSellerDisputeWarningTemplate(params);
     await this.sendTemplateEmail(params.sellerEmail, template);
@@ -147,6 +148,7 @@ export class EmailService {
     orderId: string;
     listingTitle: string;
     sellerResponseHours: number;
+    reviewUrl?: string;
   }) {
     const template = buildBuyerAdminReviewTemplate(params);
     await this.sendTemplateEmail(params.buyerEmail, template);
