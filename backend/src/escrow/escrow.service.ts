@@ -241,6 +241,22 @@ export class EscrowService {
           });
         }
 
+        await this.emailService.sendSellerDisputeWarningEmail({
+          sellerEmail: escrow.order.sellerProfile.email,
+          orderId: escrow.order.id,
+          listingTitle: escrow.order.account.title,
+          deadlineHours: SELLER_WARNING_HOURS,
+          conversationUrl: this.appUrl(`/messages/${escrow.order.id}`),
+        });
+
+        await this.emailService.sendBuyerAdminReviewEmail({
+          buyerEmail: escrow.order.buyerProfile.email,
+          orderId: escrow.order.id,
+          listingTitle: escrow.order.account.title,
+          sellerResponseHours: SELLER_WARNING_HOURS,
+          reviewUrl: this.appUrl(`/requests`),
+        });
+
         return {
           status: 'ADMIN_CONTACTED',
           disputeId: dispute.id,
