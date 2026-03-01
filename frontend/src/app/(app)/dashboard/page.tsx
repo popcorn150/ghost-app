@@ -16,6 +16,7 @@ export const dynamic = "force-dynamic";
 type DashboardTab = "overview" | "owned";
 
 export default function DashboardPage() {
+  const adminEmail = process.env.NEXT_PUBLIC_ADMIN_EMAIL?.toLowerCase() ?? null;
   const [activeTab, setActiveTab] = useState<DashboardTab>("overview");
   const [profile, setProfile] = useState<ProfileMe | null>(null);
   const [ownedAccounts, setOwnedAccounts] = useState<OwnedAccountOrder[]>([]);
@@ -117,6 +118,8 @@ export default function DashboardPage() {
     };
   }, []);
 
+  const canAccessAdmin = Boolean(profile && (!adminEmail || profile.email.toLowerCase() === adminEmail));
+
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-6xl px-6 py-12 sm:px-10">
       <section className="w-full space-y-8 rounded-3xl border border-white/10 bg-card/75 p-6 shadow-2xl shadow-black/30 backdrop-blur-sm sm:p-10">
@@ -177,7 +180,7 @@ export default function DashboardPage() {
               </article>
             </div>
 
-            <section className="grid gap-4 sm:grid-cols-4">
+            <section className={`grid gap-4 ${canAccessAdmin ? "sm:grid-cols-5" : "sm:grid-cols-4"}`}>
               <article className="rounded-2xl border border-white/10 bg-background/55 p-5">
                 <div className="mb-2 inline-flex items-center gap-2 text-sm text-foreground">
                   <FaPlusSquare className="text-blue-300" />
@@ -233,6 +236,24 @@ export default function DashboardPage() {
                   Open Requests{unreadNotifications > 0 ? ` (${unreadNotifications})` : ""}
                 </Link>
               </article>
+
+              {canAccessAdmin ? (
+                <article className="rounded-2xl border border-white/10 bg-background/55 p-5">
+                  <div className="mb-2 inline-flex items-center gap-2 text-sm text-foreground">
+                    <FaShieldAlt className="text-red-300" />
+                    Admin Control
+                  </div>
+                  <p className="text-sm text-muted-foreground">
+                    Private dispute control room for manual freeze/refund/release decisions.
+                  </p>
+                  <Link
+                    href="/admin"
+                    className="mt-4 inline-flex rounded-xl bg-primary px-3 py-2 text-xs font-medium text-primary-foreground hover:brightness-110"
+                  >
+                    Open Admin
+                  </Link>
+                </article>
+              ) : null}
             </section>
 
             <section className="rounded-2xl border border-white/10 bg-background/55 p-5">
