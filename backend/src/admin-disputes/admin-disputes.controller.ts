@@ -7,7 +7,6 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { DisputeIdParamDto, OrderIdParamDto } from '../common/dto/id-param.dto';
 import { Public } from '../auth/decorators/public.decorator';
 import { RateLimit } from '../common/decorators/rate-limit.decorator';
 import { RateLimitGuard } from '../common/guards/rate-limit.guard';
@@ -36,26 +35,26 @@ export class AdminDisputesController {
   }
 
   @Post('orders/:orderId/open')
-  open(@Param() params: OrderIdParamDto, @Body() dto: OpenDisputeDto) {
+  open(@Param('orderId') orderId: string, @Body() dto: OpenDisputeDto) {
     return this.adminDisputesService.openDispute(
-      params.id,
+      orderId,
       dto.openedByProfileId,
       dto.reason,
     );
   }
 
   @Post(':disputeId/freeze')
-  freeze(@Param() params: DisputeIdParamDto) {
-    return this.adminDisputesService.freezeDispute(params.id);
+  freeze(@Param('disputeId') disputeId: string) {
+    return this.adminDisputesService.freezeDispute(disputeId);
   }
 
   @Post(':disputeId/unfreeze')
-  unfreeze(@Param() params: DisputeIdParamDto) {
-    return this.adminDisputesService.unfreezeDispute(params.id);
+  unfreeze(@Param('disputeId') disputeId: string) {
+    return this.adminDisputesService.unfreezeDispute(disputeId);
   }
 
   @Post(':disputeId/resolve')
-  resolve(@Param() params: DisputeIdParamDto, @Body() dto: ResolveDisputeDto) {
-    return this.adminDisputesService.resolveDispute(params.id, dto);
+  resolve(@Param('disputeId') disputeId: string, @Body() dto: ResolveDisputeDto) {
+    return this.adminDisputesService.resolveDispute(disputeId, dto);
   }
 }
