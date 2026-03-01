@@ -180,7 +180,7 @@ export class EscrowService {
   }
 
   async contactAdmin(orderId: string, buyerProfileId: string) {
-    return this.prisma.$transaction(async (tx) => {
+    const intervention = await this.prisma.$transaction(async (tx) => {
       const escrow = await tx.escrow.findUnique({
         where: { orderId },
         include: {
@@ -201,6 +201,9 @@ export class EscrowService {
       if (escrow.order.buyerProfileId !== buyerProfileId) {
         throw new ForbiddenException('Only buyer can contact admin about this order');
       }
+
+      const conversationUrl = this.appUrl(`/messages/${escrow.order.id}`);
+      const reviewUrl = this.appUrl(`/requests`);
 
       const existingDispute = await tx.dispute.findFirst({
         where: {
@@ -241,26 +244,16 @@ export class EscrowService {
           });
         }
 
-        await this.emailService.sendSellerDisputeWarningEmail({
-          sellerEmail: escrow.order.sellerProfile.email,
-          orderId: escrow.order.id,
-          listingTitle: escrow.order.account.title,
-          deadlineHours: SELLER_WARNING_HOURS,
-          conversationUrl: this.appUrl(`/messages/${escrow.order.id}`),
-        });
-
-        await this.emailService.sendBuyerAdminReviewEmail({
-          buyerEmail: escrow.order.buyerProfile.email,
-          orderId: escrow.order.id,
-          listingTitle: escrow.order.account.title,
-          sellerResponseHours: SELLER_WARNING_HOURS,
-          reviewUrl: this.appUrl(`/requests`),
-        });
-
         return {
           status: 'ADMIN_CONTACTED',
           disputeId: dispute.id,
           orderId: escrow.order.id,
+          buyerEmail: escrow.order.buyerProfile.email,
+          sellerEmail: escrow.order.sellerProfile.email,
+          listingTitle: escrow.order.account.title,
+          conversationUrl,
+          reviewUrl,
+          notifyAdmin: false,
         };
       }
 
@@ -282,37 +275,48 @@ export class EscrowService {
         data: { status: 'DISPUTED' },
       });
 
-      // 📨 EMAIL ADMIN
-      await this.emailService.sendAdminDisputeEmail({
-        orderId: escrow.order.id,
-        buyerEmail: escrow.order.buyerProfile.email,
-        sellerEmail: escrow.order.sellerProfile.email,
-        listingTitle: escrow.order.account.title,
-      });
-
-      // 📨 EMAIL SELLER (24h warning)
-      await this.emailService.sendSellerDisputeWarningEmail({
-        sellerEmail: escrow.order.sellerProfile.email,
-        orderId: escrow.order.id,
-        listingTitle: escrow.order.account.title,
-        deadlineHours: SELLER_WARNING_HOURS,
-        conversationUrl: this.appUrl(`/messages/${escrow.order.id}`),
-      });
-
-      // 📨 EMAIL BUYER (reassurance while manual review runs)
-      await this.emailService.sendBuyerAdminReviewEmail({
-        buyerEmail: escrow.order.buyerProfile.email,
-        orderId: escrow.order.id,
-        listingTitle: escrow.order.account.title,
-        sellerResponseHours: SELLER_WARNING_HOURS,
-        reviewUrl: this.appUrl(`/requests`),
-      });
-
       return {
         status: 'ADMIN_CONTACTED',
         disputeId: dispute.id,
         orderId: escrow.order.id,
+        buyerEmail: escrow.order.buyerProfile.email,
+        sellerEmail: escrow.order.sellerProfile.email,
+        listingTitle: escrow.order.account.title,
+        conversationUrl,
+        reviewUrl,
+        notifyAdmin: true,
       };
     });
+
+    if (intervention.notifyAdmin) {
+      await this.emailService.sendAdminDisputeEmail({
+        orderId: intervention.orderId,
+        buyerEmail: intervention.buyerEmail,
+        sellerEmail: intervention.sellerEmail,
+        listingTitle: intervention.listingTitle,
+      });
+    }
+
+    await this.emailService.sendSellerDisputeWarningEmail({
+      sellerEmail: intervention.sellerEmail,
+      orderId: intervention.orderId,
+      listingTitle: intervention.listingTitle,
+      deadlineHours: SELLER_WARNING_HOURS,
+      conversationUrl: intervention.conversationUrl,
+    });
+
+    await this.emailService.sendBuyerAdminReviewEmail({
+      buyerEmail: intervention.buyerEmail,
+      orderId: intervention.orderId,
+      listingTitle: intervention.listingTitle,
+      sellerResponseHours: SELLER_WARNING_HOURS,
+      reviewUrl: intervention.reviewUrl,
+    });
+
+    return {
+      status: intervention.status,
+      disputeId: intervention.disputeId,
+      orderId: intervention.orderId,
+    };
   }
 }

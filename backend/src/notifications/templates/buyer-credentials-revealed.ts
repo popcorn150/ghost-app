@@ -9,7 +9,7 @@ export function buyerCredentialsAvailableEmail(data: {
         text: `
         Hello,
 
-        Your payment for the account #${data.listingTitle}" has been successfully processed.
+        Your payment for the account "${data.listingTitle}" has been successfully processed.
 
         The account credentials are now available for you to access securely inside your Ghost dashboard.
 
