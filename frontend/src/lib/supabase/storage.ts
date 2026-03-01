@@ -12,6 +12,14 @@ function storageBucketName() {
   return bucket;
 }
 
+function profileStorageBucketName() {
+  return process.env.NEXT_PUBLIC_SUPABASE_PROFILE_BUCKET || "profile-avatars";
+}
+
+function safeFileName(fileName: string) {
+  return fileName.replace(/[^a-zA-Z0-9._-]/g, "_");
+}
+
 export async function uploadListingScreenshot(file: File, userId: string) {
   const supabase = getSupabaseClient();
   const bucket = storageBucketName();
@@ -31,6 +39,29 @@ export async function uploadListingScreenshot(file: File, userId: string) {
 
   if (!data.publicUrl) {
     throw new Error("Failed to get screenshot public URL.");
+  }
+
+  return data.publicUrl;
+}
+
+export async function uploadProfileAvatar(file: File, userId: string) {
+  const supabase = getSupabaseClient();
+  const bucket = profileStorageBucketName();
+  const path = `${userId}/${Date.now()}-${safeFileName(file.name)}`;
+
+  const { error: uploadError } = await supabase.storage.from(bucket).upload(path, file, {
+    cacheControl: "3600",
+    upsert: true,
+    contentType: file.type || "image/jpeg",
+  });
+
+  if (uploadError) {
+    throw new Error(`Profile avatar upload failed: ${uploadError.message}`);
+  }
+
+  const { data } = supabase.storage.from(bucket).getPublicUrl(path);
+  if (!data.publicUrl) {
+    throw new Error("Failed to get profile avatar public URL.");
   }
 
   return data.publicUrl;

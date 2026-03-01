@@ -5,6 +5,9 @@ export type ProfileMe = {
   supabaseId: string;
   email: string;
   username: string | null;
+  avatarUrl: string | null;
+  bio: string | null;
+  socials: Array<{ label: string; url: string }> | null;
   status: ProfileStatus;
   riskLevel: string;
   disputeCount: number;
@@ -82,6 +85,45 @@ export async function completeMyProfile(accessToken: string, username: string) {
       }
     } catch {
       // Keep fallback message.
+    }
+
+    throw new Error(message);
+  }
+
+  return (await response.json()) as ProfileMe;
+}
+
+export async function updateMyProfileSettings(
+  accessToken: string,
+  payload: {
+    bio?: string;
+    avatarUrl?: string;
+    socials?: Array<{ label: string; url: string }>;
+  },
+) {
+  const baseUrl = apiBaseUrl();
+
+  const response = await fetch(`${baseUrl}/profile/settings`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify(payload),
+  });
+
+  if (!response.ok) {
+    let message = `Profile update failed with status ${response.status}`;
+
+    try {
+      const errorPayload = (await response.json()) as { message?: string | string[] };
+      if (Array.isArray(errorPayload.message)) {
+        message = errorPayload.message.join(". ");
+      } else if (errorPayload.message) {
+        message = errorPayload.message;
+      }
+    } catch {
+      // keep fallback
     }
 
     throw new Error(message);

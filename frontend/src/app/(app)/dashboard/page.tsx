@@ -6,14 +6,15 @@ import Link from "next/link";
 import { LogoutButton } from "@/features/auth/logout-button";
 import { fetchUnreadNotificationCount } from "@/lib/api/notifications";
 import { fetchOwnedAccounts, type OwnedAccountOrder } from "@/lib/api/orders";
-import { fetchMyProfile, type ProfileMe } from "@/lib/api/profile";
+import { fetchMyProfile, type ProfileMe, updateMyProfileSettings } from "@/lib/api/profile";
 import { formatListingPrice } from "@/lib/api/listings";
+import { uploadProfileAvatar } from "@/lib/supabase/storage";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
 
 export const dynamic = "force-dynamic";
 
-type DashboardTab = "overview" | "owned";
+type DashboardTab = "overview" | "owned" | "profile";
 
 export default function DashboardPage() {
   const [activeTab, setActiveTab] = useState<DashboardTab>("overview");
@@ -24,6 +25,13 @@ export default function DashboardPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isOwnedLoading, setIsOwnedLoading] = useState(true);
   const [unreadNotifications, setUnreadNotifications] = useState(0);
+  const [bioDraft, setBioDraft] = useState("");
+  const [socialsDraft, setSocialsDraft] = useState<Array<{ label: string; url: string }>>([]);
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [avatarPreviewUrl, setAvatarPreviewUrl] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [saveSuccess, setSaveSuccess] = useState<string | null>(null);
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
   const router = useRouter();
 
   useEffect(() => {
@@ -56,6 +64,8 @@ export default function DashboardPage() {
           }
 
           setProfile(me);
+          setBioDraft(me.bio || "");
+          setSocialsDraft(me.socials || []);
           setOwnedAccounts(owned);
           setError(null);
           setOwnedError(null);
@@ -117,6 +127,85 @@ export default function DashboardPage() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!avatarFile) {
+      setAvatarPreviewUrl(null);
+      return;
+    }
+
+    const objectUrl = URL.createObjectURL(avatarFile);
+    setAvatarPreviewUrl(objectUrl);
+
+    return () => {
+      URL.revokeObjectURL(objectUrl);
+    };
+  }, [avatarFile]);
+
+  const addSocialDraft = () => {
+    setSocialsDraft((prev) => [...prev, { label: "", url: "" }]);
+  };
+
+  const removeSocialDraft = (index: number) => {
+    setSocialsDraft((prev) => prev.filter((_, itemIndex) => itemIndex !== index));
+  };
+
+  const updateSocialDraft = (index: number, field: "label" | "url", value: string) => {
+    setSocialsDraft((prev) =>
+      prev.map((entry, itemIndex) =>
+        itemIndex === index
+          ? {
+              ...entry,
+              [field]: value,
+            }
+          : entry,
+      ),
+    );
+  };
+
+  const handleSaveProfile = async () => {
+    setIsSavingProfile(true);
+    setSaveError(null);
+    setSaveSuccess(null);
+
+    try {
+      const supabase = getSupabaseClient();
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
+      if (!session?.access_token || !session.user?.id) {
+        throw new Error("Session expired. Please sign in again.");
+      }
+
+      const avatarUrl = avatarFile
+        ? await uploadProfileAvatar(avatarFile, session.user.id)
+        : profile?.avatarUrl || undefined;
+
+      const normalizedSocials = socialsDraft
+        .map((item) => ({
+          label: item.label.trim(),
+          url: item.url.trim(),
+        }))
+        .filter((item) => item.label.length > 0 && item.url.length > 0);
+
+      const updated = await updateMyProfileSettings(session.access_token, {
+        bio: bioDraft.trim(),
+        avatarUrl,
+        socials: normalizedSocials,
+      });
+
+      setProfile(updated);
+      setBioDraft(updated.bio || "");
+      setSocialsDraft(updated.socials || []);
+      setAvatarFile(null);
+      setSaveSuccess("Profile updated successfully.");
+    } catch (updateError) {
+      setSaveError(updateError instanceof Error ? updateError.message : "Failed to update profile.");
+    } finally {
+      setIsSavingProfile(false);
+    }
+  };
+
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-6xl px-6 py-12 sm:px-10">
       <section className="w-full space-y-8 rounded-3xl border border-white/10 bg-card/75 p-6 shadow-2xl shadow-black/30 backdrop-blur-sm sm:p-10">
@@ -150,6 +239,17 @@ export default function DashboardPage() {
             }`}
           >
             Accounts Owned
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("profile")}
+            className={`rounded-xl px-4 py-2 text-sm ${
+              activeTab === "profile"
+                ? "bg-primary font-medium text-primary-foreground"
+                : "border border-white/15 bg-white/5 text-foreground hover:bg-white/10"
+            }`}
+          >
+            Profile Settings
           </button>
         </div>
 
@@ -263,7 +363,7 @@ export default function DashboardPage() {
               ) : null}
             </section>
           </>
-        ) : (
+        ) : activeTab === "owned" ? (
           <section className="space-y-4 rounded-2xl border border-white/10 bg-background/55 p-5">
             <header>
               <h2 className="text-lg font-medium text-foreground">Accounts Owned</h2>
@@ -322,6 +422,111 @@ export default function DashboardPage() {
                 ))}
               </div>
             ) : null}
+          </section>
+        ) : (
+          <section className="space-y-4 rounded-2xl border border-white/10 bg-background/55 p-5">
+            <header>
+              <h2 className="text-lg font-medium text-foreground">Profile Settings</h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                What you save here is shown on your public profile page.
+              </p>
+            </header>
+
+            <div className="grid gap-4 sm:grid-cols-[170px_1fr]">
+              <div className="space-y-2">
+                <p className="text-xs text-muted-foreground">Profile picture (upload)</p>
+                <div className="h-32 w-32 overflow-hidden rounded-2xl border border-white/15 bg-background/60">
+                  {avatarFile ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={avatarPreviewUrl || ""} alt="Preview" className="h-full w-full object-cover" />
+                  ) : profile?.avatarUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={profile.avatarUrl} alt="Profile avatar" className="h-full w-full object-cover" />
+                  ) : (
+                    <div className="flex h-full items-center justify-center text-xs text-muted-foreground">
+                      No avatar
+                    </div>
+                  )}
+                </div>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(event) => setAvatarFile(event.target.files?.[0] ?? null)}
+                  className="block w-full text-xs text-muted-foreground file:mr-2 file:rounded-lg file:border file:border-white/15 file:bg-white/5 file:px-2 file:py-1 file:text-xs file:text-foreground hover:file:bg-white/10"
+                />
+              </div>
+
+              <div className="space-y-4">
+                <label className="block space-y-1">
+                  <span className="text-xs text-muted-foreground">Bio</span>
+                  <textarea
+                    value={bioDraft}
+                    onChange={(event) => setBioDraft(event.target.value)}
+                    rows={4}
+                    maxLength={500}
+                    placeholder="Tell users about you..."
+                    className="w-full rounded-xl border border-white/15 bg-background/60 px-3 py-2 text-sm text-foreground outline-none focus:border-blue-300/50"
+                  />
+                </label>
+
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs text-muted-foreground">Social links</p>
+                    <button
+                      type="button"
+                      onClick={addSocialDraft}
+                      className="rounded-lg border border-white/15 bg-white/5 px-2 py-1 text-xs text-foreground hover:bg-white/10"
+                    >
+                      Add Social
+                    </button>
+                  </div>
+
+                  {socialsDraft.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">No socials yet.</p>
+                  ) : (
+                    <div className="space-y-2">
+                      {socialsDraft.map((social, index) => (
+                        <div key={`${index}-${social.label}`} className="grid gap-2 sm:grid-cols-[1fr_2fr_auto]">
+                          <input
+                            value={social.label}
+                            onChange={(event) => updateSocialDraft(index, "label", event.target.value)}
+                            placeholder="Platform (e.g. X, Instagram)"
+                            className="rounded-lg border border-white/15 bg-background/60 px-2.5 py-2 text-xs text-foreground outline-none focus:border-blue-300/50"
+                          />
+                          <input
+                            value={social.url}
+                            onChange={(event) => updateSocialDraft(index, "url", event.target.value)}
+                            placeholder="https://..."
+                            className="rounded-lg border border-white/15 bg-background/60 px-2.5 py-2 text-xs text-foreground outline-none focus:border-blue-300/50"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => removeSocialDraft(index)}
+                            className="rounded-lg border border-white/15 bg-white/5 px-2.5 py-2 text-xs text-foreground hover:bg-white/10"
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleSaveProfile}
+                    disabled={isSavingProfile}
+                    className="rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-70"
+                  >
+                    {isSavingProfile ? "Saving..." : "Save Profile"}
+                  </button>
+                  {saveSuccess ? <p className="text-xs text-emerald-300">{saveSuccess}</p> : null}
+                </div>
+
+                {saveError ? <p className="text-xs text-red-300">{saveError}</p> : null}
+              </div>
+            </div>
           </section>
         )}
       </section>

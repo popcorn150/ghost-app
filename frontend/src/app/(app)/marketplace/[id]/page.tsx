@@ -171,7 +171,16 @@ export default function ListingDetailsPage() {
 
               <div>
                 <p className="text-xs text-muted-foreground">Seller</p>
-                <p className="mt-1 text-sm text-foreground">@{listing.owner.username ?? "unknown"}</p>
+                {listing.owner.username ? (
+                  <Link
+                    href={`/u/${encodeURIComponent(listing.owner.username)}`}
+                    className="mt-1 inline-flex text-sm text-foreground hover:text-blue-200 hover:underline"
+                  >
+                    @{listing.owner.username}
+                  </Link>
+                ) : (
+                  <p className="mt-1 text-sm text-foreground">unknown</p>
+                )}
               </div>
 
               <p className="text-sm leading-7 text-muted-foreground">{listing.description}</p>

@@ -193,7 +193,16 @@ export default function MarketplacePage() {
                     <div className="flex items-center justify-between">
                       <div>
                         <p className="text-xs text-muted-foreground">Seller</p>
-                        <p className="text-sm text-foreground">@{listing.owner.username ?? "unknown"}</p>
+                        {listing.owner.username ? (
+                          <Link
+                            href={`/u/${encodeURIComponent(listing.owner.username)}`}
+                            className="text-sm text-foreground hover:text-blue-200 hover:underline"
+                          >
+                            @{listing.owner.username}
+                          </Link>
+                        ) : (
+                          <p className="text-sm text-foreground">unknown</p>
+                        )}
                       </div>
                       <p className="text-sm font-semibold text-foreground">
                         {formatListingPrice(listing.price)}
