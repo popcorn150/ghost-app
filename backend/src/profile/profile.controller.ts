@@ -1,6 +1,7 @@
-import { Body, Controller, Get, Post, Req } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Req } from '@nestjs/common';
 import type { Request } from 'express';
 import { CompleteProfileDto } from './dto/complete-profile.dto';
+import { UpdateProfileSettingsDto } from './dto/update-profile-settings.dto';
 import { ProfileService } from './profile.service';
 
 @Controller('profile')
@@ -15,5 +16,15 @@ export class ProfileController {
   @Post('complete')
   completeProfile(@Req() req: Request, @Body() dto: CompleteProfileDto) {
     return this.profileService.completeProfile(req.profile!.id, dto.username);
+  }
+
+  @Post('settings')
+  updateSettings(@Req() req: Request, @Body() dto: UpdateProfileSettingsDto) {
+    return this.profileService.updateProfileSettings(req.profile!.id, dto);
+  }
+
+  @Get('public/:username')
+  getPublicProfile(@Param('username') username: string) {
+    return this.profileService.getPublicProfileByUsername(username);
   }
 }

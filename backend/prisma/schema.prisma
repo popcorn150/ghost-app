@@ -18,6 +18,9 @@ model Profile {
   supabaseId String  @unique
   email      String
   username   String? @unique
+  avatarUrl  String?
+  bio        String?
+  socials    Json?
 
   status       ProfileStatus   @default(INCOMPLETE)
   riskLevel    SellerRiskLevel @default(NONE)
