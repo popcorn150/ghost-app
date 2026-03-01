@@ -21,7 +21,7 @@ export default function AdminPage() {
   const [profile, setProfile] = useState<ProfileMe | null>(null);
   const [adminApiKey, setAdminApiKey] = useState("");
   const [isUnlocked, setIsUnlocked] = useState(false);
-  const [statusFilter, setStatusFilter] = useState<string>("");
+  const [activeView, setActiveView] = useState<"active" | "closed">("active");
   const [disputes, setDisputes] = useState<AdminDispute[]>([]);
   const [logs, setLogs] = useState<AdminAuditLogItem[]>([]);
   const [loadingDisputes, setLoadingDisputes] = useState(false);
@@ -76,14 +76,14 @@ export default function AdminPage() {
     };
   }, []);
 
-  const loadAdminData = async (key: string, filter: string) => {
+  const loadAdminData = async (key: string) => {
     setLoadingDisputes(true);
     setLoadingLogs(true);
     setError(null);
 
     try {
       const [nextDisputes, nextLogs] = await Promise.all([
-        fetchAdminDisputes(key, filter || undefined),
+        fetchAdminDisputes(key),
         fetchAdminAuditLogs(key, { page: 1, limit: 15 }),
       ]);
 
@@ -105,7 +105,7 @@ export default function AdminPage() {
     }
 
     setIsUnlocked(true);
-    await loadAdminData(adminApiKey.trim(), statusFilter);
+    await loadAdminData(adminApiKey.trim());
   };
 
   const runAction = async (
@@ -122,7 +122,7 @@ export default function AdminPage() {
 
     try {
       await fn(adminApiKey.trim(), disputeId);
-      await loadAdminData(adminApiKey.trim(), statusFilter);
+      await loadAdminData(adminApiKey.trim());
     } catch (actionError) {
       setError(actionError instanceof Error ? actionError.message : "Admin action failed.");
     } finally {
@@ -130,7 +130,14 @@ export default function AdminPage() {
     }
   };
 
-  const visibleDisputes = useMemo(() => disputes, [disputes]);
+  const visibleDisputes = useMemo(() => {
+    const activeStatuses = new Set(["OPEN", "SELLER_WARNED"]);
+    const closedStatuses = new Set(["RESOLVED_BUYER_REFUND", "RESOLVED_SELLER_RELEASE", "CLOSED"]);
+
+    return disputes.filter((dispute) =>
+      activeView === "active" ? activeStatuses.has(dispute.status) : closedStatuses.has(dispute.status),
+    );
+  }, [activeView, disputes]);
 
   if (!accessReady) {
     return (
@@ -184,28 +191,35 @@ export default function AdminPage() {
           <>
             <section className="rounded-2xl border border-white/10 bg-background/50 p-4">
               <div className="flex flex-wrap items-center gap-2">
-                <label className="text-xs text-muted-foreground">Filter status</label>
-                <select
-                  value={statusFilter}
-                  onChange={async (event) => {
-                    const next = event.target.value;
-                    setStatusFilter(next);
-                    await loadAdminData(adminApiKey.trim(), next);
-                  }}
-                  className="rounded-lg border border-white/15 bg-background/70 px-2.5 py-1.5 text-xs text-foreground"
+                <button
+                  type="button"
+                  onClick={() => setActiveView("active")}
+                  className={`rounded-lg px-3 py-1.5 text-xs ${
+                    activeView === "active"
+                      ? "bg-primary font-medium text-primary-foreground"
+                      : "border border-white/15 bg-white/5 text-foreground hover:bg-white/10"
+                  }`}
                 >
-                  <option value="">All</option>
-                  <option value="OPEN">OPEN</option>
-                  <option value="SELLER_WARNED">SELLER_WARNED</option>
-                  <option value="RESOLVED_BUYER_REFUND">RESOLVED_BUYER_REFUND</option>
-                  <option value="RESOLVED_SELLER_RELEASE">RESOLVED_SELLER_RELEASE</option>
-                  <option value="CLOSED">CLOSED</option>
-                </select>
+                  Active Disputes
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveView("closed")}
+                  className={`rounded-lg px-3 py-1.5 text-xs ${
+                    activeView === "closed"
+                      ? "bg-primary font-medium text-primary-foreground"
+                      : "border border-white/15 bg-white/5 text-foreground hover:bg-white/10"
+                  }`}
+                >
+                  Closed Disputes
+                </button>
               </div>
             </section>
 
             <section className="space-y-3 rounded-2xl border border-white/10 bg-background/50 p-4">
-              <h2 className="text-sm font-medium text-foreground">Disputes</h2>
+              <h2 className="text-sm font-medium text-foreground">
+                {activeView === "active" ? "Active Disputes" : "Closed Disputes"}
+              </h2>
               {loadingDisputes ? <p className="text-xs text-muted-foreground">Loading disputes...</p> : null}
               {!loadingDisputes && visibleDisputes.length === 0 ? (
                 <p className="text-xs text-muted-foreground">No disputes found.</p>
@@ -232,61 +246,65 @@ export default function AdminPage() {
                       </div>
                     </div>
 
-                    <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-                      <button
-                        type="button"
-                        onClick={() => runAction(dispute.id, freezeDispute)}
-                        disabled={actionBusyId === dispute.id}
-                        className="rounded-lg border border-white/15 bg-white/5 px-2.5 py-2 text-xs text-foreground hover:bg-white/10 disabled:opacity-60"
-                      >
-                        Freeze
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => runAction(dispute.id, unfreezeDispute)}
-                        disabled={actionBusyId === dispute.id}
-                        className="rounded-lg border border-white/15 bg-white/5 px-2.5 py-2 text-xs text-foreground hover:bg-white/10 disabled:opacity-60"
-                      >
-                        Unfreeze
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          runAction(dispute.id, (key, id) =>
-                            resolveDispute(key, id, "BUYER_REFUND", actionNote[dispute.id]),
-                          )
-                        }
-                        disabled={actionBusyId === dispute.id}
-                        className="rounded-lg bg-red-500/85 px-2.5 py-2 text-xs font-medium text-white hover:bg-red-500 disabled:opacity-60"
-                      >
-                        Refund Buyer
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          runAction(dispute.id, (key, id) =>
-                            resolveDispute(key, id, "SELLER_RELEASE", actionNote[dispute.id]),
-                          )
-                        }
-                        disabled={actionBusyId === dispute.id}
-                        className="rounded-lg bg-emerald-500/85 px-2.5 py-2 text-xs font-medium text-white hover:bg-emerald-500 disabled:opacity-60"
-                      >
-                        Release Seller
-                      </button>
-                    </div>
+                    {activeView === "active" ? (
+                      <>
+                        <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                          <button
+                            type="button"
+                            onClick={() => runAction(dispute.id, freezeDispute)}
+                            disabled={actionBusyId === dispute.id}
+                            className="rounded-lg border border-white/15 bg-white/5 px-2.5 py-2 text-xs text-foreground hover:bg-white/10 disabled:opacity-60"
+                          >
+                            Freeze
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => runAction(dispute.id, unfreezeDispute)}
+                            disabled={actionBusyId === dispute.id}
+                            className="rounded-lg border border-white/15 bg-white/5 px-2.5 py-2 text-xs text-foreground hover:bg-white/10 disabled:opacity-60"
+                          >
+                            Unfreeze
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              runAction(dispute.id, (key, id) =>
+                                resolveDispute(key, id, "BUYER_REFUND", actionNote[dispute.id]),
+                              )
+                            }
+                            disabled={actionBusyId === dispute.id}
+                            className="rounded-lg bg-red-500/85 px-2.5 py-2 text-xs font-medium text-white hover:bg-red-500 disabled:opacity-60"
+                          >
+                            Refund Buyer
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              runAction(dispute.id, (key, id) =>
+                                resolveDispute(key, id, "SELLER_RELEASE", actionNote[dispute.id]),
+                              )
+                            }
+                            disabled={actionBusyId === dispute.id}
+                            className="rounded-lg bg-emerald-500/85 px-2.5 py-2 text-xs font-medium text-white hover:bg-emerald-500 disabled:opacity-60"
+                          >
+                            Release Seller
+                          </button>
+                        </div>
 
-                    <textarea
-                      value={actionNote[dispute.id] ?? ""}
-                      onChange={(event) =>
-                        setActionNote((prev) => ({
-                          ...prev,
-                          [dispute.id]: event.target.value,
-                        }))
-                      }
-                      placeholder="Optional admin note"
-                      className="mt-2 w-full rounded-lg border border-white/15 bg-background/60 px-2.5 py-2 text-xs text-foreground outline-none focus:border-blue-300/50"
-                      rows={2}
-                    />
+                        <textarea
+                          value={actionNote[dispute.id] ?? ""}
+                          onChange={(event) =>
+                            setActionNote((prev) => ({
+                              ...prev,
+                              [dispute.id]: event.target.value,
+                            }))
+                          }
+                          placeholder="Optional admin note"
+                          className="mt-2 w-full rounded-lg border border-white/15 bg-background/60 px-2.5 py-2 text-xs text-foreground outline-none focus:border-blue-300/50"
+                          rows={2}
+                        />
+                      </>
+                    ) : null}
                   </article>
                 ))}
               </div>
