@@ -14,6 +14,13 @@ const EDIT_WINDOW_MINUTES = 30;
 export class AccountsService {
   constructor(private readonly prisma: PrismaService) {}
 
+  getMine(profileId: string) {
+    return this.prisma.account.findMany({
+      where: { ownerId: profileId },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
   create(profileId: string, dto: CreateAccountDto) {
     return this.prisma.account.create({
       data: {

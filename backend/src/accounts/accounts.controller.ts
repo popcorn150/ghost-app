@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   ForbiddenException,
+  Get,
   Param,
   Patch,
   Post,
@@ -17,6 +18,15 @@ import { UpdateAccountDto } from './dto/update-account.dto';
 @Controller('accounts')
 export class AccountsController {
   constructor(private readonly accountsService: AccountsService) {}
+
+  @Get('mine')
+  getMine(@Req() req: Request) {
+    if (!req.profile || req.profile.status !== 'ACTIVE') {
+      throw new ForbiddenException('Complete your profile');
+    }
+
+    return this.accountsService.getMine(req.profile.id);
+  }
 
   @Post()
   createAccount(@Req() req: Request, @Body() dto: CreateAccountDto) {
