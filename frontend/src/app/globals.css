@@ -90,6 +90,15 @@
   --sidebar-ring: oklch(0.69 0.15 255);
 }
 
+html[data-ghost-theme="midnight"] {
+  --background: oklch(0.16 0.02 255);
+  --card: oklch(0.21 0.025 255);
+  --popover: oklch(0.2 0.025 255);
+  --primary: oklch(0.72 0.14 225);
+  --accent: oklch(0.33 0.04 215);
+  --ring: oklch(0.74 0.14 225);
+}
+
 .dark {
   --background: oklch(0.18 0.015 265);
   --foreground: oklch(0.95 0.01 265);
@@ -139,6 +148,13 @@
       radial-gradient(circle at 15% -20%, rgb(88 101 242 / 18%), transparent 35%),
       radial-gradient(circle at 85% 120%, rgb(56 189 248 / 12%), transparent 38%),
       linear-gradient(180deg, rgb(10 14 22), rgb(12 17 27));
+  }
+
+  html[data-ghost-theme="midnight"] body {
+    background-image:
+      radial-gradient(circle at 5% -10%, rgb(56 189 248 / 22%), transparent 36%),
+      radial-gradient(circle at 92% 120%, rgb(37 99 235 / 22%), transparent 42%),
+      linear-gradient(180deg, rgb(6 15 32), rgb(8 17 39));
   }
 
   a,

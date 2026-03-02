@@ -1,37 +1,80 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { FaComments, FaGlobe, FaKey, FaPlusSquare, FaShieldAlt, FaUserCog } from "react-icons/fa";
 import Link from "next/link";
-import { LogoutButton } from "@/features/auth/logout-button";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+import {
+  FaComments,
+  FaCopy,
+  FaKey,
+  FaPencilAlt,
+  FaPlusSquare,
+  FaSave,
+  FaTrash,
+  FaUserCog,
+  FaWallet,
+} from "react-icons/fa";
+import {
+  deleteAccount,
+  fetchMyAccounts,
+  type SellerAccount,
+  updateAccount,
+} from "@/lib/api/accounts";
+import { formatListingPrice } from "@/lib/api/listings";
 import { fetchUnreadNotificationCount } from "@/lib/api/notifications";
 import { fetchOwnedAccounts, type OwnedAccountOrder } from "@/lib/api/orders";
 import { fetchMyProfile, type ProfileMe, updateMyProfileSettings } from "@/lib/api/profile";
-import { formatListingPrice } from "@/lib/api/listings";
-import { uploadProfileAvatar } from "@/lib/supabase/storage";
 import { getSupabaseClient } from "@/lib/supabase/client";
-import { useRouter } from "next/navigation";
+import { uploadProfileAvatar } from "@/lib/supabase/storage";
+import { LogoutButton } from "@/features/auth/logout-button";
 
 export const dynamic = "force-dynamic";
 
-type DashboardTab = "overview" | "owned" | "profile";
+type DashboardTab = "overview" | "listings" | "owned" | "profile" | "wallet" | "settings";
+type ThemePreference = "ghost-dark" | "midnight";
+
+type ListingDraftMap = Record<
+  string,
+  {
+    title: string;
+    description: string;
+    price: string;
+  }
+>;
 
 export default function DashboardPage() {
   const [activeTab, setActiveTab] = useState<DashboardTab>("overview");
   const [profile, setProfile] = useState<ProfileMe | null>(null);
   const [ownedAccounts, setOwnedAccounts] = useState<OwnedAccountOrder[]>([]);
+  const [sellerAccounts, setSellerAccounts] = useState<SellerAccount[]>([]);
+
   const [error, setError] = useState<string | null>(null);
   const [ownedError, setOwnedError] = useState<string | null>(null);
+  const [listingsError, setListingsError] = useState<string | null>(null);
+
   const [isLoading, setIsLoading] = useState(true);
   const [isOwnedLoading, setIsOwnedLoading] = useState(true);
+  const [isListingsLoading, setIsListingsLoading] = useState(true);
+
   const [unreadNotifications, setUnreadNotifications] = useState(0);
+
   const [bioDraft, setBioDraft] = useState("");
   const [socialsDraft, setSocialsDraft] = useState<Array<{ label: string; url: string }>>([]);
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [avatarPreviewUrl, setAvatarPreviewUrl] = useState<string | null>(null);
+
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saveSuccess, setSaveSuccess] = useState<string | null>(null);
   const [isSavingProfile, setIsSavingProfile] = useState(false);
+
+  const [editingListingId, setEditingListingId] = useState<string | null>(null);
+  const [listingDrafts, setListingDrafts] = useState<ListingDraftMap>({});
+  const [listingActionError, setListingActionError] = useState<string | null>(null);
+  const [listingActionSuccess, setListingActionSuccess] = useState<string | null>(null);
+  const [busyListingId, setBusyListingId] = useState<string | null>(null);
+
+  const [themePreference, setThemePreference] = useState<ThemePreference>("ghost-dark");
+
   const router = useRouter();
 
   useEffect(() => {
@@ -47,45 +90,49 @@ export default function DashboardPage() {
         if (!session?.access_token) {
           if (mounted) {
             setError("No active access token found.");
-            setIsLoading(false);
           }
           return;
         }
 
-        const [me, owned] = await Promise.all([
+        const [me, owned, mine, notificationSummary] = await Promise.all([
           fetchMyProfile(session.access_token),
           fetchOwnedAccounts(session.access_token),
+          fetchMyAccounts(session.access_token),
+          fetchUnreadNotificationCount(session.access_token),
         ]);
 
-        if (mounted) {
-          if (me.status === "INCOMPLETE") {
-            router.replace("/onboarding");
-            return;
-          }
-
-          setProfile(me);
-          setBioDraft(me.bio || "");
-          setSocialsDraft(me.socials || []);
-          setOwnedAccounts(owned);
-          setError(null);
-          setOwnedError(null);
+        if (!mounted) {
+          return;
         }
 
-        const notificationSummary = await fetchUnreadNotificationCount(session.access_token);
-        if (mounted) {
-          setUnreadNotifications(notificationSummary.unreadCount);
+        if (me.status === "INCOMPLETE") {
+          router.replace("/onboarding");
+          return;
         }
+
+        setProfile(me);
+        setBioDraft(me.bio || "");
+        setSocialsDraft(me.socials || []);
+        setOwnedAccounts(owned);
+        setSellerAccounts(mine);
+        setUnreadNotifications(notificationSummary.unreadCount);
+
+        setError(null);
+        setOwnedError(null);
+        setListingsError(null);
       } catch (loadError) {
+        const message =
+          loadError instanceof Error ? loadError.message : "Failed to verify backend auth.";
         if (mounted) {
-          const message =
-            loadError instanceof Error ? loadError.message : "Failed to verify backend auth.";
           setError(message);
           setOwnedError(message);
+          setListingsError(message);
         }
       } finally {
         if (mounted) {
           setIsLoading(false);
           setIsOwnedLoading(false);
+          setIsListingsLoading(false);
         }
       }
     };
@@ -116,7 +163,7 @@ export default function DashboardPage() {
           setUnreadNotifications(summary.unreadCount);
         }
       } catch {
-        // ignore transient failures and keep previous count
+        // keep previous count
       }
     };
 
@@ -140,6 +187,13 @@ export default function DashboardPage() {
       URL.revokeObjectURL(objectUrl);
     };
   }, [avatarFile]);
+
+  useEffect(() => {
+    const savedTheme = window.localStorage.getItem("ghost-theme") as ThemePreference | null;
+    const nextTheme = savedTheme === "midnight" ? "midnight" : "ghost-dark";
+    setThemePreference(nextTheme);
+    document.documentElement.dataset.ghostTheme = nextTheme;
+  }, []);
 
   const addSocialDraft = () => {
     setSocialsDraft((prev) => [...prev, { label: "", url: "" }]);
@@ -206,6 +260,145 @@ export default function DashboardPage() {
     }
   };
 
+  const startEditingListing = (account: SellerAccount) => {
+    setListingActionError(null);
+    setListingActionSuccess(null);
+    setEditingListingId(account.id);
+    setListingDrafts((prev) => ({
+      ...prev,
+      [account.id]: {
+        title: account.title,
+        description: account.description,
+        price: String(account.price),
+      },
+    }));
+  };
+
+  const cancelEditingListing = () => {
+    setEditingListingId(null);
+  };
+
+  const updateListingDraft = (
+    accountId: string,
+    field: "title" | "description" | "price",
+    value: string,
+  ) => {
+    setListingDrafts((prev) => ({
+      ...prev,
+      [accountId]: {
+        ...(prev[accountId] || { title: "", description: "", price: "" }),
+        [field]: value,
+      },
+    }));
+  };
+
+  const handleSaveListing = async (accountId: string) => {
+    const draft = listingDrafts[accountId];
+    if (!draft) {
+      return;
+    }
+
+    setBusyListingId(accountId);
+    setListingActionError(null);
+    setListingActionSuccess(null);
+
+    try {
+      const supabase = getSupabaseClient();
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
+      if (!session?.access_token) {
+        throw new Error("Session expired. Please sign in again.");
+      }
+
+      const parsedPrice = Number(draft.price.trim());
+      if (!Number.isInteger(parsedPrice) || parsedPrice < 1) {
+        throw new Error("Price must be a valid amount in kobo.");
+      }
+
+      const updated = await updateAccount(session.access_token, accountId, {
+        title: draft.title.trim(),
+        description: draft.description.trim(),
+        price: parsedPrice,
+      });
+
+      setSellerAccounts((prev) => prev.map((item) => (item.id === accountId ? updated : item)));
+      setEditingListingId(null);
+      setListingActionSuccess("Listing updated.");
+    } catch (listingError) {
+      setListingActionError(
+        listingError instanceof Error ? listingError.message : "Failed to update listing.",
+      );
+    } finally {
+      setBusyListingId(null);
+    }
+  };
+
+  const handleDeleteListing = async (accountId: string) => {
+    const proceed = window.confirm("Delete this listing permanently?");
+    if (!proceed) {
+      return;
+    }
+
+    setBusyListingId(accountId);
+    setListingActionError(null);
+    setListingActionSuccess(null);
+
+    try {
+      const supabase = getSupabaseClient();
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
+      if (!session?.access_token) {
+        throw new Error("Session expired. Please sign in again.");
+      }
+
+      await deleteAccount(session.access_token, accountId);
+      setSellerAccounts((prev) => prev.filter((item) => item.id !== accountId));
+      if (editingListingId === accountId) {
+        setEditingListingId(null);
+      }
+      setListingActionSuccess("Listing deleted.");
+    } catch (listingError) {
+      setListingActionError(
+        listingError instanceof Error ? listingError.message : "Failed to delete listing.",
+      );
+    } finally {
+      setBusyListingId(null);
+    }
+  };
+
+  const handleShareListing = async (accountId: string) => {
+    const url = `${window.location.origin}/marketplace/${accountId}`;
+
+    try {
+      await navigator.clipboard.writeText(url);
+      setListingActionSuccess("Listing link copied to clipboard.");
+      setListingActionError(null);
+    } catch {
+      setListingActionError(`Unable to copy link. Use this URL manually: ${url}`);
+    }
+  };
+
+  const handleThemeChange = (value: ThemePreference) => {
+    setThemePreference(value);
+    document.documentElement.dataset.ghostTheme = value;
+    window.localStorage.setItem("ghost-theme", value);
+  };
+
+  const deletionMailTo = useMemo(() => {
+    const supportEmail = process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "ghostincorp152000@gmail.com";
+    const subject = encodeURIComponent("Ghost account deletion request");
+    const body = encodeURIComponent(
+      `Hello Ghost Support,\n\nI want to request account deletion.\nProfile ID: ${profile?.id || "unknown"}\nEmail: ${
+        profile?.email || "unknown"
+      }\n\nThank you.`,
+    );
+    return `mailto:${supportEmail}?subject=${subject}&body=${body}`;
+  }, [profile?.email, profile?.id]);
+
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-6xl px-6 py-12 sm:px-10">
       <section className="w-full space-y-8 rounded-3xl border border-white/10 bg-card/75 p-6 shadow-2xl shadow-black/30 backdrop-blur-sm sm:p-10">
@@ -218,152 +411,233 @@ export default function DashboardPage() {
         </header>
 
         <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
+          <TabButton
+            active={activeTab === "overview"}
+            label="Overview"
             onClick={() => setActiveTab("overview")}
-            className={`rounded-xl px-4 py-2 text-sm ${
-              activeTab === "overview"
-                ? "bg-primary font-medium text-primary-foreground"
-                : "border border-white/15 bg-white/5 text-foreground hover:bg-white/10"
-            }`}
-          >
-            Overview
-          </button>
-          <button
-            type="button"
+          />
+          <TabButton
+            active={activeTab === "listings"}
+            label="Manage Listings"
+            onClick={() => setActiveTab("listings")}
+          />
+          <TabButton
+            active={activeTab === "owned"}
+            label="Accounts Owned"
             onClick={() => setActiveTab("owned")}
-            className={`rounded-xl px-4 py-2 text-sm ${
-              activeTab === "owned"
-                ? "bg-primary font-medium text-primary-foreground"
-                : "border border-white/15 bg-white/5 text-foreground hover:bg-white/10"
-            }`}
-          >
-            Accounts Owned
-          </button>
-          <button
-            type="button"
+          />
+          <TabButton
+            active={activeTab === "profile"}
+            label="Profile Settings"
             onClick={() => setActiveTab("profile")}
-            className={`rounded-xl px-4 py-2 text-sm ${
-              activeTab === "profile"
-                ? "bg-primary font-medium text-primary-foreground"
-                : "border border-white/15 bg-white/5 text-foreground hover:bg-white/10"
-            }`}
-          >
-            Profile Settings
-          </button>
+          />
+          <TabButton
+            active={activeTab === "wallet"}
+            label="Wallet"
+            onClick={() => setActiveTab("wallet")}
+          />
+          <TabButton
+            active={activeTab === "settings"}
+            label="Account Settings"
+            onClick={() => setActiveTab("settings")}
+          />
         </div>
 
         {activeTab === "overview" ? (
-          <>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <article className="rounded-2xl border border-white/10 bg-background/55 p-5">
-                <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-emerald-400/15 px-3 py-1 text-xs text-emerald-300">
-                  <FaUserCog />
-                  Account Controls
-                </div>
-                <p className="text-sm text-muted-foreground">
-                  Manage your personal profile and seller settings here.
-                </p>
-              </article>
+          <section className="space-y-4 rounded-2xl border border-white/10 bg-background/55 p-5">
+            <header>
+              <h2 className="text-lg font-medium text-foreground">Overview</h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Your private control center for listings, purchases, and profile setup.
+              </p>
+            </header>
 
-              <article className="rounded-2xl border border-white/10 bg-background/55 p-5">
-                <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-blue-400/15 px-3 py-1 text-xs text-blue-300">
-                  <FaShieldAlt />
-                  Backend Guard Check
-                </div>
-                <p className="text-sm text-muted-foreground">
-                  `/profile/me` is called with your bearer token to confirm backend auth.
-                </p>
-              </article>
+            {isLoading ? <p className="text-sm text-muted-foreground">Loading dashboard...</p> : null}
+            {error ? <p className="text-sm text-red-300">{error}</p> : null}
+
+            {!isLoading && !error ? (
+              <div className="grid gap-4 sm:grid-cols-3">
+                <article className="rounded-xl border border-white/10 bg-white/5 p-4">
+                  <p className="text-xs text-muted-foreground">My Listings</p>
+                  <p className="mt-1 text-xl font-semibold text-foreground">{sellerAccounts.length}</p>
+                </article>
+                <article className="rounded-xl border border-white/10 bg-white/5 p-4">
+                  <p className="text-xs text-muted-foreground">Accounts Owned</p>
+                  <p className="mt-1 text-xl font-semibold text-foreground">{ownedAccounts.length}</p>
+                </article>
+                <article className="rounded-xl border border-white/10 bg-white/5 p-4">
+                  <p className="text-xs text-muted-foreground">Unread Notifications</p>
+                  <p className="mt-1 text-xl font-semibold text-foreground">{unreadNotifications}</p>
+                </article>
+              </div>
+            ) : null}
+
+            <div className="flex flex-wrap gap-3">
+              <Link
+                href="/sell"
+                className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:brightness-110"
+              >
+                <FaPlusSquare className="text-xs" />
+                Create Listing
+              </Link>
+              <Link
+                href="/requests"
+                className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-sm text-foreground hover:bg-white/10"
+              >
+                <FaComments className="text-xs" />
+                Open Requests{unreadNotifications > 0 ? ` (${unreadNotifications})` : ""}
+              </Link>
             </div>
+          </section>
+        ) : null}
 
-            <section className="grid gap-4 sm:grid-cols-4">
-              <article className="rounded-2xl border border-white/10 bg-background/55 p-5">
-                <div className="mb-2 inline-flex items-center gap-2 text-sm text-foreground">
-                  <FaPlusSquare className="text-blue-300" />
-                  Manage Listings
-                </div>
-                <p className="text-sm text-muted-foreground">
-                  Create, edit, and control listing visibility from your private dashboard.
+        {activeTab === "listings" ? (
+          <section className="space-y-4 rounded-2xl border border-white/10 bg-background/55 p-5">
+            <header className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-medium text-foreground">Manage Listings</h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Edit, share, and delete accounts you uploaded.
                 </p>
-                <Link
-                  href="/sell"
-                  className="mt-4 inline-flex rounded-xl bg-primary px-3 py-2 text-xs font-medium text-primary-foreground hover:brightness-110"
-                >
-                  Create Listing
-                </Link>
-              </article>
+              </div>
+              <Link
+                href="/sell"
+                className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:brightness-110"
+              >
+                <FaPlusSquare className="text-xs" />
+                Add Listing
+              </Link>
+            </header>
 
-              <article className="rounded-2xl border border-white/10 bg-background/55 p-5">
-                <div className="mb-2 inline-flex items-center gap-2 text-sm text-foreground">
-                  <FaGlobe className="text-cyan-300" />
-                  Marketplace
-                </div>
-                <p className="text-sm text-muted-foreground">
-                  Browse and buy uploaded accounts from other authenticated users.
-                </p>
-              </article>
+            {isListingsLoading ? <p className="text-sm text-muted-foreground">Loading listings...</p> : null}
+            {listingsError ? <p className="text-sm text-red-300">{listingsError}</p> : null}
+            {listingActionError ? <p className="text-sm text-red-300">{listingActionError}</p> : null}
+            {listingActionSuccess ? <p className="text-sm text-emerald-300">{listingActionSuccess}</p> : null}
 
-              <article className="rounded-2xl border border-white/10 bg-background/55 p-5">
-                <Link
-                  href="/marketplace"
-                  className="inline-flex w-full items-center justify-center rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:brightness-110"
-                >
-                  Visit Marketplace
-                </Link>
-              </article>
+            {!isListingsLoading && !listingsError && sellerAccounts.length === 0 ? (
+              <div className="rounded-xl border border-white/10 bg-white/5 p-4">
+                <p className="text-sm text-muted-foreground">No listings uploaded yet.</p>
+              </div>
+            ) : null}
 
-              <article className="rounded-2xl border border-white/10 bg-background/55 p-5">
-                <div className="mb-2 inline-flex items-center gap-2 text-sm text-foreground">
-                  <FaComments className="text-amber-300" />
-                  Escrow Messages
-                  {unreadNotifications > 0 ? (
-                    <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-red-500 px-1.5 py-0.5 text-[10px] font-semibold text-white">
-                      {unreadNotifications > 99 ? "99+" : unreadNotifications}
-                    </span>
-                  ) : null}
-                </div>
-                <p className="text-sm text-muted-foreground">
-                  View buyer and seller credential-request conversations.
-                </p>
-                <Link
-                  href="/requests"
-                  className="mt-4 inline-flex rounded-xl bg-primary px-3 py-2 text-xs font-medium text-primary-foreground hover:brightness-110"
-                >
-                  Open Requests{unreadNotifications > 0 ? ` (${unreadNotifications})` : ""}
-                </Link>
-              </article>
+            {!isListingsLoading && !listingsError && sellerAccounts.length > 0 ? (
+              <div className="grid gap-4">
+                {sellerAccounts.map((account) => {
+                  const isEditing = editingListingId === account.id;
+                  const draft = listingDrafts[account.id];
+                  const isBusy = busyListingId === account.id;
 
-            </section>
+                  return (
+                    <article key={account.id} className="rounded-2xl border border-white/10 bg-white/5 p-4">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="min-w-0 flex-1">
+                          {isEditing ? (
+                            <input
+                              value={draft?.title || ""}
+                              onChange={(event) =>
+                                updateListingDraft(account.id, "title", event.target.value)
+                              }
+                              className="w-full rounded-lg border border-white/15 bg-background/60 px-3 py-2 text-sm text-foreground outline-none focus:border-blue-300/50"
+                            />
+                          ) : (
+                            <h3 className="text-base font-medium text-foreground">{account.title}</h3>
+                          )}
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            Status: {account.status} • Created: {new Date(account.createdAt).toLocaleString()}
+                          </p>
+                        </div>
 
-            <section className="rounded-2xl border border-white/10 bg-background/55 p-5">
-              <h2 className="text-sm font-medium text-foreground">Current User</h2>
+                        <div className="text-right">
+                          {isEditing ? (
+                            <input
+                              value={draft?.price || ""}
+                              onChange={(event) =>
+                                updateListingDraft(account.id, "price", event.target.value)
+                              }
+                              className="w-32 rounded-lg border border-white/15 bg-background/60 px-3 py-2 text-right text-sm text-foreground outline-none focus:border-blue-300/50"
+                            />
+                          ) : (
+                            <p className="text-sm font-semibold text-foreground">
+                              {formatListingPrice(account.price)}
+                            </p>
+                          )}
+                        </div>
+                      </div>
 
-              {isLoading ? (
-                <p className="mt-3 text-sm text-muted-foreground">Checking backend session...</p>
-              ) : null}
+                      <div className="mt-3">
+                        {isEditing ? (
+                          <textarea
+                            rows={3}
+                            value={draft?.description || ""}
+                            onChange={(event) =>
+                              updateListingDraft(account.id, "description", event.target.value)
+                            }
+                            className="w-full rounded-lg border border-white/15 bg-background/60 px-3 py-2 text-sm text-foreground outline-none focus:border-blue-300/50"
+                          />
+                        ) : (
+                          <p className="text-sm text-muted-foreground">{account.description}</p>
+                        )}
+                      </div>
 
-              {error ? <p className="mt-3 text-sm text-red-300">{error}</p> : null}
+                      <div className="mt-4 flex flex-wrap gap-2">
+                        {isEditing ? (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => handleSaveListing(account.id)}
+                              disabled={isBusy}
+                              className="inline-flex items-center gap-2 rounded-xl bg-primary px-3 py-2 text-xs font-medium text-primary-foreground hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60"
+                            >
+                              <FaSave className="text-[10px]" />
+                              {isBusy ? "Saving..." : "Save"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={cancelEditingListing}
+                              className="rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs text-foreground hover:bg-white/10"
+                            >
+                              Cancel
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => startEditingListing(account)}
+                            className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs text-foreground hover:bg-white/10"
+                          >
+                            <FaPencilAlt className="text-[10px]" />
+                            Edit
+                          </button>
+                        )}
 
-              {profile ? (
-                <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-3">
-                  <div>
-                    <dt className="text-muted-foreground">ID</dt>
-                    <dd className="mt-1 break-all text-foreground">{profile.id}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-muted-foreground">Email</dt>
-                    <dd className="mt-1 break-all text-foreground">{profile.email}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-muted-foreground">Profile Status</dt>
-                    <dd className="mt-1 text-foreground">{profile.status}</dd>
-                  </div>
-                </dl>
-              ) : null}
-            </section>
-          </>
-        ) : activeTab === "owned" ? (
+                        <button
+                          type="button"
+                          onClick={() => handleShareListing(account.id)}
+                          className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs text-foreground hover:bg-white/10"
+                        >
+                          <FaCopy className="text-[10px]" />
+                          Share
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteListing(account.id)}
+                          disabled={isBusy}
+                          className="inline-flex items-center gap-2 rounded-xl border border-red-400/30 bg-red-500/10 px-3 py-2 text-xs text-red-200 hover:bg-red-500/20 disabled:cursor-not-allowed disabled:opacity-60"
+                        >
+                          <FaTrash className="text-[10px]" />
+                          {isBusy ? "Deleting..." : "Delete"}
+                        </button>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            ) : null}
+          </section>
+        ) : null}
+
+        {activeTab === "owned" ? (
           <section className="space-y-4 rounded-2xl border border-white/10 bg-background/55 p-5">
             <header>
               <h2 className="text-lg font-medium text-foreground">Accounts Owned</h2>
@@ -423,7 +697,9 @@ export default function DashboardPage() {
               </div>
             ) : null}
           </section>
-        ) : (
+        ) : null}
+
+        {activeTab === "profile" ? (
           <section className="space-y-4 rounded-2xl border border-white/10 bg-background/55 p-5">
             <header>
               <h2 className="text-lg font-medium text-foreground">Profile Settings</h2>
@@ -528,8 +804,114 @@ export default function DashboardPage() {
               </div>
             </div>
           </section>
-        )}
+        ) : null}
+
+        {activeTab === "wallet" ? (
+          <section className="space-y-4 rounded-2xl border border-white/10 bg-background/55 p-5">
+            <header>
+              <h2 className="inline-flex items-center gap-2 text-lg font-medium text-foreground">
+                <FaWallet className="text-blue-300" /> Wallet
+              </h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Wallet integration is planned next. This tab is now reserved so users know where payouts will live.
+              </p>
+            </header>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <article className="rounded-xl border border-white/10 bg-white/5 p-4">
+                <p className="text-xs text-muted-foreground">Available Balance</p>
+                <p className="mt-1 text-xl font-semibold text-foreground">Coming soon</p>
+              </article>
+              <article className="rounded-xl border border-white/10 bg-white/5 p-4">
+                <p className="text-xs text-muted-foreground">Pending Settlements</p>
+                <p className="mt-1 text-xl font-semibold text-foreground">Coming soon</p>
+              </article>
+            </div>
+          </section>
+        ) : null}
+
+        {activeTab === "settings" ? (
+          <section className="space-y-4 rounded-2xl border border-white/10 bg-background/55 p-5">
+            <header>
+              <h2 className="inline-flex items-center gap-2 text-lg font-medium text-foreground">
+                <FaUserCog className="text-cyan-300" /> Account Settings
+              </h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Personal preferences and account-level controls.
+              </p>
+            </header>
+
+            <article className="space-y-3 rounded-xl border border-white/10 bg-white/5 p-4">
+              <h3 className="text-sm font-medium text-foreground">Theme Preference</h3>
+              <p className="text-xs text-muted-foreground">
+                Pick your dashboard look. Theme is saved in this browser.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleThemeChange("ghost-dark")}
+                  className={`rounded-xl px-3 py-2 text-xs ${
+                    themePreference === "ghost-dark"
+                      ? "bg-primary font-medium text-primary-foreground"
+                      : "border border-white/15 bg-white/5 text-foreground hover:bg-white/10"
+                  }`}
+                >
+                  Ghost Dark
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleThemeChange("midnight")}
+                  className={`rounded-xl px-3 py-2 text-xs ${
+                    themePreference === "midnight"
+                      ? "bg-primary font-medium text-primary-foreground"
+                      : "border border-white/15 bg-white/5 text-foreground hover:bg-white/10"
+                  }`}
+                >
+                  Midnight Blue
+                </button>
+              </div>
+            </article>
+
+            <article className="space-y-3 rounded-xl border border-red-500/25 bg-red-500/8 p-4">
+              <h3 className="text-sm font-medium text-red-100">Danger Zone</h3>
+              <p className="text-xs text-red-200/90">
+                Account deletion is handled manually for now. This prevents accidental permanent loss.
+              </p>
+              <a
+                href={deletionMailTo}
+                className="inline-flex items-center gap-2 rounded-xl border border-red-400/35 bg-red-500/15 px-3 py-2 text-xs text-red-100 hover:bg-red-500/25"
+              >
+                <FaTrash className="text-[10px]" />
+                Request Account Deletion
+              </a>
+            </article>
+          </section>
+        ) : null}
       </section>
     </main>
+  );
+}
+
+function TabButton({
+  active,
+  label,
+  onClick,
+}: {
+  active: boolean;
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`rounded-xl px-4 py-2 text-sm ${
+        active
+          ? "bg-primary font-medium text-primary-foreground"
+          : "border border-white/15 bg-white/5 text-foreground hover:bg-white/10"
+      }`}
+    >
+      {label}
+    </button>
   );
 }
