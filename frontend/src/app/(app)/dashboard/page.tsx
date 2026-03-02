@@ -23,7 +23,12 @@ import {
 import { formatListingPrice } from "@/lib/api/listings";
 import { fetchUnreadNotificationCount } from "@/lib/api/notifications";
 import { fetchOwnedAccounts, type OwnedAccountOrder } from "@/lib/api/orders";
-import { fetchMyProfile, type ProfileMe, updateMyProfileSettings } from "@/lib/api/profile";
+import {
+  fetchMyProfile,
+  type ProfileMe,
+  updateMyPayoutSettings,
+  updateMyProfileSettings,
+} from "@/lib/api/profile";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import { uploadProfileAvatar } from "@/lib/supabase/storage";
 import { LogoutButton } from "@/features/auth/logout-button";
@@ -74,8 +79,15 @@ export default function DashboardPage() {
   const [busyListingId, setBusyListingId] = useState<string | null>(null);
 
   const [themePreference, setThemePreference] = useState<ThemePreference>("ghost-dark");
+  const [payoutBankName, setPayoutBankName] = useState("");
+  const [payoutAccountNumber, setPayoutAccountNumber] = useState("");
+  const [payoutAccountName, setPayoutAccountName] = useState("");
+  const [payoutSaveError, setPayoutSaveError] = useState<string | null>(null);
+  const [payoutSaveSuccess, setPayoutSaveSuccess] = useState<string | null>(null);
+  const [isSavingPayout, setIsSavingPayout] = useState(false);
 
-  const router = useRouter();
+const router = useRouter();
+const EDIT_WINDOW_MINUTES = 30;
 
   useEffect(() => {
     let mounted = true;
@@ -113,6 +125,9 @@ export default function DashboardPage() {
         setProfile(me);
         setBioDraft(me.bio || "");
         setSocialsDraft(me.socials || []);
+        setPayoutBankName(me.payoutBankName || "");
+        setPayoutAccountNumber(me.payoutAccountNumber || "");
+        setPayoutAccountName(me.payoutAccountName || "");
         setOwnedAccounts(owned);
         setSellerAccounts(mine);
         setUnreadNotifications(notificationSummary.unreadCount);
@@ -371,7 +386,7 @@ export default function DashboardPage() {
   };
 
   const handleShareListing = async (accountId: string) => {
-    const url = `${window.location.origin}/marketplace/${accountId}`;
+    const url = `${window.location.origin}/share/${accountId}`;
 
     try {
       await navigator.clipboard.writeText(url);
@@ -386,6 +401,45 @@ export default function DashboardPage() {
     setThemePreference(value);
     document.documentElement.dataset.ghostTheme = value;
     window.localStorage.setItem("ghost-theme", value);
+  };
+
+  const handleSavePayoutSettings = async () => {
+    setPayoutSaveError(null);
+    setPayoutSaveSuccess(null);
+    setIsSavingPayout(true);
+
+    try {
+      const supabase = getSupabaseClient();
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
+      if (!session?.access_token) {
+        throw new Error("Session expired. Please sign in again.");
+      }
+
+      const updated = await updateMyPayoutSettings(session.access_token, {
+        bankName: payoutBankName.trim(),
+        accountNumber: payoutAccountNumber.trim(),
+        accountName: payoutAccountName.trim(),
+      });
+
+      setProfile(updated);
+      setPayoutBankName(updated.payoutBankName || "");
+      setPayoutAccountNumber(updated.payoutAccountNumber || "");
+      setPayoutAccountName(updated.payoutAccountName || "");
+      setPayoutSaveSuccess("Payout details saved.");
+    } catch (saveError) {
+      setPayoutSaveError(saveError instanceof Error ? saveError.message : "Failed to save payout details.");
+    } finally {
+      setIsSavingPayout(false);
+    }
+  };
+
+  const isEditWindowOpen = (createdAt: string) => {
+    const createdAtMs = new Date(createdAt).getTime();
+    const ageMs = Date.now() - createdAtMs;
+    return ageMs <= EDIT_WINDOW_MINUTES * 60 * 1000;
   };
 
   const deletionMailTo = useMemo(() => {
@@ -487,6 +541,12 @@ export default function DashboardPage() {
                 <FaComments className="text-xs" />
                 Open Requests{unreadNotifications > 0 ? ` (${unreadNotifications})` : ""}
               </Link>
+              <Link
+                href="/marketplace"
+                className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-sm text-foreground hover:bg-white/10"
+              >
+                Browse Marketplace
+              </Link>
             </div>
           </section>
         ) : null}
@@ -526,6 +586,7 @@ export default function DashboardPage() {
                   const isEditing = editingListingId === account.id;
                   const draft = listingDrafts[account.id];
                   const isBusy = busyListingId === account.id;
+                  const canEdit = isEditWindowOpen(account.createdAt);
 
                   return (
                     <article key={account.id} className="rounded-2xl border border-white/10 bg-white/5 p-4">
@@ -545,6 +606,11 @@ export default function DashboardPage() {
                           <p className="mt-1 text-xs text-muted-foreground">
                             Status: {account.status} • Created: {new Date(account.createdAt).toLocaleString()}
                           </p>
+                          {!canEdit ? (
+                            <p className="mt-1 text-xs text-amber-300">
+                              Edit window closed ({EDIT_WINDOW_MINUTES} mins limit).
+                            </p>
+                          ) : null}
                         </div>
 
                         <div className="text-right">
@@ -603,10 +669,11 @@ export default function DashboardPage() {
                           <button
                             type="button"
                             onClick={() => startEditingListing(account)}
+                            disabled={!canEdit}
                             className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs text-foreground hover:bg-white/10"
                           >
                             <FaPencilAlt className="text-[10px]" />
-                            Edit
+                            {canEdit ? "Edit" : "Edit Locked"}
                           </button>
                         )}
 
@@ -870,6 +937,64 @@ export default function DashboardPage() {
                   Midnight Blue
                 </button>
               </div>
+            </article>
+
+            <article className="space-y-3 rounded-xl border border-white/10 bg-white/5 p-4">
+              <h3 className="text-sm font-medium text-foreground">Payout Details</h3>
+              <p className="text-xs text-muted-foreground">
+                Add where your seller payouts should go when wallet withdrawals are enabled.
+              </p>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="space-y-1">
+                  <span className="text-xs text-muted-foreground">Bank Name</span>
+                  <input
+                    value={payoutBankName}
+                    onChange={(event) => setPayoutBankName(event.target.value)}
+                    placeholder="e.g. Access Bank"
+                    className="w-full rounded-xl border border-white/15 bg-background/60 px-3 py-2 text-sm text-foreground outline-none focus:border-blue-300/50"
+                  />
+                </label>
+
+                <label className="space-y-1">
+                  <span className="text-xs text-muted-foreground">Account Number</span>
+                  <input
+                    value={payoutAccountNumber}
+                    onChange={(event) => setPayoutAccountNumber(event.target.value)}
+                    placeholder="0123456789"
+                    className="w-full rounded-xl border border-white/15 bg-background/60 px-3 py-2 text-sm text-foreground outline-none focus:border-blue-300/50"
+                  />
+                </label>
+              </div>
+
+              <label className="block space-y-1">
+                <span className="text-xs text-muted-foreground">Account Name</span>
+                <input
+                  value={payoutAccountName}
+                  onChange={(event) => setPayoutAccountName(event.target.value)}
+                  placeholder="Full name on bank account"
+                  className="w-full rounded-xl border border-white/15 bg-background/60 px-3 py-2 text-sm text-foreground outline-none focus:border-blue-300/50"
+                />
+              </label>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleSavePayoutSettings}
+                  disabled={isSavingPayout}
+                  className="rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-70"
+                >
+                  {isSavingPayout ? "Saving..." : "Save Payout Details"}
+                </button>
+                {profile?.payoutUpdatedAt ? (
+                  <p className="text-xs text-muted-foreground">
+                    Last updated: {new Date(profile.payoutUpdatedAt).toLocaleString()}
+                  </p>
+                ) : null}
+              </div>
+
+              {payoutSaveSuccess ? <p className="text-xs text-emerald-300">{payoutSaveSuccess}</p> : null}
+              {payoutSaveError ? <p className="text-xs text-red-300">{payoutSaveError}</p> : null}
             </article>
 
             <article className="space-y-3 rounded-xl border border-red-500/25 bg-red-500/8 p-4">

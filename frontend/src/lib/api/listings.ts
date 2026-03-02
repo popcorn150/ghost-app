@@ -87,6 +87,32 @@ export async function fetchListingById(id: string, accessToken: string): Promise
   return (await response.json()) as Listing;
 }
 
+export async function fetchPublicListingById(id: string): Promise<Listing> {
+  const baseUrl = apiBaseUrl();
+  const endpoint = `${baseUrl}/listings/public/${id}`;
+
+  let response: Response;
+  try {
+    response = await fetch(endpoint, {
+      cache: "no-store",
+    });
+  } catch {
+    throw new Error(
+      `Cannot reach backend at ${baseUrl}. Start backend server or verify NEXT_PUBLIC_API_BASE_URL.`,
+    );
+  }
+
+  if (!response.ok) {
+    if (response.status === 404) {
+      throw new Error("Listing not found.");
+    }
+
+    throw new Error(`Failed to load listing (${response.status})`);
+  }
+
+  return (await response.json()) as Listing;
+}
+
 export function formatListingPrice(priceInKobo: number) {
   return new Intl.NumberFormat("en-US", {
     style: "currency",
