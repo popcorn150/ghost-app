@@ -24,8 +24,11 @@ import { formatListingPrice } from "@/lib/api/listings";
 import { fetchUnreadNotificationCount } from "@/lib/api/notifications";
 import { fetchOwnedAccounts, type OwnedAccountOrder } from "@/lib/api/orders";
 import {
+  fetchNigerianBanks,
   fetchMyProfile,
+  type NigerianBank,
   type ProfileMe,
+  resolveNigerianAccount,
   updateMyPayoutSettings,
   updateMyProfileSettings,
 } from "@/lib/api/profile";
@@ -79,12 +82,19 @@ export default function DashboardPage() {
   const [busyListingId, setBusyListingId] = useState<string | null>(null);
 
   const [themePreference, setThemePreference] = useState<ThemePreference>("ghost-dark");
+  const [nigerianBanks, setNigerianBanks] = useState<NigerianBank[]>([]);
+  const [isLoadingBanks, setIsLoadingBanks] = useState(true);
   const [payoutBankName, setPayoutBankName] = useState("");
+  const [payoutBankCode, setPayoutBankCode] = useState("");
   const [payoutAccountNumber, setPayoutAccountNumber] = useState("");
   const [payoutAccountName, setPayoutAccountName] = useState("");
+  const [resolveError, setResolveError] = useState<string | null>(null);
+  const [resolveSuccess, setResolveSuccess] = useState<string | null>(null);
+  const [isResolvingAccount, setIsResolvingAccount] = useState(false);
   const [payoutSaveError, setPayoutSaveError] = useState<string | null>(null);
   const [payoutSaveSuccess, setPayoutSaveSuccess] = useState<string | null>(null);
   const [isSavingPayout, setIsSavingPayout] = useState(false);
+  const [lastResolvedKey, setLastResolvedKey] = useState<string | null>(null);
 
 const router = useRouter();
 const EDIT_WINDOW_MINUTES = 30;
@@ -106,11 +116,12 @@ const EDIT_WINDOW_MINUTES = 30;
           return;
         }
 
-        const [me, owned, mine, notificationSummary] = await Promise.all([
+        const [me, owned, mine, notificationSummary, banks] = await Promise.all([
           fetchMyProfile(session.access_token),
           fetchOwnedAccounts(session.access_token),
           fetchMyAccounts(session.access_token),
           fetchUnreadNotificationCount(session.access_token),
+          fetchNigerianBanks(session.access_token),
         ]);
 
         if (!mounted) {
@@ -126,8 +137,10 @@ const EDIT_WINDOW_MINUTES = 30;
         setBioDraft(me.bio || "");
         setSocialsDraft(me.socials || []);
         setPayoutBankName(me.payoutBankName || "");
+        setPayoutBankCode(me.payoutBankCode || "");
         setPayoutAccountNumber(me.payoutAccountNumber || "");
         setPayoutAccountName(me.payoutAccountName || "");
+        setNigerianBanks(banks);
         setOwnedAccounts(owned);
         setSellerAccounts(mine);
         setUnreadNotifications(notificationSummary.unreadCount);
@@ -145,6 +158,7 @@ const EDIT_WINDOW_MINUTES = 30;
         }
       } finally {
         if (mounted) {
+          setIsLoadingBanks(false);
           setIsLoading(false);
           setIsOwnedLoading(false);
           setIsListingsLoading(false);
@@ -406,6 +420,7 @@ const EDIT_WINDOW_MINUTES = 30;
   const handleSavePayoutSettings = async () => {
     setPayoutSaveError(null);
     setPayoutSaveSuccess(null);
+    setResolveError(null);
     setIsSavingPayout(true);
 
     try {
@@ -420,12 +435,14 @@ const EDIT_WINDOW_MINUTES = 30;
 
       const updated = await updateMyPayoutSettings(session.access_token, {
         bankName: payoutBankName.trim(),
+        bankCode: payoutBankCode.trim(),
         accountNumber: payoutAccountNumber.trim(),
         accountName: payoutAccountName.trim(),
       });
 
       setProfile(updated);
       setPayoutBankName(updated.payoutBankName || "");
+      setPayoutBankCode(updated.payoutBankCode || "");
       setPayoutAccountNumber(updated.payoutAccountNumber || "");
       setPayoutAccountName(updated.payoutAccountName || "");
       setPayoutSaveSuccess("Payout details saved.");
@@ -435,6 +452,71 @@ const EDIT_WINDOW_MINUTES = 30;
       setIsSavingPayout(false);
     }
   };
+
+  const handleResolveAccount = async (bankCodeArg?: string, accountNumberArg?: string) => {
+    setResolveError(null);
+    setResolveSuccess(null);
+    setPayoutSaveError(null);
+
+    try {
+      const supabase = getSupabaseClient();
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
+      if (!session?.access_token) {
+        throw new Error("Session expired. Please sign in again.");
+      }
+
+      const bankCode = (bankCodeArg ?? payoutBankCode).trim();
+      const accountNumber = (accountNumberArg ?? payoutAccountNumber).trim();
+
+      if (!bankCode) {
+        throw new Error("Select a bank first.");
+      }
+
+      if (!/^\\d{10}$/.test(accountNumber)) {
+        throw new Error("Account number must be exactly 10 digits.");
+      }
+
+      setIsResolvingAccount(true);
+      const resolved = await resolveNigerianAccount(session.access_token, {
+        bankCode,
+        accountNumber,
+      });
+
+      setPayoutAccountName(resolved.accountName);
+      setLastResolvedKey(`${bankCode}:${accountNumber}`);
+      setResolveSuccess("Account verified successfully.");
+    } catch (resolveAccountError) {
+      setResolveError(
+        resolveAccountError instanceof Error
+          ? resolveAccountError.message
+          : "Failed to resolve account details.",
+      );
+    } finally {
+      setIsResolvingAccount(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!payoutBankCode.trim() || !/^\d{10}$/.test(payoutAccountNumber.trim())) {
+      return;
+    }
+
+    const key = `${payoutBankCode.trim()}:${payoutAccountNumber.trim()}`;
+    if (lastResolvedKey === key) {
+      return;
+    }
+
+    const timeoutId = window.setTimeout(() => {
+      handleResolveAccount(payoutBankCode, payoutAccountNumber);
+    }, 350);
+
+    return () => {
+      window.clearTimeout(timeoutId);
+    };
+  }, [lastResolvedKey, payoutAccountNumber, payoutBankCode]);
 
   const isEditWindowOpen = (createdAt: string) => {
     const createdAtMs = new Date(createdAt).getTime();
@@ -948,19 +1030,44 @@ const EDIT_WINDOW_MINUTES = 30;
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="space-y-1">
                   <span className="text-xs text-muted-foreground">Bank Name</span>
-                  <input
-                    value={payoutBankName}
-                    onChange={(event) => setPayoutBankName(event.target.value)}
-                    placeholder="e.g. Access Bank"
-                    className="w-full rounded-xl border border-white/15 bg-background/60 px-3 py-2 text-sm text-foreground outline-none focus:border-blue-300/50"
-                  />
+                  <select
+                    value={payoutBankCode}
+                    onChange={(event) => {
+                      const selectedCode = event.target.value;
+                      const selectedBank = nigerianBanks.find((item) => item.code === selectedCode);
+                      setPayoutBankCode(selectedCode);
+                      setPayoutBankName(selectedBank?.name || "");
+                      setPayoutAccountName("");
+                      setLastResolvedKey(null);
+                      setResolveError(null);
+                      setResolveSuccess(null);
+                    }}
+                    disabled={isLoadingBanks}
+                    className="w-full rounded-xl border border-white/15 bg-background/60 px-3 py-2 text-sm text-foreground outline-none focus:border-blue-300/50 disabled:opacity-70"
+                  >
+                    <option value="">
+                      {isLoadingBanks ? "Loading banks..." : "Select bank"}
+                    </option>
+                    {nigerianBanks.map((bank) => (
+                      <option key={bank.code} value={bank.code}>
+                        {bank.name}
+                      </option>
+                    ))}
+                  </select>
                 </label>
 
                 <label className="space-y-1">
                   <span className="text-xs text-muted-foreground">Account Number</span>
                   <input
                     value={payoutAccountNumber}
-                    onChange={(event) => setPayoutAccountNumber(event.target.value)}
+                    onChange={(event) => {
+                      const digitsOnly = event.target.value.replace(/\D/g, "").slice(0, 10);
+                      setPayoutAccountNumber(digitsOnly);
+                      setPayoutAccountName("");
+                      setLastResolvedKey(null);
+                      setResolveError(null);
+                      setResolveSuccess(null);
+                    }}
                     placeholder="0123456789"
                     className="w-full rounded-xl border border-white/15 bg-background/60 px-3 py-2 text-sm text-foreground outline-none focus:border-blue-300/50"
                   />
@@ -971,9 +1078,9 @@ const EDIT_WINDOW_MINUTES = 30;
                 <span className="text-xs text-muted-foreground">Account Name</span>
                 <input
                   value={payoutAccountName}
-                  onChange={(event) => setPayoutAccountName(event.target.value)}
-                  placeholder="Full name on bank account"
-                  className="w-full rounded-xl border border-white/15 bg-background/60 px-3 py-2 text-sm text-foreground outline-none focus:border-blue-300/50"
+                  readOnly
+                  placeholder="Account name will auto-fill after verification"
+                  className="w-full rounded-xl border border-white/15 bg-background/60 px-3 py-2 text-sm text-foreground outline-none"
                 />
               </label>
 
@@ -981,7 +1088,7 @@ const EDIT_WINDOW_MINUTES = 30;
                 <button
                   type="button"
                   onClick={handleSavePayoutSettings}
-                  disabled={isSavingPayout}
+                  disabled={isSavingPayout || payoutAccountName.trim().length === 0}
                   className="rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-70"
                 >
                   {isSavingPayout ? "Saving..." : "Save Payout Details"}
@@ -993,6 +1100,11 @@ const EDIT_WINDOW_MINUTES = 30;
                 ) : null}
               </div>
 
+              {isResolvingAccount ? (
+                <p className="text-xs text-muted-foreground">Verifying account details...</p>
+              ) : null}
+              {resolveSuccess ? <p className="text-xs text-emerald-300">{resolveSuccess}</p> : null}
+              {resolveError ? <p className="text-xs text-red-300">{resolveError}</p> : null}
               {payoutSaveSuccess ? <p className="text-xs text-emerald-300">{payoutSaveSuccess}</p> : null}
               {payoutSaveError ? <p className="text-xs text-red-300">{payoutSaveError}</p> : null}
             </article>
