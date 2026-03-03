@@ -22,6 +22,7 @@ model Profile {
   bio        String?
   socials    Json?
   payoutBankName      String?
+  payoutBankCode      String?
   payoutAccountNumber String?
   payoutAccountName   String?
   payoutUpdatedAt     DateTime?

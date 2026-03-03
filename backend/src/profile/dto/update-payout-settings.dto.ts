@@ -6,6 +6,10 @@ export class UpdatePayoutSettingsDto {
   bankName!: string;
 
   @IsString()
+  @MaxLength(24)
+  bankCode!: string;
+
+  @IsString()
   @Length(6, 20)
   @Matches(/^\d+$/, { message: 'accountNumber must contain digits only' })
   accountNumber!: string;

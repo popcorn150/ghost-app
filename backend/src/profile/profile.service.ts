@@ -9,6 +9,27 @@ type PublicSocial = {
   url: string;
 };
 
+type PaystackBankListResponse = {
+  status: boolean;
+  message: string;
+  data?: Array<{
+    id: number;
+    name: string;
+    code: string;
+    active: boolean;
+  }>;
+};
+
+type PaystackResolveAccountResponse = {
+  status: boolean;
+  message: string;
+  data?: {
+    account_number: string;
+    account_name: string;
+    bank_id: number;
+  };
+};
+
 @Injectable()
 export class ProfileService {
   constructor(private readonly prisma: PrismaService) {}
@@ -72,15 +93,58 @@ export class ProfileService {
   }
 
   async updatePayoutSettings(profileId: string, dto: UpdatePayoutSettingsDto) {
+    const data = {
+      payoutBankName: dto.bankName.trim(),
+      payoutBankCode: dto.bankCode.trim(),
+      payoutAccountNumber: dto.accountNumber.trim(),
+      payoutAccountName: dto.accountName.trim(),
+      payoutUpdatedAt: new Date(),
+    } as Prisma.ProfileUpdateInput;
+
     return this.prisma.profile.update({
       where: { id: profileId },
-      data: {
-        payoutBankName: dto.bankName.trim(),
-        payoutAccountNumber: dto.accountNumber.trim(),
-        payoutAccountName: dto.accountName.trim(),
-        payoutUpdatedAt: new Date(),
-      },
+      data,
     });
+  }
+
+  async getNigerianBanks() {
+    const payload = await this.callPaystack<PaystackBankListResponse>(
+      'https://api.paystack.co/bank?country=nigeria&use_cursor=false&perPage=100',
+    );
+
+    if (!payload.status || !payload.data) {
+      throw new BadRequestException(payload.message || 'Failed to fetch banks');
+    }
+
+    return payload.data
+      .filter((bank) => bank.active)
+      .map((bank) => ({
+        id: bank.id,
+        name: bank.name,
+        code: bank.code,
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  async resolveNigerianAccount(bankCode: string, accountNumber: string) {
+    const query = new URLSearchParams({
+      account_number: accountNumber.trim(),
+      bank_code: bankCode.trim(),
+    });
+
+    const payload = await this.callPaystack<PaystackResolveAccountResponse>(
+      `https://api.paystack.co/bank/resolve?${query.toString()}`,
+    );
+
+    if (!payload.status || !payload.data) {
+      throw new BadRequestException(payload.message || 'Failed to resolve account');
+    }
+
+    return {
+      accountNumber: payload.data.account_number,
+      accountName: payload.data.account_name,
+      bankId: payload.data.bank_id,
+    };
   }
 
   async getPublicProfileByUsername(username: string) {
@@ -173,5 +237,25 @@ export class ProfileService {
         };
       })
       .filter((entry): entry is PublicSocial => entry !== null);
+  }
+
+  private async callPaystack<T>(url: string): Promise<T> {
+    const paystackSecret = process.env.PAYSTACK_SECRET_KEY;
+    if (!paystackSecret) {
+      throw new BadRequestException('PAYSTACK_SECRET_KEY is missing');
+    }
+
+    const response = await fetch(url, {
+      headers: {
+        Authorization: `Bearer ${paystackSecret}`,
+      },
+      cache: 'no-store',
+    });
+
+    if (!response.ok) {
+      throw new BadRequestException(`Paystack request failed (${response.status})`);
+    }
+
+    return (await response.json()) as T;
   }
 }
