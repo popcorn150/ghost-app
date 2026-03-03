@@ -17,6 +17,7 @@ import { MessagesModule } from './messages/messages.module';
 import { CredentialRequestsModule } from './credentials/credential-requests.module';
 import { validateEnv } from './config/env.validation';
 import { RequestLoggingMiddleware } from './common/middleware/request-logging.middleware';
+import { WalletModule } from './wallet/wallet.module';
 
 @Module({
   imports: [
@@ -36,6 +37,7 @@ import { RequestLoggingMiddleware } from './common/middleware/request-logging.mi
     AdminDisputesModule,
     MessagesModule,
     CredentialRequestsModule,
+    WalletModule,
   ],
   providers: [
     {

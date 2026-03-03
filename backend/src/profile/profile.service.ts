@@ -30,6 +30,19 @@ type PaystackResolveAccountResponse = {
   };
 };
 
+type PayoutFieldKey =
+  | 'payoutBankName'
+  | 'payoutBankCode'
+  | 'payoutAccountNumber'
+  | 'payoutAccountName';
+
+type PayoutReadinessResult = {
+  isReady: boolean;
+  missingFields: string[];
+  message: string;
+  updatedAt: Date | null;
+};
+
 @Injectable()
 export class ProfileService {
   constructor(private readonly prisma: PrismaService) {}
@@ -144,6 +157,75 @@ export class ProfileService {
       accountNumber: payload.data.account_number,
       accountName: payload.data.account_name,
       bankId: payload.data.bank_id,
+    };
+  }
+
+  async getPayoutReadiness(profileId: string) {
+    const readiness = await this.computePayoutReadiness(profileId);
+
+    return {
+      ...readiness,
+      updatedAt: readiness.updatedAt,
+    };
+  }
+
+  async assertPayoutReady(profileId: string) {
+    const readiness = await this.computePayoutReadiness(profileId);
+
+    if (!readiness.isReady) {
+      throw new BadRequestException(
+        `Payout setup incomplete: ${readiness.missingFields.join(', ')}`,
+      );
+    }
+  }
+
+  private async computePayoutReadiness(
+    profileId: string,
+  ): Promise<PayoutReadinessResult> {
+    const profile = await this.prisma.profile.findUnique({
+      where: { id: profileId },
+      select: {
+        payoutBankName: true,
+        payoutBankCode: true,
+        payoutAccountNumber: true,
+        payoutAccountName: true,
+        payoutUpdatedAt: true,
+      },
+    });
+
+    if (!profile) {
+      throw new NotFoundException('Profile not found');
+    }
+
+    const fields: Record<PayoutFieldKey, string | null> = {
+      payoutBankName: profile.payoutBankName,
+      payoutBankCode: profile.payoutBankCode,
+      payoutAccountNumber: profile.payoutAccountNumber,
+      payoutAccountName: profile.payoutAccountName,
+    };
+
+    const fieldLabels: Record<PayoutFieldKey, string> = {
+      payoutBankName: 'bank name',
+      payoutBankCode: 'bank code',
+      payoutAccountNumber: 'account number',
+      payoutAccountName: 'verified account name',
+    };
+
+    const missingFields = (Object.keys(fields) as PayoutFieldKey[]).filter((field) => {
+      const value = fields[field];
+      return !value || value.trim().length === 0;
+    });
+
+    const isReady =
+      missingFields.length === 0 && profile.payoutUpdatedAt !== null;
+
+    return {
+      isReady,
+      missingFields: missingFields.map((field) => fieldLabels[field]),
+      message: isReady
+        ? 'Payout setup complete. Your account is ready for withdrawals.'
+        : 'Complete payout details in Account Settings before withdrawals are enabled.',
+      updatedAt: profile.payoutUpdatedAt,
     };
   }
 

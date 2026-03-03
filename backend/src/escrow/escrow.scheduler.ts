@@ -3,6 +3,7 @@ import { Cron } from '@nestjs/schedule';
 import { Prisma } from '@prisma/client';
 import { EmailService } from '../notifications/email.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { WalletService } from '../wallet/wallet.service';
 
 @Injectable()
 export class EscrowScheduler {
@@ -11,6 +12,7 @@ export class EscrowScheduler {
   constructor(
     private readonly prisma: PrismaService,
     private readonly emailService: EmailService,
+    private readonly walletService: WalletService,
   ) { }
 
   // Runs every 5 minutes
@@ -93,6 +95,15 @@ export class EscrowScheduler {
             data: {
               status: 'SOLD',
             },
+          });
+
+          await this.walletService.creditSellerFromEscrowRelease({
+            sellerProfileId: freshEscrow.order.sellerProfileId,
+            orderId: freshEscrow.order.id,
+            grossAmount: freshEscrow.order.amount,
+            reference: `escrow:${freshEscrow.order.id}:auto_release`,
+            source: 'AUTO_RELEASE',
+            tx,
           });
 
           // 4️⃣ Email both buyer & seller (Email #3 - AUTO)

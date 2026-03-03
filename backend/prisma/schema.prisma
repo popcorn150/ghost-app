@@ -39,12 +39,71 @@ model Profile {
   sentMessages             Message[]           @relation("SentMessages")
   receivedMessages         Message[]           @relation("ReceivedMessages")
   notifications            Notification[]
+  wallet                   Wallet?
 
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
   disputes  Dispute[]
 
   @@index([supabaseId])
+}
+
+model Wallet {
+  id               String @id @default(cuid())
+  profileId        String @unique
+  availableBalance Int    @default(0)
+  pendingBalance   Int    @default(0)
+  currency         String @default("NGN")
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  profile      Profile             @relation(fields: [profileId], references: [id])
+  transactions WalletTransaction[]
+}
+
+model WalletTransaction {
+  id            String @id @default(cuid())
+  walletId      String
+  type          WalletTransactionType
+  amount        Int
+  balanceBefore Int
+  balanceAfter  Int
+  reference     String?
+  description   String?
+  metadata      Json?
+  createdAt     DateTime @default(now())
+
+  wallet Wallet @relation(fields: [walletId], references: [id])
+
+  @@index([walletId, createdAt(sort: Desc)])
+  @@index([type, createdAt(sort: Desc)])
+}
+
+enum WalletTransactionType {
+  ESCROW_RELEASE_CREDIT
+  WITHDRAWAL_HOLD
+  WITHDRAWAL_RELEASE
+  WITHDRAWAL_FAILED_ROLLBACK
+}
+
+model PlatformLedgerEntry {
+  id          String @id @default(cuid())
+  type        PlatformLedgerType
+  amount      Int
+  orderId     String?
+  reference   String?
+  description String?
+  metadata    Json?
+  createdAt   DateTime @default(now())
+
+  order Order? @relation(fields: [orderId], references: [id])
+
+  @@index([type, createdAt(sort: Desc)])
+  @@index([orderId])
+}
+
+enum PlatformLedgerType {
+  FEE_CAPTURE
 }
 
 enum ProfileStatus {
@@ -117,6 +176,7 @@ model Order {
   updatedAt     DateTime              @updatedAt
   disputes      Dispute[]
   webhookEvents PaymentWebhookEvent[]
+  platformLedgerEntries PlatformLedgerEntry[]
 
   @@index([buyerProfileId])
   @@index([sellerProfileId])

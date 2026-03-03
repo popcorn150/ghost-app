@@ -1,4 +1,5 @@
-import { Body, Controller, Get, Param, Post, Req } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Req, UseGuards } from '@nestjs/common';
+import { PayoutReadyGuard } from '../common/guards/payout-ready.guard';
 import type { Request } from 'express';
 import { CompleteProfileDto } from './dto/complete-profile.dto';
 import { ResolvePayoutAccountDto } from './dto/resolve-payout-account.dto';
@@ -38,6 +39,17 @@ export class ProfileController {
   @Post('payout-settings/resolve-account')
   resolvePayoutAccount(@Body() dto: ResolvePayoutAccountDto) {
     return this.profileService.resolveNigerianAccount(dto.bankCode, dto.accountNumber);
+  }
+
+  @Get('payout-readiness')
+  getPayoutReadiness(@Req() req: Request) {
+    return this.profileService.getPayoutReadiness(req.profile!.id);
+  }
+
+  @UseGuards(PayoutReadyGuard)
+  @Get('payout-readiness/preflight')
+  payoutReadinessPreflight() {
+    return { ok: true };
   }
 
   @Get('public/:username')

@@ -6,6 +6,7 @@ import {
 import { DisputeStatus, Prisma } from '@prisma/client';
 import { EmailService } from '../notifications/email.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { WalletService } from '../wallet/wallet.service';
 import { ListAdminAuditLogsQueryDto } from './dto/list-admin-audit-logs-query.dto';
 import {
   AdminDisputeResolution,
@@ -17,6 +18,7 @@ export class AdminDisputesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly emailService: EmailService,
+    private readonly walletService: WalletService,
   ) {}
 
   private async createAuditLog(
@@ -353,6 +355,15 @@ export class AdminDisputesService {
       await tx.account.update({
         where: { id: dispute.order.accountId },
         data: { status: 'SOLD' },
+      });
+
+      await this.walletService.creditSellerFromEscrowRelease({
+        sellerProfileId: dispute.order.sellerProfileId,
+        orderId: dispute.order.id,
+        grossAmount: dispute.order.amount,
+        reference: `escrow:${dispute.order.id}:admin_seller_release`,
+        source: 'ADMIN_SELLER_RELEASE',
+        tx,
       });
 
       await tx.dispute.update({

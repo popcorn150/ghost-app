@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { EmailService } from '../notifications/email.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { WalletService } from '../wallet/wallet.service';
 import {
   computeEscrowExpiry,
   ESCROW_EXPIRY_HOURS,
@@ -20,6 +21,7 @@ export class EscrowService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly emailService: EmailService,
+    private readonly walletService: WalletService,
   ) { }
 
   private appUrl(path: string) {
@@ -161,6 +163,15 @@ export class EscrowService {
         data: {
           status: 'SOLD',
         },
+      });
+
+      await this.walletService.creditSellerFromEscrowRelease({
+        sellerProfileId: escrow.order.sellerProfileId,
+        orderId: escrow.order.id,
+        grossAmount: escrow.order.amount,
+        reference: `escrow:${escrow.order.id}:buyer_confirm`,
+        source: 'BUYER_CONFIRM',
+        tx,
       });
 
       // 4️⃣ Email both buyer & seller (Email #3)

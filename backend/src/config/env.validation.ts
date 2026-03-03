@@ -59,6 +59,12 @@ export function validateEnv(config: Record<string, unknown>) {
     3,
     5,
   );
+  const walletPlatformFeeBps = requireIntegerMax(
+    'WALLET_PLATFORM_FEE_BPS',
+    env.WALLET_PLATFORM_FEE_BPS,
+    2000,
+    5000,
+  );
 
   return {
     ...env,
@@ -66,5 +72,6 @@ export function validateEnv(config: Record<string, unknown>) {
     PORT: port,
     ESCROW_EXPIRY_HOURS: String(escrowExpiryHours),
     NOTIFICATION_UNREAD_EMAIL_DELAY_MINUTES: String(notificationUnreadEmailDelayMinutes),
+    WALLET_PLATFORM_FEE_BPS: String(walletPlatformFeeBps),
   };
 }
