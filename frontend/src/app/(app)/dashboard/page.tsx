@@ -475,7 +475,7 @@ const EDIT_WINDOW_MINUTES = 30;
         throw new Error("Select a bank first.");
       }
 
-      if (!/^\\d{10}$/.test(accountNumber)) {
+      if (!/^\d{10}$/.test(accountNumber)) {
         throw new Error("Account number must be exactly 10 digits.");
       }
 
