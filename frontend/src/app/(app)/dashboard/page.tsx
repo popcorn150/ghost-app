@@ -23,10 +23,13 @@ import {
 import { formatListingPrice } from "@/lib/api/listings";
 import { fetchUnreadNotificationCount } from "@/lib/api/notifications";
 import { fetchOwnedAccounts, type OwnedAccountOrder } from "@/lib/api/orders";
+import { fetchMyWallet, type WalletSnapshot } from "@/lib/api/wallet";
 import {
   fetchNigerianBanks,
   fetchMyProfile,
+  fetchPayoutReadiness,
   type NigerianBank,
+  type PayoutReadiness,
   type ProfileMe,
   resolveNigerianAccount,
   updateMyPayoutSettings,
@@ -63,8 +66,14 @@ export default function DashboardPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isOwnedLoading, setIsOwnedLoading] = useState(true);
   const [isListingsLoading, setIsListingsLoading] = useState(true);
+  const [isPayoutReadinessLoading, setIsPayoutReadinessLoading] = useState(true);
+  const [isWalletLoading, setIsWalletLoading] = useState(true);
 
   const [unreadNotifications, setUnreadNotifications] = useState(0);
+  const [payoutReadiness, setPayoutReadiness] = useState<PayoutReadiness | null>(null);
+  const [payoutReadinessError, setPayoutReadinessError] = useState<string | null>(null);
+  const [walletSnapshot, setWalletSnapshot] = useState<WalletSnapshot | null>(null);
+  const [walletError, setWalletError] = useState<string | null>(null);
 
   const [bioDraft, setBioDraft] = useState("");
   const [socialsDraft, setSocialsDraft] = useState<Array<{ label: string; url: string }>>([]);
@@ -116,12 +125,14 @@ const EDIT_WINDOW_MINUTES = 30;
           return;
         }
 
-        const [me, owned, mine, notificationSummary, banks] = await Promise.all([
+        const [me, owned, mine, notificationSummary, banks, readiness, wallet] = await Promise.all([
           fetchMyProfile(session.access_token),
           fetchOwnedAccounts(session.access_token),
           fetchMyAccounts(session.access_token),
           fetchUnreadNotificationCount(session.access_token),
           fetchNigerianBanks(session.access_token),
+          fetchPayoutReadiness(session.access_token),
+          fetchMyWallet(session.access_token),
         ]);
 
         if (!mounted) {
@@ -141,6 +152,10 @@ const EDIT_WINDOW_MINUTES = 30;
         setPayoutAccountNumber(me.payoutAccountNumber || "");
         setPayoutAccountName(me.payoutAccountName || "");
         setNigerianBanks(banks);
+        setPayoutReadiness(readiness);
+        setPayoutReadinessError(null);
+        setWalletSnapshot(wallet);
+        setWalletError(null);
         setOwnedAccounts(owned);
         setSellerAccounts(mine);
         setUnreadNotifications(notificationSummary.unreadCount);
@@ -155,6 +170,8 @@ const EDIT_WINDOW_MINUTES = 30;
           setError(message);
           setOwnedError(message);
           setListingsError(message);
+          setPayoutReadinessError(message);
+          setWalletError(message);
         }
       } finally {
         if (mounted) {
@@ -162,6 +179,8 @@ const EDIT_WINDOW_MINUTES = 30;
           setIsLoading(false);
           setIsOwnedLoading(false);
           setIsListingsLoading(false);
+          setIsPayoutReadinessLoading(false);
+          setIsWalletLoading(false);
         }
       }
     };
@@ -449,6 +468,13 @@ const EDIT_WINDOW_MINUTES = 30;
       setPayoutAccountNumber(updated.payoutAccountNumber || "");
       setPayoutAccountName(updated.payoutAccountName || "");
       setPayoutSaveSuccess("Payout details saved.");
+      setPayoutReadiness({
+        isReady: true,
+        missingFields: [],
+        message: "Payout setup complete. Your account is ready for withdrawals.",
+        updatedAt: updated.payoutUpdatedAt,
+      });
+      setPayoutReadinessError(null);
     } catch (saveError) {
       setPayoutSaveError(saveError instanceof Error ? saveError.message : "Failed to save payout details.");
     } finally {
@@ -964,21 +990,103 @@ const EDIT_WINDOW_MINUTES = 30;
               <h2 className="inline-flex items-center gap-2 text-lg font-medium text-foreground">
                 <FaWallet className="text-blue-300" /> Wallet
               </h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Wallet integration is planned next. This tab is now reserved so users know where payouts will live.
-              </p>
+              <p className="mt-1 text-sm text-muted-foreground">Wallet integration is planned next.</p>
             </header>
 
             <div className="grid gap-4 sm:grid-cols-2">
               <article className="rounded-xl border border-white/10 bg-white/5 p-4">
                 <p className="text-xs text-muted-foreground">Available Balance</p>
-                <p className="mt-1 text-xl font-semibold text-foreground">Coming soon</p>
+                <p className="mt-1 text-xl font-semibold text-foreground">
+                  {walletSnapshot
+                    ? formatListingPrice(walletSnapshot.wallet.availableBalance)
+                    : "—"}
+                </p>
               </article>
               <article className="rounded-xl border border-white/10 bg-white/5 p-4">
                 <p className="text-xs text-muted-foreground">Pending Settlements</p>
-                <p className="mt-1 text-xl font-semibold text-foreground">Coming soon</p>
+                <p className="mt-1 text-xl font-semibold text-foreground">
+                  {walletSnapshot ? formatListingPrice(walletSnapshot.wallet.pendingBalance) : "—"}
+                </p>
               </article>
             </div>
+
+            {isWalletLoading ? <p className="text-sm text-muted-foreground">Loading wallet...</p> : null}
+            {walletError ? <p className="text-sm text-red-300">{walletError}</p> : null}
+
+            <article className="space-y-3 rounded-xl border border-white/10 bg-white/5 p-4">
+              <h3 className="text-sm font-medium text-foreground">Withdrawal Readiness</h3>
+
+              {isPayoutReadinessLoading ? (
+                <p className="text-sm text-muted-foreground">Checking payout readiness...</p>
+              ) : null}
+
+              {payoutReadinessError ? <p className="text-sm text-red-300">{payoutReadinessError}</p> : null}
+
+              {!isPayoutReadinessLoading && !payoutReadinessError && payoutReadiness ? (
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      className={`inline-flex rounded-full px-2.5 py-1 text-xs ${
+                        payoutReadiness.isReady
+                          ? "bg-emerald-400/15 text-emerald-300"
+                          : "bg-amber-400/15 text-amber-300"
+                      }`}
+                    >
+                      {payoutReadiness.isReady ? "Ready for withdrawal" : "Action required"}
+                    </span>
+                    {payoutReadiness.updatedAt ? (
+                      <span className="text-xs text-muted-foreground">
+                        Updated: {new Date(payoutReadiness.updatedAt).toLocaleString()}
+                      </span>
+                    ) : null}
+                  </div>
+
+                  <p className="text-sm text-muted-foreground">{payoutReadiness.message}</p>
+
+                  {payoutReadiness.missingFields.length > 0 ? (
+                    <ul className="list-inside list-disc space-y-1 text-xs text-muted-foreground">
+                      {payoutReadiness.missingFields.map((field) => (
+                        <li key={field}>{field}</li>
+                      ))}
+                    </ul>
+                  ) : null}
+
+                  {!payoutReadiness.isReady ? (
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("settings")}
+                      className="rounded-xl bg-primary px-3 py-2 text-xs font-medium text-primary-foreground hover:brightness-110"
+                    >
+                      Complete Payout Setup
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
+            </article>
+
+            <article className="space-y-3 rounded-xl border border-white/10 bg-white/5 p-4">
+              <h3 className="text-sm font-medium text-foreground">Recent Transactions</h3>
+              {!walletSnapshot || walletSnapshot.transactions.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No wallet transactions yet.</p>
+              ) : (
+                <div className="space-y-2">
+                  {walletSnapshot.transactions.map((tx) => (
+                    <div
+                      key={tx.id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 bg-background/45 px-3 py-2"
+                    >
+                      <div>
+                        <p className="text-xs font-medium text-foreground">{tx.type}</p>
+                        <p className="text-[11px] text-muted-foreground">
+                          {tx.description || "Wallet transaction"} • {new Date(tx.createdAt).toLocaleString()}
+                        </p>
+                      </div>
+                      <p className="text-xs font-semibold text-foreground">{formatListingPrice(tx.amount)}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </article>
           </section>
         ) : null}
 

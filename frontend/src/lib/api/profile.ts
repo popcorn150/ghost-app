@@ -183,6 +183,13 @@ export type NigerianBank = {
   code: string;
 };
 
+export type PayoutReadiness = {
+  isReady: boolean;
+  missingFields: string[];
+  message: string;
+  updatedAt: string | null;
+};
+
 export async function fetchNigerianBanks(accessToken: string): Promise<NigerianBank[]> {
   const baseUrl = apiBaseUrl();
 
@@ -237,4 +244,21 @@ export async function resolveNigerianAccount(
     accountName: string;
     bankId: number;
   };
+}
+
+export async function fetchPayoutReadiness(accessToken: string): Promise<PayoutReadiness> {
+  const baseUrl = apiBaseUrl();
+
+  const response = await fetch(`${baseUrl}/profile/payout-readiness`, {
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+    },
+    cache: "no-store",
+  });
+
+  if (!response.ok) {
+    throw new Error(`Failed to load payout readiness (${response.status})`);
+  }
+
+  return (await response.json()) as PayoutReadiness;
 }
