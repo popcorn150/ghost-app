@@ -21,6 +21,10 @@ model Profile {
   avatarUrl  String?
   bio        String?
   socials    Json?
+  payoutBankName      String?
+  payoutAccountNumber String?
+  payoutAccountName   String?
+  payoutUpdatedAt     DateTime?
 
   status       ProfileStatus   @default(INCOMPLETE)
   riskLevel    SellerRiskLevel @default(NONE)

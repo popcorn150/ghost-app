@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { UpdatePayoutSettingsDto } from './dto/update-payout-settings.dto';
 import { UpdateProfileSettingsDto } from './dto/update-profile-settings.dto';
 
 type PublicSocial = {
@@ -66,6 +67,18 @@ export class ProfileService {
         bio: nextBio,
         avatarUrl: nextAvatarUrl,
         ...(nextSocials !== undefined ? { socials: nextSocials } : {}),
+      },
+    });
+  }
+
+  async updatePayoutSettings(profileId: string, dto: UpdatePayoutSettingsDto) {
+    return this.prisma.profile.update({
+      where: { id: profileId },
+      data: {
+        payoutBankName: dto.bankName.trim(),
+        payoutAccountNumber: dto.accountNumber.trim(),
+        payoutAccountName: dto.accountName.trim(),
+        payoutUpdatedAt: new Date(),
       },
     });
   }
