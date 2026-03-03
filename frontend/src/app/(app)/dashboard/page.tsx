@@ -399,15 +399,18 @@ const EDIT_WINDOW_MINUTES = 30;
     }
   };
 
-  const handleShareListing = async (accountId: string) => {
+  const handleShareListing = async (accountId: string, listingTitle?: string) => {
     const url = `${window.location.origin}/share/${accountId}`;
+    const message = `I just uploaded this game account for sale on Ghost. Check it out: ${
+      listingTitle ? `"${listingTitle}"` : ""
+    }\n${url}`.trim();
 
     try {
-      await navigator.clipboard.writeText(url);
-      setListingActionSuccess("Listing link copied to clipboard.");
+      await navigator.clipboard.writeText(message);
+      setListingActionSuccess("Share text copied to clipboard.");
       setListingActionError(null);
     } catch {
-      setListingActionError(`Unable to copy link. Use this URL manually: ${url}`);
+      setListingActionError(`Unable to copy share text. Use this manually:\n${message}`);
     }
   };
 
@@ -761,7 +764,7 @@ const EDIT_WINDOW_MINUTES = 30;
 
                         <button
                           type="button"
-                          onClick={() => handleShareListing(account.id)}
+                          onClick={() => handleShareListing(account.id, account.title)}
                           className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs text-foreground hover:bg-white/10"
                         >
                           <FaCopy className="text-[10px]" />
