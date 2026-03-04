@@ -1,5 +1,8 @@
-import { Controller, Get, Req } from '@nestjs/common';
+import { Body, Controller, Get, Post, Query, Req, UseGuards } from '@nestjs/common';
 import type { Request } from 'express';
+import { PayoutReadyGuard } from '../common/guards/payout-ready.guard';
+import { CreateWithdrawalRequestDto } from './dto/create-withdrawal-request.dto';
+import { ListWithdrawalsQueryDto } from './dto/list-withdrawals-query.dto';
 import { WalletService } from './wallet.service';
 
 @Controller('wallet')
@@ -9,5 +12,16 @@ export class WalletController {
   @Get('me')
   getMyWallet(@Req() req: Request) {
     return this.walletService.getWalletSnapshot(req.profile!.id);
+  }
+
+  @UseGuards(PayoutReadyGuard)
+  @Post('withdrawals')
+  createWithdrawal(@Req() req: Request, @Body() dto: CreateWithdrawalRequestDto) {
+    return this.walletService.createWithdrawalRequest(req.profile!.id, dto.amount);
+  }
+
+  @Get('withdrawals')
+  listMyWithdrawals(@Req() req: Request, @Query() query: ListWithdrawalsQueryDto) {
+    return this.walletService.listMyWithdrawalRequests(req.profile!.id, query.limit ?? 20);
   }
 }

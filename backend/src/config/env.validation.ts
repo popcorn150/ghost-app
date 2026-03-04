@@ -65,6 +65,11 @@ export function validateEnv(config: Record<string, unknown>) {
     2000,
     5000,
   );
+  const walletMinWithdrawalKobo = requireInteger(
+    'WALLET_MIN_WITHDRAWAL_KOBO',
+    env.WALLET_MIN_WITHDRAWAL_KOBO,
+    50000,
+  );
 
   return {
     ...env,
@@ -73,5 +78,6 @@ export function validateEnv(config: Record<string, unknown>) {
     ESCROW_EXPIRY_HOURS: String(escrowExpiryHours),
     NOTIFICATION_UNREAD_EMAIL_DELAY_MINUTES: String(notificationUnreadEmailDelayMinutes),
     WALLET_PLATFORM_FEE_BPS: String(walletPlatformFeeBps),
+    WALLET_MIN_WITHDRAWAL_KOBO: String(walletMinWithdrawalKobo),
   };
 }
