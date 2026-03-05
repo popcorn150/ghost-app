@@ -20,8 +20,8 @@ const vibePillars = [
 
 export default function Home() {
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-6xl items-center px-6 py-16 sm:px-10">
-      <section className="w-full space-y-8 rounded-3xl border border-white/10 bg-card/75 p-6 shadow-2xl shadow-black/30 backdrop-blur-sm sm:p-10">
+    <main className="mx-auto flex min-h-screen w-full max-w-[1400px] items-center px-6 py-16 sm:px-10">
+      <section className="w-full space-y-8 py-1 sm:py-2">
         <header className="space-y-4">
           <div className="inline-flex items-center gap-3 rounded-full border border-white/15 bg-white/5 px-4 py-2 text-xs tracking-wide text-foreground/85 uppercase">
             <FaGithub className="text-base text-foreground/80" />

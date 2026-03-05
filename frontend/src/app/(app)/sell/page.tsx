@@ -221,7 +221,7 @@ export default function SellPage() {
 
   return (
     <main className="mx-auto min-h-screen w-full max-w-4xl px-6 py-10 sm:px-10">
-      <section className="space-y-6 rounded-3xl border border-white/10 bg-card/75 p-6 shadow-2xl shadow-black/30 backdrop-blur-sm sm:p-8">
+      <section className="space-y-6 py-1 sm:py-2">
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="text-xs tracking-wide text-muted-foreground uppercase">Seller Flow</p>

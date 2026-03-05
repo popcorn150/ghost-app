@@ -104,7 +104,7 @@ export default function OnboardingPage() {
 
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-3xl items-center px-6 py-14 sm:px-10">
-      <section className="w-full rounded-3xl border border-white/10 bg-card/75 p-6 shadow-2xl shadow-black/30 backdrop-blur-sm sm:p-10">
+      <section className="w-full py-1 sm:py-2">
         <p className="text-xs tracking-wide text-muted-foreground uppercase">Onboarding</p>
         <h1 className="mt-2 text-3xl font-semibold text-foreground sm:text-4xl">
           Choose your Ghost username

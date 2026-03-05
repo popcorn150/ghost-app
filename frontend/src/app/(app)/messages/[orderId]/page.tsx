@@ -184,7 +184,7 @@ export default function OrderMessagesPage() {
 
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-5xl px-6 py-12 sm:px-10">
-      <section className="w-full space-y-5 rounded-3xl border border-white/10 bg-card/75 p-6 shadow-2xl shadow-black/30 backdrop-blur-sm sm:p-8">
+      <section className="w-full space-y-5 py-1 sm:py-2">
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="text-xs tracking-wide text-muted-foreground uppercase">Escrow Chat</p>

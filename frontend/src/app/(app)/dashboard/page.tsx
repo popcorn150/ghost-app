@@ -652,8 +652,8 @@ const EDIT_WINDOW_MINUTES = 30;
   }, [profile?.email, profile?.id]);
 
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-6xl px-6 py-12 sm:px-10">
-      <section className="w-full space-y-8 rounded-3xl border border-white/10 bg-card/75 p-6 shadow-2xl shadow-black/30 backdrop-blur-sm sm:p-10">
+    <main className="mx-auto flex min-h-screen w-full max-w-[1400px] px-6 py-12 sm:px-10">
+      <section className="w-full space-y-8 py-1 sm:py-2">
         <header className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <p className="text-xs tracking-wide text-muted-foreground uppercase">Private Area</p>
