@@ -40,7 +40,7 @@ export default function LoginPage() {
   }, [nextPath, router]);
 
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-4xl items-center px-6 py-14 sm:px-10">
+    <main className="mx-auto flex min-h-screen w-full max-w-4xl items-center px-3 py-14 sm:px-10">
       <section className="w-full py-1 sm:py-2">
         <div className="mb-8 inline-flex items-center gap-3 rounded-full border border-white/15 bg-white/5 px-4 py-2 text-xs tracking-wide text-foreground/85 uppercase">
           <FaGithub className="text-base text-foreground/80" />

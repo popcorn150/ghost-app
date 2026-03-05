@@ -60,7 +60,7 @@ export default function PaymentCompletePage() {
   }, []);
 
   return (
-    <main className="flex min-h-screen items-center justify-center px-6">
+    <main className="flex min-h-screen items-center justify-center px-3">
       <section className="w-full max-w-md rounded-2xl border border-white/10 bg-card/70 px-5 py-4 text-center shadow-xl shadow-black/30 backdrop-blur-sm">
         <p className="text-sm text-muted-foreground">Finalizing payment...</p>
         {error ? <p className="mt-2 text-xs text-red-300">{error}</p> : null}

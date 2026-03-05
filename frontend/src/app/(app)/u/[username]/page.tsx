@@ -69,7 +69,7 @@ export default function PublicUserProfilePage() {
   );
 
   return (
-    <main className="mx-auto min-h-screen w-full max-w-7xl px-6 py-10 sm:px-10">
+    <main className="mx-auto min-h-screen w-full max-w-7xl px-3 py-10 sm:px-10">
       <section className="space-y-6 py-1 sm:py-2">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-xs tracking-wide text-muted-foreground uppercase">Public Seller Profile</p>

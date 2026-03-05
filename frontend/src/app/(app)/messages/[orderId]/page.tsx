@@ -183,7 +183,7 @@ export default function OrderMessagesPage() {
   };
 
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-5xl px-6 py-12 sm:px-10">
+    <main className="mx-auto flex min-h-screen w-full max-w-5xl px-3 py-12 sm:px-10">
       <section className="w-full space-y-5 py-1 sm:py-2">
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div>

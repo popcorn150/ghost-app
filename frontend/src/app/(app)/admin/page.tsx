@@ -192,7 +192,7 @@ export default function AdminPage() {
 
   if (!accessReady) {
     return (
-      <main className="mx-auto flex min-h-screen w-full max-w-[1400px] px-6 py-12 sm:px-10">
+      <main className="mx-auto flex min-h-screen w-full max-w-[1400px] px-3 py-12 sm:px-10">
         <section className="w-full py-1 text-sm text-muted-foreground">
           Checking admin access...
         </section>
@@ -201,7 +201,7 @@ export default function AdminPage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-[1400px] px-6 py-12 sm:px-10">
+    <main className="mx-auto flex min-h-screen w-full max-w-[1400px] px-3 py-12 sm:px-10">
       <section className="w-full space-y-6 py-1 sm:py-2">
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div>

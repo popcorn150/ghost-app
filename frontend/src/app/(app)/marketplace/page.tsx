@@ -86,7 +86,7 @@ export default function MarketplacePage() {
   }, [error]);
 
   return (
-    <main className="mx-auto min-h-screen w-full max-w-7xl px-6 py-10 sm:px-10">
+    <main className="mx-auto min-h-screen w-full max-w-7xl px-3 py-10 sm:px-10">
       <section className="space-y-6 py-1 sm:py-2">
         <header className="flex flex-wrap items-end justify-between gap-4">
           <div>

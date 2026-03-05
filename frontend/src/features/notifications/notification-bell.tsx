@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { FaBell } from "react-icons/fa";
+import { FaBars, FaSignOutAlt } from "react-icons/fa";
 import {
   fetchNotifications,
   fetchUnreadNotificationCount,
@@ -21,6 +21,7 @@ export function NotificationBell() {
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isMarkingAll, setIsMarkingAll] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -173,6 +174,23 @@ export function NotificationBell() {
     }
   };
 
+  const handleLogout = async () => {
+    const supabase = getSupabaseClient();
+    setIsLoggingOut(true);
+
+    try {
+      await supabase.auth.signOut({ scope: "local" });
+    } finally {
+      setIsOpen(false);
+      router.replace("/login");
+      window.setTimeout(() => {
+        window.location.replace("/login");
+      }, 120);
+      router.refresh();
+      setIsLoggingOut(false);
+    }
+  };
+
   if (!accessToken) {
     return null;
   }
@@ -184,9 +202,9 @@ export function NotificationBell() {
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
         className="relative inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-card/90 text-foreground shadow-lg shadow-black/30 backdrop-blur-sm hover:bg-card"
-        aria-label="Notifications"
+        aria-label="Menu"
       >
-        <FaBell className="text-sm" />
+        <FaBars className="text-sm" />
         {hasUnread ? (
           <span className="absolute -top-1 -right-1 inline-flex min-h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-semibold text-white">
             {unreadCount > 9 ? "9+" : unreadCount}
@@ -196,8 +214,21 @@ export function NotificationBell() {
 
       {isOpen ? (
         <section className="absolute top-[calc(100%+0.5rem)] right-0 w-[360px] max-w-[calc(100vw-2rem)] rounded-2xl border border-white/15 bg-card/95 p-3 shadow-2xl shadow-black/40 backdrop-blur-sm">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h2 className="text-sm font-medium text-foreground">Menu</h2>
+            <button
+              type="button"
+              onClick={handleLogout}
+              disabled={isLoggingOut}
+              className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 text-[11px] text-foreground hover:bg-white/10 disabled:opacity-60"
+            >
+              <FaSignOutAlt className="text-[10px]" />
+              {isLoggingOut ? "..." : "Logout"}
+            </button>
+          </div>
+
           <header className="mb-3 flex items-center justify-between gap-2">
-            <h2 className="text-sm font-medium text-foreground">Notifications</h2>
+            <h3 className="text-xs font-medium text-muted-foreground uppercase">Notifications</h3>
             <button
               type="button"
               onClick={handleMarkAllRead}

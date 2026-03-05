@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
+  FaCamera,
   FaComments,
   FaCopy,
   FaHome,
@@ -46,7 +47,6 @@ import {
 } from "@/lib/api/profile";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import { uploadProfileAvatar } from "@/lib/supabase/storage";
-import { LogoutButton } from "@/features/auth/logout-button";
 
 export const dynamic = "force-dynamic";
 
@@ -118,6 +118,7 @@ export default function DashboardPage() {
   const [payoutSaveSuccess, setPayoutSaveSuccess] = useState<string | null>(null);
   const [isSavingPayout, setIsSavingPayout] = useState(false);
   const [lastResolvedKey, setLastResolvedKey] = useState<string | null>(null);
+  const avatarInputRef = useRef<HTMLInputElement | null>(null);
 
 const router = useRouter();
 const EDIT_WINDOW_MINUTES = 30;
@@ -696,11 +697,16 @@ const manageableAccounts = sellerAccounts.filter((item) => item.status !== "SOLD
   }, [profile?.email, profile?.id]);
 
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-[1400px] px-6 py-12 sm:px-10">
+    <main className="mx-auto flex min-h-screen w-full max-w-[1400px] px-3 py-12 sm:px-10">
       <section className="w-full space-y-8 py-1 sm:py-2">
-        <header className="flex flex-wrap items-start justify-between gap-4 rounded-2xl border border-white/10 bg-black/20 p-3">
-          <div className="flex min-w-0 flex-1 items-center gap-3">
-            <div className="h-12 w-12 overflow-hidden rounded-full border border-white/20 bg-background/60">
+        <header className="rounded-2xl border border-white/10 bg-black/20 p-3">
+          <div className="flex flex-col items-center sm:flex-row sm:items-start sm:justify-between">
+            <button
+              type="button"
+              onClick={() => avatarInputRef.current?.click()}
+              className="relative h-16 w-16 overflow-hidden rounded-full border border-white/20 bg-background/60 sm:h-12 sm:w-12"
+              aria-label="Change profile photo"
+            >
               {avatarFile ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={avatarPreviewUrl || ""} alt="Preview" className="h-full w-full object-cover" />
@@ -712,37 +718,42 @@ const manageableAccounts = sellerAccounts.filter((item) => item.status !== "SOLD
                   No avatar
                 </div>
               )}
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-xs text-muted-foreground">@{profile?.username || "user"}</p>
+              <span className="absolute right-0 bottom-0 inline-flex h-5 w-5 items-center justify-center rounded-full border border-white/20 bg-black/70 text-[10px] text-foreground">
+                <FaCamera />
+              </span>
+            </button>
+
+            <input
+              ref={avatarInputRef}
+              type="file"
+              accept="image/*"
+              onChange={(event) => setAvatarFile(event.target.files?.[0] ?? null)}
+              className="hidden"
+            />
+
+            <p className="py-3 text-center text-xs text-muted-foreground sm:py-0 sm:text-left">
+              @{profile?.username || "user"}
+            </p>
+          </div>
+
+          <div className="mt-1 w-full">
+            <div className="relative">
               <input
                 value={bioDraft}
                 onChange={(event) => setBioDraft(event.target.value)}
                 maxLength={160}
                 placeholder="Add your bio headline..."
-                className="mt-1 w-full rounded-lg border border-white/15 bg-background/60 px-3 py-2 text-xs text-foreground outline-none focus:border-blue-300/50"
+                className="w-full rounded-lg border border-white/15 bg-background/60 px-3 py-2 pr-16 text-xs text-foreground outline-none focus:border-blue-300/50"
               />
+              <button
+                type="button"
+                onClick={handleSaveProfile}
+                disabled={isSavingProfile}
+                className="absolute top-1 right-1 rounded-md bg-primary px-2.5 py-1 text-[11px] font-medium text-primary-foreground hover:brightness-110 disabled:opacity-70"
+              >
+                {isSavingProfile ? "..." : "Save"}
+              </button>
             </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <label className="rounded-lg border border-white/15 bg-white/5 px-2 py-1 text-[11px] text-foreground hover:bg-white/10">
-              Avatar
-              <input
-                type="file"
-                accept="image/*"
-                onChange={(event) => setAvatarFile(event.target.files?.[0] ?? null)}
-                className="hidden"
-              />
-            </label>
-            <button
-              type="button"
-              onClick={handleSaveProfile}
-              disabled={isSavingProfile}
-              className="rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:brightness-110 disabled:opacity-70"
-            >
-              {isSavingProfile ? "Saving..." : "Save Bio"}
-            </button>
-            <LogoutButton />
           </div>
         </header>
 

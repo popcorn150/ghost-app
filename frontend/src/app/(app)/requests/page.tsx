@@ -71,7 +71,7 @@ export default function RequestsPage() {
   );
 
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-5xl px-6 py-12 sm:px-10">
+    <main className="mx-auto flex min-h-screen w-full max-w-5xl px-3 py-12 sm:px-10">
       <section className="w-full space-y-5 py-1 sm:py-2">
         <header className="space-y-2">
           <p className="text-xs tracking-wide text-muted-foreground uppercase">Escrow Support</p>

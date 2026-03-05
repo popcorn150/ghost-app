@@ -110,7 +110,7 @@ export default function ListingDetailsPage() {
   };
 
   return (
-    <main className="mx-auto min-h-screen w-full max-w-[1400px] px-6 py-10 sm:px-10">
+    <main className="mx-auto min-h-screen w-full max-w-[1400px] px-3 py-10 sm:px-10">
       <section className="space-y-6 py-1 sm:py-2">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <Link
