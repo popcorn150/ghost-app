@@ -45,6 +45,14 @@ type PayoutReadinessResult = {
 
 @Injectable()
 export class ProfileService {
+  private bankCache: { data: Array<{ id: number; name: string; code: string }>; expiresAt: number } | null = null;
+  private readonly bankCacheTtlMs = 12 * 60 * 60 * 1000;
+  private readonly accountResolveCache = new Map<
+    string,
+    { data: { accountNumber: string; accountName: string; bankId: number }; expiresAt: number }
+  >();
+  private readonly accountResolveCacheTtlMs = 10 * 60 * 1000;
+
   constructor(private readonly prisma: PrismaService) {}
 
   async findOrCreateFromSupabase(user: { id: string; email: string }) {
@@ -121,28 +129,66 @@ export class ProfileService {
   }
 
   async getNigerianBanks() {
-    const payload = await this.callPaystack<PaystackBankListResponse>(
-      'https://api.paystack.co/bank?country=nigeria&use_cursor=false&perPage=100',
-    );
-
-    if (!payload.status || !payload.data) {
-      throw new BadRequestException(payload.message || 'Failed to fetch banks');
+    const now = Date.now();
+    if (this.bankCache && this.bankCache.expiresAt > now) {
+      return this.bankCache.data;
     }
 
-    return payload.data
-      .filter((bank) => bank.active)
-      .map((bank) => ({
-        id: bank.id,
-        name: bank.name,
-        code: bank.code,
-      }))
-      .sort((a, b) => a.name.localeCompare(b.name));
+    try {
+      const payload = await this.callPaystack<PaystackBankListResponse>(
+        'https://api.paystack.co/bank?country=nigeria&use_cursor=false&perPage=100',
+      );
+
+      if (!payload.status || !payload.data) {
+        throw new BadRequestException(payload.message || 'Failed to fetch banks');
+      }
+
+      const banks = payload.data
+        .filter((bank) => bank.active)
+        .map((bank) => ({
+          id: bank.id,
+          name: bank.name,
+          code: bank.code,
+        }))
+        .sort((a, b) => a.name.localeCompare(b.name));
+
+      this.bankCache = {
+        data: banks,
+        expiresAt: now + this.bankCacheTtlMs,
+      };
+
+      return banks;
+    } catch (error) {
+      // Use stale cache when provider is temporarily unavailable/rate-limited.
+      if (this.bankCache?.data?.length) {
+        return this.bankCache.data;
+      }
+      throw error;
+    }
   }
 
   async resolveNigerianAccount(bankCode: string, accountNumber: string) {
+    const normalizedBankCode = bankCode.trim();
+    const normalizedAccountNumber = accountNumber.trim();
+
+    if (!/^\d{10}$/.test(normalizedAccountNumber)) {
+      throw new BadRequestException('Account number must be exactly 10 digits.');
+    }
+
+    if (!normalizedBankCode) {
+      throw new BadRequestException('Bank code is required.');
+    }
+
+    const cacheKey = `${normalizedBankCode}:${normalizedAccountNumber}`;
+    const cached = this.accountResolveCache.get(cacheKey);
+    const now = Date.now();
+    if (cached && cached.expiresAt > now) {
+      return cached.data;
+    }
+
     const query = new URLSearchParams({
-      account_number: accountNumber.trim(),
-      bank_code: bankCode.trim(),
+      account_number: normalizedAccountNumber,
+      bank_code: normalizedBankCode,
     });
 
     const payload = await this.callPaystack<PaystackResolveAccountResponse>(
@@ -153,11 +199,18 @@ export class ProfileService {
       throw new BadRequestException(payload.message || 'Failed to resolve account');
     }
 
-    return {
+    const resolved = {
       accountNumber: payload.data.account_number,
       accountName: payload.data.account_name,
       bankId: payload.data.bank_id,
     };
+
+    this.accountResolveCache.set(cacheKey, {
+      data: resolved,
+      expiresAt: now + this.accountResolveCacheTtlMs,
+    });
+
+    return resolved;
   }
 
   async getPayoutReadiness(profileId: string) {
@@ -335,7 +388,25 @@ export class ProfileService {
     });
 
     if (!response.ok) {
-      throw new BadRequestException(`Paystack request failed (${response.status})`);
+      let detail = '';
+      try {
+        const payload = (await response.json()) as { message?: string };
+        if (payload?.message) {
+          detail = payload.message;
+        }
+      } catch {
+        // no-op
+      }
+
+      if (response.status === 429) {
+        throw new BadRequestException(
+          detail || 'Paystack rate limit reached. Please wait a few seconds and try again.',
+        );
+      }
+
+      throw new BadRequestException(
+        detail ? `${detail} (${response.status})` : `Paystack request failed (${response.status})`,
+      );
     }
 
     return (await response.json()) as T;
