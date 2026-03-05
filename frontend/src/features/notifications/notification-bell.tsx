@@ -179,6 +179,7 @@ export function NotificationBell() {
 
   return (
     <div className="fixed top-4 right-4 z-50">
+      <div className="relative w-10">
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
@@ -194,7 +195,7 @@ export function NotificationBell() {
       </button>
 
       {isOpen ? (
-        <section className="mt-2 w-[360px] max-w-[calc(100vw-2rem)] rounded-2xl border border-white/15 bg-card/95 p-3 shadow-2xl shadow-black/40 backdrop-blur-sm">
+        <section className="absolute top-[calc(100%+0.5rem)] right-0 w-[360px] max-w-[calc(100vw-2rem)] rounded-2xl border border-white/15 bg-card/95 p-3 shadow-2xl shadow-black/40 backdrop-blur-sm">
           <header className="mb-3 flex items-center justify-between gap-2">
             <h2 className="text-sm font-medium text-foreground">Notifications</h2>
             <button
@@ -234,6 +235,7 @@ export function NotificationBell() {
           </div>
         </section>
       ) : null}
+      </div>
     </div>
   );
 }

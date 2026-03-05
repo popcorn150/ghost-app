@@ -157,7 +157,7 @@ export default function MarketplacePage() {
         ) : null}
 
         {!isLoading && !error && filtered.length > 0 ? (
-          <div className="steam-panel overflow-hidden rounded-2xl">
+          <div className="grid grid-cols-3 gap-1.5 sm:gap-2 lg:grid-cols-4 xl:grid-cols-5">
             {filtered.map((listing, idx) => {
               const cover = listing.screenshots[0];
               return (
@@ -165,56 +165,57 @@ export default function MarketplacePage() {
                   key={listing.id}
                   initial={{ opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: Math.min(idx * 0.03, 0.18), duration: 0.2 }}
-                  className="steam-divider group grid gap-3 px-3 py-3 md:grid-cols-[150px_1fr_auto] md:items-center md:px-4"
+                  transition={{ delay: Math.min(idx * 0.02, 0.16), duration: 0.2 }}
+                  className="group overflow-hidden rounded-md border border-white/10 bg-black/20 hover:border-blue-300/35"
                 >
-                  <div className="overflow-hidden rounded-lg border border-white/10 bg-black/20">
+                  <div className="relative h-16 w-full bg-gradient-to-br from-blue-500/20 via-cyan-300/8 to-transparent sm:h-24">
                     {cover ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
                         src={cover}
                         alt={listing.title}
-                        className="h-24 w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                        className="h-full w-full object-cover opacity-85 transition-transform duration-300 group-hover:scale-[1.05]"
                       />
                     ) : (
-                      <div className="flex h-24 w-full items-center justify-center text-xs text-muted-foreground">
+                      <div className="flex h-full items-center justify-center text-[10px] text-muted-foreground">
                         No image
                       </div>
                     )}
                   </div>
 
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="truncate text-[15px] font-semibold text-foreground">{listing.title}</h2>
-                      <span className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/5 px-2 py-0.5 text-[10px] text-muted-foreground">
-                        <FaGamepad className="text-[9px]" />
+                  <div className="space-y-1 p-1.5 sm:p-2">
+                    <div className="flex items-start justify-between gap-1">
+                      <h2 className="line-clamp-2 text-[10px] font-semibold leading-3.5 text-foreground sm:text-xs">
+                        {listing.title}
+                      </h2>
+                      <span className="hidden shrink-0 items-center gap-1 rounded-full border border-white/15 bg-white/5 px-1.5 py-0.5 text-[9px] text-muted-foreground sm:inline-flex">
+                        <FaGamepad className="text-[8px]" />
                         {listing.genre}
                       </span>
                     </div>
-                    <p className="line-clamp-1 text-xs text-muted-foreground">{listing.description}</p>
-                    <p className="text-xs text-muted-foreground">
-                      Seller:{" "}
+
+                    <p className="line-clamp-1 text-[9px] text-muted-foreground sm:text-[10px]">{listing.description}</p>
+
+                    <div className="flex items-center justify-between">
                       {listing.owner.username ? (
                         <Link
                           href={`/u/${encodeURIComponent(listing.owner.username)}`}
-                          className="text-foreground hover:text-blue-200 hover:underline"
+                          className="truncate text-[9px] text-foreground hover:text-blue-200 hover:underline sm:text-[10px]"
                         >
                           @{listing.owner.username}
                         </Link>
                       ) : (
-                        "unknown"
+                        <p className="text-[9px] text-foreground sm:text-[10px]">unknown</p>
                       )}
-                    </p>
-                  </div>
+                      <p className="inline-flex items-center gap-1 text-[9px] font-semibold text-emerald-300 sm:text-[10px]">
+                        <FaTag className="text-[8px]" />
+                        {formatListingPrice(listing.price)}
+                      </p>
+                    </div>
 
-                  <div className="flex items-center justify-between gap-3 md:block md:text-right">
-                    <p className="inline-flex items-center gap-1 text-sm font-semibold text-emerald-300 md:justify-end">
-                      <FaTag className="text-[10px]" />
-                      {formatListingPrice(listing.price)}
-                    </p>
                     <Link
                       href={`/marketplace/${listing.id}`}
-                      className="mt-2 inline-flex items-center justify-center rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:brightness-110"
+                      className="inline-flex w-full items-center justify-center rounded-md bg-primary px-2 py-1 text-[9px] font-medium text-primary-foreground hover:brightness-110 sm:text-[10px]"
                     >
                       View
                     </Link>

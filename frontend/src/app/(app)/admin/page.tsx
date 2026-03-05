@@ -241,29 +241,31 @@ export default function AdminPage() {
         {isUnlocked ? (
           <>
             <section className="rounded-2xl border border-white/10 bg-background/50 p-4">
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setActiveView("active")}
-                  className={`rounded-lg px-3 py-1.5 text-xs ${
-                    activeView === "active"
-                      ? "bg-primary font-medium text-primary-foreground"
-                      : "border border-white/15 bg-white/5 text-foreground hover:bg-white/10"
-                  }`}
-                >
-                  Active Disputes
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveView("closed")}
-                  className={`rounded-lg px-3 py-1.5 text-xs ${
-                    activeView === "closed"
-                      ? "bg-primary font-medium text-primary-foreground"
-                      : "border border-white/15 bg-white/5 text-foreground hover:bg-white/10"
-                  }`}
-                >
-                  Closed Disputes
-                </button>
+              <div className="-mx-1 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                <div className="flex w-max snap-x snap-mandatory items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setActiveView("active")}
+                    className={`shrink-0 snap-start rounded-lg px-3 py-1.5 text-xs ${
+                      activeView === "active"
+                        ? "bg-primary font-medium text-primary-foreground"
+                        : "border border-white/15 bg-white/5 text-foreground hover:bg-white/10"
+                    }`}
+                  >
+                    Active Disputes
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveView("closed")}
+                    className={`shrink-0 snap-start rounded-lg px-3 py-1.5 text-xs ${
+                      activeView === "closed"
+                        ? "bg-primary font-medium text-primary-foreground"
+                        : "border border-white/15 bg-white/5 text-foreground hover:bg-white/10"
+                    }`}
+                  >
+                    Closed Disputes
+                  </button>
+                </div>
               </div>
             </section>
 
@@ -404,29 +406,31 @@ export default function AdminPage() {
             <section className="space-y-3 rounded-2xl border border-white/10 bg-background/50 p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-sm font-medium text-foreground">Wallet Payouts</h2>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setWithdrawalsView("active")}
-                    className={`rounded-lg px-3 py-1.5 text-xs ${
-                      withdrawalsView === "active"
-                        ? "bg-primary font-medium text-primary-foreground"
-                        : "border border-white/15 bg-white/5 text-foreground hover:bg-white/10"
-                    }`}
-                  >
-                    Active
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setWithdrawalsView("history")}
-                    className={`rounded-lg px-3 py-1.5 text-xs ${
-                      withdrawalsView === "history"
-                        ? "bg-primary font-medium text-primary-foreground"
-                        : "border border-white/15 bg-white/5 text-foreground hover:bg-white/10"
-                    }`}
-                  >
-                    History
-                  </button>
+                <div className="-mx-1 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                  <div className="flex w-max snap-x snap-mandatory items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setWithdrawalsView("active")}
+                      className={`shrink-0 snap-start rounded-lg px-3 py-1.5 text-xs ${
+                        withdrawalsView === "active"
+                          ? "bg-primary font-medium text-primary-foreground"
+                          : "border border-white/15 bg-white/5 text-foreground hover:bg-white/10"
+                      }`}
+                    >
+                      Active
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setWithdrawalsView("history")}
+                      className={`shrink-0 snap-start rounded-lg px-3 py-1.5 text-xs ${
+                        withdrawalsView === "history"
+                          ? "bg-primary font-medium text-primary-foreground"
+                          : "border border-white/15 bg-white/5 text-foreground hover:bg-white/10"
+                      }`}
+                    >
+                      History
+                    </button>
+                  </div>
                 </div>
               </div>
               {loadingWithdrawals ? <p className="text-xs text-muted-foreground">Loading withdrawals...</p> : null}

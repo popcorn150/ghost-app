@@ -50,7 +50,7 @@ import { LogoutButton } from "@/features/auth/logout-button";
 
 export const dynamic = "force-dynamic";
 
-type DashboardTab = "overview" | "listings" | "owned" | "profile" | "wallet" | "settings";
+type DashboardTab = "overview" | "listings" | "owned" | "sold" | "wallet" | "settings";
 type ThemePreference = "ghost-dark" | "midnight";
 
 type ListingDraftMap = Record<
@@ -121,6 +121,8 @@ export default function DashboardPage() {
 
 const router = useRouter();
 const EDIT_WINDOW_MINUTES = 30;
+const soldAccounts = sellerAccounts.filter((item) => item.status === "SOLD");
+const manageableAccounts = sellerAccounts.filter((item) => item.status !== "SOLD");
 
   useEffect(() => {
     let mounted = true;
@@ -696,15 +698,56 @@ const EDIT_WINDOW_MINUTES = 30;
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-[1400px] px-6 py-12 sm:px-10">
       <section className="w-full space-y-8 py-1 sm:py-2">
-        <header className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <p className="text-xs tracking-wide text-muted-foreground uppercase">Private Area</p>
-            <h1 className="mt-2 text-2xl font-semibold text-foreground sm:text-3xl">Dashboard</h1>
+        <header className="flex flex-wrap items-start justify-between gap-4 rounded-2xl border border-white/10 bg-black/20 p-3">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <div className="h-12 w-12 overflow-hidden rounded-full border border-white/20 bg-background/60">
+              {avatarFile ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={avatarPreviewUrl || ""} alt="Preview" className="h-full w-full object-cover" />
+              ) : profile?.avatarUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={profile.avatarUrl} alt="Profile avatar" className="h-full w-full object-cover" />
+              ) : (
+                <div className="flex h-full items-center justify-center text-[10px] text-muted-foreground">
+                  No avatar
+                </div>
+              )}
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-xs text-muted-foreground">@{profile?.username || "user"}</p>
+              <input
+                value={bioDraft}
+                onChange={(event) => setBioDraft(event.target.value)}
+                maxLength={160}
+                placeholder="Add your bio headline..."
+                className="mt-1 w-full rounded-lg border border-white/15 bg-background/60 px-3 py-2 text-xs text-foreground outline-none focus:border-blue-300/50"
+              />
+            </div>
           </div>
-          <LogoutButton />
+          <div className="flex items-center gap-2">
+            <label className="rounded-lg border border-white/15 bg-white/5 px-2 py-1 text-[11px] text-foreground hover:bg-white/10">
+              Avatar
+              <input
+                type="file"
+                accept="image/*"
+                onChange={(event) => setAvatarFile(event.target.files?.[0] ?? null)}
+                className="hidden"
+              />
+            </label>
+            <button
+              type="button"
+              onClick={handleSaveProfile}
+              disabled={isSavingProfile}
+              className="rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:brightness-110 disabled:opacity-70"
+            >
+              {isSavingProfile ? "Saving..." : "Save Bio"}
+            </button>
+            <LogoutButton />
+          </div>
         </header>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="-mx-1 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className="flex w-max snap-x snap-mandatory gap-2">
           <TabButton
             active={activeTab === "overview"}
             label="Overview"
@@ -724,10 +767,10 @@ const EDIT_WINDOW_MINUTES = 30;
             onClick={() => setActiveTab("owned")}
           />
           <TabButton
-            active={activeTab === "profile"}
-            label="Profile Settings"
+            active={activeTab === "sold"}
+            label="Accounts Sold"
             icon={<FaUserEdit className="text-[11px]" />}
-            onClick={() => setActiveTab("profile")}
+            onClick={() => setActiveTab("sold")}
           />
           <TabButton
             active={activeTab === "wallet"}
@@ -741,6 +784,7 @@ const EDIT_WINDOW_MINUTES = 30;
             icon={<FaShieldAlt className="text-[11px]" />}
             onClick={() => setActiveTab("settings")}
           />
+          </div>
         </div>
 
         {activeTab === "overview" ? (
@@ -764,41 +808,43 @@ const EDIT_WINDOW_MINUTES = 30;
             {!isLoading && !error ? (
               <div className="grid gap-4 sm:grid-cols-3">
                 <article className="rounded-xl border border-white/10 bg-white/5 p-4">
-                  <p className="text-xs text-muted-foreground">My Listings</p>
-                  <p className="mt-1 text-xl font-semibold text-foreground">{sellerAccounts.length}</p>
+                  <p className="text-xs text-muted-foreground">Active Listings</p>
+                  <p className="mt-1 text-xl font-semibold text-foreground">{manageableAccounts.length}</p>
                 </article>
                 <article className="rounded-xl border border-white/10 bg-white/5 p-4">
                   <p className="text-xs text-muted-foreground">Accounts Owned</p>
                   <p className="mt-1 text-xl font-semibold text-foreground">{ownedAccounts.length}</p>
                 </article>
                 <article className="rounded-xl border border-white/10 bg-white/5 p-4">
-                  <p className="text-xs text-muted-foreground">Unread Notifications</p>
-                  <p className="mt-1 text-xl font-semibold text-foreground">{unreadNotifications}</p>
+                  <p className="text-xs text-muted-foreground">Sold Accounts</p>
+                  <p className="mt-1 text-xl font-semibold text-foreground">{soldAccounts.length}</p>
                 </article>
               </div>
             ) : null}
 
-            <div className="flex flex-wrap gap-3">
+            <div className="-mx-1 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              <div className="flex w-max snap-x snap-mandatory gap-3">
               <Link
                 href="/sell"
-                className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:brightness-110"
+                className="inline-flex shrink-0 snap-start items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:brightness-110"
               >
                 <FaPlusSquare className="text-xs" />
                 Create Listing
               </Link>
               <Link
                 href="/requests"
-                className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-sm text-foreground hover:bg-white/10"
+                className="inline-flex shrink-0 snap-start items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-sm text-foreground hover:bg-white/10"
               >
                 <FaComments className="text-xs" />
                 Open Requests{unreadNotifications > 0 ? ` (${unreadNotifications})` : ""}
               </Link>
               <Link
                 href="/marketplace"
-                className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-sm text-foreground hover:bg-white/10"
+                className="inline-flex shrink-0 snap-start items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-sm text-foreground hover:bg-white/10"
               >
                 Browse Marketplace
               </Link>
+              </div>
             </div>
           </section>
         ) : null}
@@ -826,15 +872,15 @@ const EDIT_WINDOW_MINUTES = 30;
             {listingActionError ? <p className="text-sm text-red-300">{listingActionError}</p> : null}
             {listingActionSuccess ? <p className="text-sm text-emerald-300">{listingActionSuccess}</p> : null}
 
-            {!isListingsLoading && !listingsError && sellerAccounts.length === 0 ? (
+            {!isListingsLoading && !listingsError && manageableAccounts.length === 0 ? (
               <div className="rounded-xl border border-white/10 bg-white/5 p-4">
                 <p className="text-sm text-muted-foreground">No listings uploaded yet.</p>
               </div>
             ) : null}
 
-            {!isListingsLoading && !listingsError && sellerAccounts.length > 0 ? (
+            {!isListingsLoading && !listingsError && manageableAccounts.length > 0 ? (
               <div className="grid gap-4">
-                {sellerAccounts.map((account) => {
+                {manageableAccounts.map((account) => {
                   const isEditing = editingListingId === account.id;
                   const draft = listingDrafts[account.id];
                   const isBusy = busyListingId === account.id;
@@ -1018,110 +1064,33 @@ const EDIT_WINDOW_MINUTES = 30;
           </section>
         ) : null}
 
-        {activeTab === "profile" ? (
+        {activeTab === "sold" ? (
           <section className="space-y-4 rounded-2xl border border-white/10 bg-background/55 p-5">
             <header>
-              <h2 className="text-lg font-medium text-foreground">Profile Settings</h2>
+              <h2 className="text-lg font-medium text-foreground">Accounts Sold</h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                What you save here is shown on your public profile page.
+                Completed sales from your listings.
               </p>
             </header>
 
-            <div className="grid gap-4 sm:grid-cols-[170px_1fr]">
-              <div className="space-y-2">
-                <p className="text-xs text-muted-foreground">Profile picture (upload)</p>
-                <div className="h-32 w-32 overflow-hidden rounded-2xl border border-white/15 bg-background/60">
-                  {avatarFile ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={avatarPreviewUrl || ""} alt="Preview" className="h-full w-full object-cover" />
-                  ) : profile?.avatarUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={profile.avatarUrl} alt="Profile avatar" className="h-full w-full object-cover" />
-                  ) : (
-                    <div className="flex h-full items-center justify-center text-xs text-muted-foreground">
-                      No avatar
-                    </div>
-                  )}
-                </div>
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={(event) => setAvatarFile(event.target.files?.[0] ?? null)}
-                  className="block w-full text-xs text-muted-foreground file:mr-2 file:rounded-lg file:border file:border-white/15 file:bg-white/5 file:px-2 file:py-1 file:text-xs file:text-foreground hover:file:bg-white/10"
-                />
+            {soldAccounts.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No sold accounts yet.</p>
+            ) : (
+              <div className="grid gap-3 sm:grid-cols-2">
+                {soldAccounts.map((account) => (
+                  <article key={account.id} className="rounded-xl border border-white/10 bg-white/5 p-4">
+                    <h3 className="text-sm font-medium text-foreground">{account.title}</h3>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {account.genre} • {formatListingPrice(account.price)}
+                    </p>
+                    <p className="mt-2 line-clamp-2 text-xs text-muted-foreground">{account.description}</p>
+                    <span className="mt-3 inline-flex rounded-full border border-emerald-300/30 bg-emerald-400/10 px-2 py-0.5 text-[11px] text-emerald-300">
+                      SOLD
+                    </span>
+                  </article>
+                ))}
               </div>
-
-              <div className="space-y-4">
-                <label className="block space-y-1">
-                  <span className="text-xs text-muted-foreground">Bio</span>
-                  <textarea
-                    value={bioDraft}
-                    onChange={(event) => setBioDraft(event.target.value)}
-                    rows={4}
-                    maxLength={500}
-                    placeholder="Tell users about you..."
-                    className="w-full rounded-xl border border-white/15 bg-background/60 px-3 py-2 text-sm text-foreground outline-none focus:border-blue-300/50"
-                  />
-                </label>
-
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="text-xs text-muted-foreground">Social links</p>
-                    <button
-                      type="button"
-                      onClick={addSocialDraft}
-                      className="rounded-lg border border-white/15 bg-white/5 px-2 py-1 text-xs text-foreground hover:bg-white/10"
-                    >
-                      Add Social
-                    </button>
-                  </div>
-
-                  {socialsDraft.length === 0 ? (
-                    <p className="text-xs text-muted-foreground">No socials yet.</p>
-                  ) : (
-                    <div className="space-y-2">
-                      {socialsDraft.map((social, index) => (
-                        <div key={`${index}-${social.label}`} className="grid gap-2 sm:grid-cols-[1fr_2fr_auto]">
-                          <input
-                            value={social.label}
-                            onChange={(event) => updateSocialDraft(index, "label", event.target.value)}
-                            placeholder="Platform (e.g. X, Instagram)"
-                            className="rounded-lg border border-white/15 bg-background/60 px-2.5 py-2 text-xs text-foreground outline-none focus:border-blue-300/50"
-                          />
-                          <input
-                            value={social.url}
-                            onChange={(event) => updateSocialDraft(index, "url", event.target.value)}
-                            placeholder="https://..."
-                            className="rounded-lg border border-white/15 bg-background/60 px-2.5 py-2 text-xs text-foreground outline-none focus:border-blue-300/50"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => removeSocialDraft(index)}
-                            className="rounded-lg border border-white/15 bg-white/5 px-2.5 py-2 text-xs text-foreground hover:bg-white/10"
-                          >
-                            Remove
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={handleSaveProfile}
-                    disabled={isSavingProfile}
-                    className="rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-70"
-                  >
-                    {isSavingProfile ? "Saving..." : "Save Profile"}
-                  </button>
-                  {saveSuccess ? <p className="text-xs text-emerald-300">{saveSuccess}</p> : null}
-                </div>
-
-                {saveError ? <p className="text-xs text-red-300">{saveError}</p> : null}
-              </div>
-            </div>
+            )}
           </section>
         ) : null}
 
@@ -1346,6 +1315,67 @@ const EDIT_WINDOW_MINUTES = 30;
             </article>
 
             <article className="space-y-3 rounded-xl border border-white/10 bg-white/5 p-4">
+              <h3 className="text-sm font-medium text-foreground">Social Links</h3>
+              <p className="text-xs text-muted-foreground">
+                Manage links shown on your public profile.
+              </p>
+
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs text-muted-foreground">Social links</p>
+                  <button
+                    type="button"
+                    onClick={addSocialDraft}
+                    className="rounded-lg border border-white/15 bg-white/5 px-2 py-1 text-xs text-foreground hover:bg-white/10"
+                  >
+                    Add Social
+                  </button>
+                </div>
+
+                {socialsDraft.length === 0 ? (
+                  <p className="text-xs text-muted-foreground">No socials yet.</p>
+                ) : (
+                  <div className="space-y-2">
+                    {socialsDraft.map((social, index) => (
+                      <div key={`${index}-${social.label}`} className="grid gap-2 sm:grid-cols-[1fr_2fr_auto]">
+                        <input
+                          value={social.label}
+                          onChange={(event) => updateSocialDraft(index, "label", event.target.value)}
+                          placeholder="Platform (e.g. X, Instagram)"
+                          className="rounded-lg border border-white/15 bg-background/60 px-2.5 py-2 text-xs text-foreground outline-none focus:border-blue-300/50"
+                        />
+                        <input
+                          value={social.url}
+                          onChange={(event) => updateSocialDraft(index, "url", event.target.value)}
+                          placeholder="https://..."
+                          className="rounded-lg border border-white/15 bg-background/60 px-2.5 py-2 text-xs text-foreground outline-none focus:border-blue-300/50"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => removeSocialDraft(index)}
+                          className="rounded-lg border border-white/15 bg-white/5 px-2.5 py-2 text-xs text-foreground hover:bg-white/10"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleSaveProfile}
+                  disabled={isSavingProfile}
+                  className="rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-70"
+                >
+                  {isSavingProfile ? "Saving..." : "Save Profile Links"}
+                </button>
+              </div>
+            </article>
+
+            <article className="space-y-3 rounded-xl border border-white/10 bg-white/5 p-4">
               <h3 className="text-sm font-medium text-foreground">Payout Details</h3>
               <p className="text-xs text-muted-foreground">
                 Add where your seller payouts should go when wallet withdrawals are enabled.
@@ -1486,7 +1516,7 @@ function TabButton({
     <button
       type="button"
       onClick={onClick}
-      className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm ${
+      className={`inline-flex shrink-0 snap-start items-center gap-2 rounded-xl px-3 py-2 text-xs sm:px-4 sm:text-sm ${
         active
           ? "bg-primary font-medium text-primary-foreground"
           : "border border-white/15 bg-white/5 text-foreground hover:bg-white/10"
