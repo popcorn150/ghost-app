@@ -21,7 +21,6 @@ export class ListingsService {
         price: true,
         genre: true,
         screenshots: true,
-        credentials: true,
         createdAt: true,
         owner: {
           select: {
@@ -31,10 +30,7 @@ export class ListingsService {
       },
     });
 
-    return accounts.map((account) => ({
-      ...account,
-      credentials: this.toBlurredCredentials(account.credentials),
-    }));
+    return accounts;
   }
 
   async getOne(id: string) {
