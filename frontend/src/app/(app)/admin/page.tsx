@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
+  fetchAdminPlatformFeeLedger,
   executeAdminWithdrawal,
   fetchAdminAuditLogs,
   fetchAdminDisputes,
@@ -12,6 +13,7 @@ import {
   unfreezeDispute,
   type AdminAuditLogItem,
   type AdminDispute,
+  type AdminPlatformFeeEntry,
   type AdminWithdrawal,
 } from "@/lib/api/admin-disputes";
 import { fetchMyProfile, type ProfileMe } from "@/lib/api/profile";
@@ -28,9 +30,13 @@ export default function AdminPage() {
   const [disputes, setDisputes] = useState<AdminDispute[]>([]);
   const [withdrawals, setWithdrawals] = useState<AdminWithdrawal[]>([]);
   const [logs, setLogs] = useState<AdminAuditLogItem[]>([]);
+  const [platformFeeEntries, setPlatformFeeEntries] = useState<AdminPlatformFeeEntry[]>([]);
+  const [platformFeeTotalKobo, setPlatformFeeTotalKobo] = useState(0);
+  const [platformFeeCount, setPlatformFeeCount] = useState(0);
   const [loadingDisputes, setLoadingDisputes] = useState(false);
   const [loadingWithdrawals, setLoadingWithdrawals] = useState(false);
   const [loadingLogs, setLoadingLogs] = useState(false);
+  const [loadingPlatformFees, setLoadingPlatformFees] = useState(false);
   const [actionBusyId, setActionBusyId] = useState<string | null>(null);
   const [actionBusyWithdrawalId, setActionBusyWithdrawalId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -87,24 +93,30 @@ export default function AdminPage() {
     setLoadingDisputes(true);
     setLoadingWithdrawals(true);
     setLoadingLogs(true);
+    setLoadingPlatformFees(true);
     setError(null);
 
     try {
-      const [nextDisputes, nextWithdrawals, nextLogs] = await Promise.all([
+      const [nextDisputes, nextWithdrawals, nextLogs, platformLedger] = await Promise.all([
         fetchAdminDisputes(key),
         fetchAdminWithdrawals(key, { limit: 40 }),
         fetchAdminAuditLogs(key, { page: 1, limit: 15 }),
+        fetchAdminPlatformFeeLedger(key, 20),
       ]);
 
       setDisputes(nextDisputes);
       setWithdrawals(nextWithdrawals);
       setLogs(nextLogs.items);
+      setPlatformFeeEntries(platformLedger.entries);
+      setPlatformFeeTotalKobo(platformLedger.totalFeesCapturedKobo);
+      setPlatformFeeCount(platformLedger.totalFeeEntries);
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : "Failed to load admin data.");
     } finally {
       setLoadingDisputes(false);
       setLoadingWithdrawals(false);
       setLoadingLogs(false);
+      setLoadingPlatformFees(false);
     }
   };
 
@@ -347,6 +359,46 @@ export default function AdminPage() {
                   </article>
                 ))}
               </div>
+            </section>
+
+            <section className="space-y-3 rounded-2xl border border-white/10 bg-background/50 p-4">
+              <h2 className="text-sm font-medium text-foreground">Platform Fee Earnings</h2>
+              {loadingPlatformFees ? <p className="text-xs text-muted-foreground">Loading platform earnings...</p> : null}
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <article className="rounded-xl border border-white/10 bg-card/70 p-3">
+                  <p className="text-xs text-muted-foreground">Total Fee Captured</p>
+                  <p className="text-lg font-semibold text-foreground">
+                    ₦{(platformFeeTotalKobo / 100).toLocaleString()}
+                  </p>
+                </article>
+                <article className="rounded-xl border border-white/10 bg-card/70 p-3">
+                  <p className="text-xs text-muted-foreground">Fee Entries</p>
+                  <p className="text-lg font-semibold text-foreground">{platformFeeCount}</p>
+                </article>
+              </div>
+
+              {platformFeeEntries.length === 0 ? (
+                <p className="text-xs text-muted-foreground">No platform fee entries yet.</p>
+              ) : (
+                <div className="space-y-2">
+                  {platformFeeEntries.map((entry) => (
+                    <article key={entry.id} className="rounded-xl border border-white/10 bg-card/70 p-3">
+                      <p className="text-sm font-medium text-foreground">
+                        + ₦{(entry.amount / 100).toLocaleString()} platform fee
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {new Date(entry.createdAt).toLocaleString()} • Order: {entry.orderId || "-"}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        Seller:{" "}
+                        {entry.order?.sellerProfile.username || entry.order?.sellerProfile.email || "Unknown"}
+                        {" • "}Listing: {entry.order?.account.title || "Unknown"}
+                      </p>
+                    </article>
+                  ))}
+                </div>
+              )}
             </section>
 
             <section className="space-y-3 rounded-2xl border border-white/10 bg-background/50 p-4">

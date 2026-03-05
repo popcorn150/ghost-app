@@ -71,6 +71,30 @@ export type AdminWithdrawal = {
   };
 };
 
+export type AdminPlatformFeeEntry = {
+  id: string;
+  type: "FEE_CAPTURE";
+  amount: number;
+  orderId: string | null;
+  reference: string | null;
+  description: string | null;
+  metadata: Record<string, unknown> | null;
+  createdAt: string;
+  order: {
+    id: string;
+    amount: number;
+    sellerProfile: {
+      id: string;
+      email: string;
+      username: string | null;
+    };
+    account: {
+      id: string;
+      title: string;
+    };
+  } | null;
+};
+
 function apiBaseUrl() {
   const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
   if (!baseUrl) {
@@ -254,5 +278,23 @@ export async function executeAdminWithdrawal(adminApiKey: string, withdrawalId: 
     transferCode: string | null;
     providerReference: string;
     providerStatus: string | null;
+  };
+}
+
+export async function fetchAdminPlatformFeeLedger(adminApiKey: string, limit = 20) {
+  const baseUrl = apiBaseUrl();
+  const response = await fetch(`${baseUrl}/admin/wallet/platform-ledger?limit=${limit}`, {
+    headers: withAdminHeaders(adminApiKey),
+    cache: "no-store",
+  });
+
+  if (!response.ok) {
+    throw new Error(await parseError(response, `Failed to load platform ledger (${response.status})`));
+  }
+
+  return (await response.json()) as {
+    totalFeesCapturedKobo: number;
+    totalFeeEntries: number;
+    entries: AdminPlatformFeeEntry[];
   };
 }
