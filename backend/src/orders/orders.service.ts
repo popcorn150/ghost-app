@@ -10,6 +10,7 @@ import { Prisma } from '@prisma/client';
 import { EmailService } from '../notifications/email.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { computeEscrowExpiry, ESCROW_EXPIRY_HOURS } from '../escrow/escrow.constants';
+import { WalletService } from '../wallet/wallet.service';
 
 interface PaystackInitializeResponse {
   status: boolean;
@@ -41,6 +42,7 @@ export class OrdersService {
   constructor(
     private prisma: PrismaService,
     private emailService: EmailService,
+    private walletService: WalletService,
   ) {}
 
   private get paymentWebhookEventDelegate(): PaymentWebhookEventDelegate {
@@ -203,6 +205,35 @@ export class OrdersService {
     rawBody?: Buffer,
   ) {
     this.verifyPaystackSignature(payload, signature, rawBody);
+
+    if (
+      payload?.event === 'transfer.success' ||
+      payload?.event === 'transfer.failed' ||
+      payload?.event === 'transfer.reversed'
+    ) {
+      const reference = payload?.data?.reference as string | undefined;
+      const webhookEvent = await this.paymentWebhookEventDelegate.create({
+        data: {
+          provider: 'PAYSTACK',
+          eventType: payload.event,
+          reference,
+          signature,
+          payload,
+        },
+      });
+
+      const result = await this.walletService.handlePaystackTransferWebhook(payload);
+
+      await this.paymentWebhookEventDelegate.update({
+        where: { id: webhookEvent.id },
+        data: {
+          processed: true,
+          processResult: this.toJsonValue(result),
+        },
+      });
+
+      return result;
+    }
 
     if (payload?.event !== 'charge.success') {
       return { received: true, ignored: true, reason: 'unsupported_event' };

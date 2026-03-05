@@ -1,8 +1,11 @@
 import {
   BadRequestException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { EmailService } from '../notifications/email.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { ProfileService } from '../profile/profile.service';
 import { AdminListWithdrawalsQueryDto } from './dto/admin-list-withdrawals-query.dto';
@@ -15,12 +18,34 @@ const DEFAULT_PLATFORM_FEE_BPS = 2000;
 const DEFAULT_MIN_WITHDRAWAL_KOBO = 50_000;
 
 type Tx = any;
+type JsonObject = Record<string, unknown>;
+
+type PaystackTransferRecipientResponse = {
+  status: boolean;
+  message: string;
+  data?: {
+    recipient_code: string;
+  };
+};
+
+type PaystackInitiateTransferResponse = {
+  status: boolean;
+  message: string;
+  data?: {
+    transfer_code?: string;
+    reference?: string;
+    status?: string;
+  };
+};
 
 @Injectable()
 export class WalletService {
+  private readonly logger = new Logger(WalletService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly profileService: ProfileService,
+    private readonly emailService: EmailService,
   ) {}
 
   getPlatformFeeBps() {
@@ -371,6 +396,189 @@ export class WalletService {
     });
   }
 
+  async executeWithdrawalPayout(withdrawalId: string) {
+    const executionState = await this.prisma.$transaction(async (tx: any) => {
+      const existing = await tx.withdrawalRequest.findUnique({
+        where: { id: withdrawalId },
+      });
+
+      if (!existing) {
+        throw new NotFoundException('Withdrawal request not found');
+      }
+
+      if (existing.status === 'SUCCEEDED') {
+        throw new BadRequestException('Withdrawal already completed');
+      }
+
+      if (existing.status === 'FAILED') {
+        throw new BadRequestException('Withdrawal already failed');
+      }
+
+      if (existing.status === 'PROCESSING') {
+        return { request: existing, startedNow: false };
+      }
+
+      const movedToProcessing = await tx.withdrawalRequest.updateMany({
+        where: {
+          id: existing.id,
+          status: 'PENDING',
+        },
+        data: { status: 'PROCESSING' },
+      });
+
+      if (movedToProcessing.count === 0) {
+        throw new BadRequestException('Withdrawal is no longer in executable state');
+      }
+
+      const request = await tx.withdrawalRequest.findUnique({
+        where: { id: existing.id },
+      });
+
+      return { request, startedNow: true };
+    });
+
+    const { request, startedNow } = executionState;
+
+    if (!request) {
+      throw new NotFoundException('Withdrawal request not found');
+    }
+
+    if (!startedNow) {
+      return {
+        withdrawalId: request.id,
+        status: 'PROCESSING',
+        provider: 'PAYSTACK',
+        reference: request.reference,
+        alreadyProcessing: true,
+      };
+    }
+
+    try {
+      const recipientCode = await this.createPaystackRecipient({
+        accountName: request.accountNameSnapshot,
+        accountNumber: request.accountNumberSnapshot,
+        bankCode: request.bankCodeSnapshot,
+      });
+
+      const transfer = await this.initiatePaystackTransfer({
+        amount: request.amount,
+        recipientCode,
+        reference: request.reference,
+        reason: `Ghost payout ${request.reference}`,
+      });
+
+      return {
+        withdrawalId: request.id,
+        status: 'PROCESSING',
+        provider: 'PAYSTACK',
+        reference: request.reference,
+        recipientCode,
+        transferCode: transfer.data?.transfer_code ?? null,
+        providerReference: transfer.data?.reference ?? request.reference,
+        providerStatus: transfer.data?.status ?? null,
+      };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Payout execution failed';
+      await this.finalizeWithdrawalFailure(
+        request.reference,
+        message,
+        { event: 'transfer.execution_error' },
+      );
+
+      throw new BadRequestException(message);
+    }
+  }
+
+  async handlePaystackTransferWebhook(payload: any) {
+    const event = payload?.event as string | undefined;
+    const reference = payload?.data?.reference as string | undefined;
+
+    if (!event || !reference) {
+      return { received: true, ignored: true, reason: 'invalid_transfer_payload' };
+    }
+
+    if (event === 'transfer.success') {
+      return this.finalizeWithdrawalSuccess(reference, payload);
+    }
+
+    if (event === 'transfer.failed' || event === 'transfer.reversed') {
+      const reason =
+        (payload?.data?.status as string | undefined) ??
+        (payload?.data?.reason as string | undefined) ??
+        event;
+      return this.finalizeWithdrawalFailure(reference, reason, payload);
+    }
+
+    return { received: true, ignored: true, reason: 'unsupported_transfer_event' };
+  }
+
+  async reconcileProcessingWithdrawals(options?: { olderThanMinutes?: number; limit?: number }) {
+    const olderThanMinutes = Math.max(options?.olderThanMinutes ?? 5, 1);
+    const limit = Math.min(Math.max(options?.limit ?? 50, 1), 200);
+    const cutoff = new Date(Date.now() - olderThanMinutes * 60_000);
+
+    const processing = await this.prisma.withdrawalRequest.findMany({
+      where: {
+        status: 'PROCESSING',
+        updatedAt: { lte: cutoff },
+      },
+      orderBy: { updatedAt: 'asc' },
+      take: limit,
+    });
+
+    if (processing.length === 0) {
+      return { scanned: 0, settled: 0, rolledBack: 0, stillProcessing: 0 };
+    }
+
+    let settled = 0;
+    let rolledBack = 0;
+    let stillProcessing = 0;
+
+    for (const item of processing) {
+      try {
+        const verification = await this.verifyPaystackTransfer(item.reference);
+        const status = String(verification.data?.status ?? '').toLowerCase();
+
+        if (status === 'success') {
+          await this.finalizeWithdrawalSuccess(item.reference, {
+            event: 'transfer.reconcile.success',
+            data: verification.data ?? null,
+          });
+          settled += 1;
+          continue;
+        }
+
+        if (status === 'failed' || status === 'reversed') {
+          await this.finalizeWithdrawalFailure(
+            item.reference,
+            `Payout ${status} (reconciled)`,
+            {
+              event: 'transfer.reconcile.failure',
+              data: verification.data ?? null,
+            },
+          );
+          rolledBack += 1;
+          continue;
+        }
+
+        stillProcessing += 1;
+      } catch (error) {
+        this.logger.error(
+          `Failed reconciling withdrawal ${item.id} (${item.reference})`,
+          error instanceof Error ? error.stack : String(error),
+        );
+        stillProcessing += 1;
+      }
+    }
+
+    return {
+      scanned: processing.length,
+      settled,
+      rolledBack,
+      stillProcessing,
+    };
+  }
+
   async getWalletSnapshot(profileId: string) {
     const wallet = await this.getOrCreateWallet(profileId);
 
@@ -411,5 +619,311 @@ export class WalletService {
       transactions,
       withdrawals,
     };
+  }
+
+  private async finalizeWithdrawalSuccess(reference: string, payload: unknown) {
+    const result = await this.prisma.$transaction(async (tx: any) => {
+      const request = await tx.withdrawalRequest.findUnique({
+        where: { reference },
+        include: {
+          wallet: true,
+          profile: {
+            select: {
+              email: true,
+            },
+          },
+        },
+      });
+
+      if (!request) {
+        return { received: true, ignored: true, reason: 'withdrawal_not_found', reference };
+      }
+
+      if (request.status === 'SUCCEEDED') {
+        return { received: true, processed: true, alreadyProcessed: true, reference };
+      }
+
+      if (request.status === 'FAILED') {
+        return { received: true, ignored: true, reason: 'already_failed', reference };
+      }
+
+      if (request.wallet.pendingBalance < request.amount) {
+        return {
+          received: true,
+          ignored: true,
+          reason: 'invalid_pending_balance',
+          reference,
+        };
+      }
+
+      await tx.wallet.update({
+        where: { id: request.walletId },
+        data: {
+          pendingBalance: request.wallet.pendingBalance - request.amount,
+        },
+      });
+
+      await tx.walletTransaction.create({
+        data: {
+          walletId: request.walletId,
+          type: 'WITHDRAWAL_RELEASE',
+          amount: request.amount,
+          balanceBefore: request.wallet.availableBalance,
+          balanceAfter: request.wallet.availableBalance,
+          reference: request.reference,
+          description: 'Withdrawal settled by payout provider',
+          metadata: {
+            withdrawalId: request.id,
+            provider: 'PAYSTACK',
+            event: 'transfer.success',
+            payload: this.toJsonValue(payload),
+          },
+        },
+      });
+
+      await tx.withdrawalRequest.update({
+        where: { id: request.id },
+        data: {
+          status: 'SUCCEEDED',
+          processedAt: new Date(),
+          failureReason: null,
+        },
+      });
+
+      return {
+        received: true,
+        processed: true,
+        reference,
+        profileEmail: request.profile.email,
+        amount: request.amount,
+      };
+    });
+
+    if (result.processed && 'profileEmail' in result && result.profileEmail) {
+      await this.sendWithdrawalStatusEmail(result.profileEmail, {
+        reference,
+        amount: result.amount,
+        status: 'SUCCEEDED',
+      });
+    }
+
+    return result;
+  }
+
+  private async finalizeWithdrawalFailure(
+    reference: string,
+    failureReason: string,
+    payload: unknown,
+  ) {
+    const result = await this.prisma.$transaction(async (tx: any) => {
+      const request = await tx.withdrawalRequest.findUnique({
+        where: { reference },
+        include: {
+          wallet: true,
+          profile: {
+            select: {
+              email: true,
+            },
+          },
+        },
+      });
+
+      if (!request) {
+        return { received: true, ignored: true, reason: 'withdrawal_not_found', reference };
+      }
+
+      if (request.status === 'FAILED') {
+        return { received: true, processed: true, alreadyProcessed: true, reference };
+      }
+
+      if (request.status === 'SUCCEEDED') {
+        return { received: true, ignored: true, reason: 'already_succeeded', reference };
+      }
+
+      if (request.wallet.pendingBalance < request.amount) {
+        return {
+          received: true,
+          ignored: true,
+          reason: 'invalid_pending_balance',
+          reference,
+        };
+      }
+
+      await tx.wallet.update({
+        where: { id: request.walletId },
+        data: {
+          pendingBalance: request.wallet.pendingBalance - request.amount,
+          availableBalance: request.wallet.availableBalance + request.amount,
+        },
+      });
+
+      await tx.walletTransaction.create({
+        data: {
+          walletId: request.walletId,
+          type: 'WITHDRAWAL_FAILED_ROLLBACK',
+          amount: request.amount,
+          balanceBefore: request.wallet.availableBalance,
+          balanceAfter: request.wallet.availableBalance + request.amount,
+          reference: request.reference,
+          description: 'Withdrawal failed at payout provider and was rolled back',
+          metadata: {
+            withdrawalId: request.id,
+            provider: 'PAYSTACK',
+            event: payload && typeof payload === 'object' ? (payload as any).event : null,
+            payload: this.toJsonValue(payload),
+            reason: failureReason,
+          },
+        },
+      });
+
+      await tx.withdrawalRequest.update({
+        where: { id: request.id },
+        data: {
+          status: 'FAILED',
+          processedAt: new Date(),
+          failureReason,
+        },
+      });
+
+      return {
+        received: true,
+        processed: true,
+        reference,
+        profileEmail: request.profile.email,
+        amount: request.amount,
+      };
+    });
+
+    if (result.processed && 'profileEmail' in result && result.profileEmail) {
+      await this.sendWithdrawalStatusEmail(result.profileEmail, {
+        reference,
+        amount: result.amount,
+        status: 'FAILED',
+        reason: failureReason,
+      });
+    }
+
+    return result;
+  }
+
+  private async createPaystackRecipient(params: {
+    accountName: string;
+    accountNumber: string;
+    bankCode: string;
+  }) {
+    const payload = await this.callPaystack<PaystackTransferRecipientResponse>(
+      'https://api.paystack.co/transferrecipient',
+      {
+        method: 'POST',
+        body: {
+          type: 'nuban',
+          name: params.accountName,
+          account_number: params.accountNumber,
+          bank_code: params.bankCode,
+          currency: 'NGN',
+        },
+      },
+    );
+
+    if (!payload.status || !payload.data?.recipient_code) {
+      throw new BadRequestException(payload.message || 'Failed to create transfer recipient');
+    }
+
+    return payload.data.recipient_code;
+  }
+
+  private async initiatePaystackTransfer(params: {
+    amount: number;
+    recipientCode: string;
+    reference: string;
+    reason: string;
+  }) {
+    const payload = await this.callPaystack<PaystackInitiateTransferResponse>(
+      'https://api.paystack.co/transfer',
+      {
+        method: 'POST',
+        body: {
+          source: 'balance',
+          amount: params.amount,
+          recipient: params.recipientCode,
+          reason: params.reason,
+          reference: params.reference,
+        },
+      },
+    );
+
+    if (!payload.status) {
+      throw new BadRequestException(payload.message || 'Failed to initiate transfer');
+    }
+
+    return payload;
+  }
+
+  private async verifyPaystackTransfer(reference: string) {
+    return this.callPaystack<{
+      status: boolean;
+      message: string;
+      data?: {
+        status?: string;
+        amount?: number;
+        reference?: string;
+      };
+    }>(`https://api.paystack.co/transfer/verify/${encodeURIComponent(reference)}`, {
+      method: 'GET',
+    });
+  }
+
+  private async callPaystack<T>(
+    url: string,
+    init: { method: 'POST' | 'GET'; body?: JsonObject },
+  ): Promise<T> {
+    const paystackSecret = process.env.PAYSTACK_SECRET_KEY;
+    if (!paystackSecret) {
+      throw new BadRequestException('PAYSTACK_SECRET_KEY is missing');
+    }
+
+    const response = await fetch(url, {
+      method: init.method,
+      headers: {
+        Authorization: `Bearer ${paystackSecret}`,
+        'Content-Type': 'application/json',
+      },
+      body: init.body ? JSON.stringify(init.body) : undefined,
+    });
+
+    if (!response.ok) {
+      throw new BadRequestException(`Paystack request failed (${response.status})`);
+    }
+
+    return (await response.json()) as T;
+  }
+
+  private toJsonValue(data: unknown): Prisma.InputJsonValue {
+    return JSON.parse(JSON.stringify(data)) as Prisma.InputJsonValue;
+  }
+
+  private async sendWithdrawalStatusEmail(
+    to: string,
+    params: { reference: string; amount: number; status: 'SUCCEEDED' | 'FAILED'; reason?: string },
+  ) {
+    const dashboardUrl = new URL(
+      '/dashboard',
+      process.env.FRONTEND_BASE_URL || 'https://www.ghostplay.store',
+    ).toString();
+
+    if (params.status === 'SUCCEEDED') {
+      await this.emailService.sendPlainTextEmail(
+        to,
+        `Ghost: Withdrawal completed (${params.reference})`,
+        `Your withdrawal has been completed.\n\nReference: ${params.reference}\nAmount: ${params.amount} kobo\n\nView wallet: ${dashboardUrl}`,
+      );
+      return;
+    }
+
+    await this.emailService.sendPlainTextEmail(
+      to,
+      `Ghost: Withdrawal failed (${params.reference})`,
+      `Your withdrawal could not be completed.\n\nReference: ${params.reference}\nAmount: ${params.amount} kobo\n${params.reason ? `Reason: ${params.reason}\n` : ''}\nFunds were returned to your available balance.\n\nView wallet: ${dashboardUrl}`,
+    );
   }
 }

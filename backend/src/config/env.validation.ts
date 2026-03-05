@@ -70,6 +70,12 @@ export function validateEnv(config: Record<string, unknown>) {
     env.WALLET_MIN_WITHDRAWAL_KOBO,
     50000,
   );
+  const walletPayoutReconcileDelayMinutes = requireIntegerMax(
+    'WALLET_PAYOUT_RECONCILE_DELAY_MINUTES',
+    env.WALLET_PAYOUT_RECONCILE_DELAY_MINUTES,
+    5,
+    60,
+  );
 
   return {
     ...env,
@@ -79,5 +85,6 @@ export function validateEnv(config: Record<string, unknown>) {
     NOTIFICATION_UNREAD_EMAIL_DELAY_MINUTES: String(notificationUnreadEmailDelayMinutes),
     WALLET_PLATFORM_FEE_BPS: String(walletPlatformFeeBps),
     WALLET_MIN_WITHDRAWAL_KOBO: String(walletMinWithdrawalKobo),
+    WALLET_PAYOUT_RECONCILE_DELAY_MINUTES: String(walletPayoutReconcileDelayMinutes),
   };
 }
