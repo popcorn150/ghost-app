@@ -14,6 +14,11 @@ export class WalletController {
     return this.walletService.getWalletSnapshot(req.profile!.id);
   }
 
+  @Get('config')
+  getWalletConfig() {
+    return this.walletService.getWalletConfig();
+  }
+
   @UseGuards(PayoutReadyGuard)
   @Post('withdrawals')
   createWithdrawal(@Req() req: Request, @Body() dto: CreateWithdrawalRequestDto) {

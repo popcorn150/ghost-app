@@ -59,6 +59,15 @@ export class WalletService {
     return parsed;
   }
 
+  getWalletConfig() {
+    const feeBps = this.getPlatformFeeBps();
+    return {
+      platformFeeBps: feeBps,
+      platformFeePercent: feeBps / 100,
+      minWithdrawalKobo: this.getMinWithdrawalKobo(),
+    };
+  }
+
   getMinWithdrawalKobo() {
     const raw = process.env.WALLET_MIN_WITHDRAWAL_KOBO;
     const parsed = Number(raw);
