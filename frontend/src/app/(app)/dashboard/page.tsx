@@ -101,6 +101,7 @@ export default function DashboardPage() {
   const [themePreference, setThemePreference] = useState<ThemePreference>("ghost-dark");
   const [nigerianBanks, setNigerianBanks] = useState<NigerianBank[]>([]);
   const [isLoadingBanks, setIsLoadingBanks] = useState(true);
+  const [banksError, setBanksError] = useState<string | null>(null);
   const [payoutBankName, setPayoutBankName] = useState("");
   const [payoutBankCode, setPayoutBankCode] = useState("");
   const [payoutAccountNumber, setPayoutAccountNumber] = useState("");
@@ -133,12 +134,11 @@ const EDIT_WINDOW_MINUTES = 30;
           return;
         }
 
-        const [me, owned, mine, notificationSummary, banks, readiness, wallet] = await Promise.all([
+        const [me, owned, mine, notificationSummary, readiness, wallet] = await Promise.all([
           fetchMyProfile(session.access_token),
           fetchOwnedAccounts(session.access_token),
           fetchMyAccounts(session.access_token),
           fetchUnreadNotificationCount(session.access_token),
-          fetchNigerianBanks(session.access_token),
           fetchPayoutReadiness(session.access_token),
           fetchMyWallet(session.access_token),
         ]);
@@ -159,7 +159,6 @@ const EDIT_WINDOW_MINUTES = 30;
         setPayoutBankCode(me.payoutBankCode || "");
         setPayoutAccountNumber(me.payoutAccountNumber || "");
         setPayoutAccountName(me.payoutAccountName || "");
-        setNigerianBanks(banks);
         setPayoutReadiness(readiness);
         setPayoutReadinessError(null);
         setWalletSnapshot(wallet);
@@ -171,6 +170,27 @@ const EDIT_WINDOW_MINUTES = 30;
         setError(null);
         setOwnedError(null);
         setListingsError(null);
+
+        try {
+          setIsLoadingBanks(true);
+          setBanksError(null);
+          const banks = await fetchNigerianBanks(session.access_token);
+          if (mounted) {
+            setNigerianBanks(banks);
+          }
+        } catch (banksLoadError) {
+          if (mounted) {
+            setBanksError(
+              banksLoadError instanceof Error
+                ? banksLoadError.message
+                : "Failed to load banks. Please retry.",
+            );
+          }
+        } finally {
+          if (mounted) {
+            setIsLoadingBanks(false);
+          }
+        }
       } catch (loadError) {
         const message =
           loadError instanceof Error ? loadError.message : "Failed to verify backend auth.";
@@ -180,10 +200,10 @@ const EDIT_WINDOW_MINUTES = 30;
           setListingsError(message);
           setPayoutReadinessError(message);
           setWalletError(message);
+          setIsLoadingBanks(false);
         }
       } finally {
         if (mounted) {
-          setIsLoadingBanks(false);
           setIsLoading(false);
           setIsOwnedLoading(false);
           setIsListingsLoading(false);
@@ -199,6 +219,30 @@ const EDIT_WINDOW_MINUTES = 30;
       mounted = false;
     };
   }, [router]);
+
+  const reloadBanks = async () => {
+    setBanksError(null);
+    setIsLoadingBanks(true);
+    try {
+      const supabase = getSupabaseClient();
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
+      if (!session?.access_token) {
+        throw new Error("Session expired. Please sign in again.");
+      }
+
+      const banks = await fetchNigerianBanks(session.access_token);
+      setNigerianBanks(banks);
+    } catch (banksLoadError) {
+      setBanksError(
+        banksLoadError instanceof Error ? banksLoadError.message : "Failed to load banks. Please retry.",
+      );
+    } finally {
+      setIsLoadingBanks(false);
+    }
+  };
 
   useEffect(() => {
     let mounted = true;
@@ -548,7 +592,7 @@ const EDIT_WINDOW_MINUTES = 30;
 
     const timeoutId = window.setTimeout(() => {
       handleResolveAccount(payoutBankCode, payoutAccountNumber);
-    }, 350);
+    }, 700);
 
     return () => {
       window.clearTimeout(timeoutId);
@@ -1284,11 +1328,29 @@ const EDIT_WINDOW_MINUTES = 30;
                       setResolveError(null);
                       setResolveSuccess(null);
                     }}
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    autoComplete="off"
+                    spellCheck={false}
                     placeholder="0123456789"
                     className="w-full rounded-xl border border-white/15 bg-background/60 px-3 py-2 text-sm text-foreground outline-none focus:border-blue-300/50"
                   />
                 </label>
               </div>
+
+              {banksError ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-xs text-red-300">{banksError}</p>
+                  <button
+                    type="button"
+                    onClick={reloadBanks}
+                    disabled={isLoadingBanks}
+                    className="rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 text-xs text-foreground hover:bg-white/10 disabled:opacity-60"
+                  >
+                    {isLoadingBanks ? "Retrying..." : "Retry bank list"}
+                  </button>
+                </div>
+              ) : null}
 
               <label className="block space-y-1">
                 <span className="text-xs text-muted-foreground">Account Name</span>
