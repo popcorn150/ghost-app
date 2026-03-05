@@ -1090,12 +1090,17 @@ const EDIT_WINDOW_MINUTES = 30;
                 </p>
               </article>
               <article className="rounded-xl border border-white/10 bg-white/5 p-4">
-                <p className="text-xs text-muted-foreground">Pending Settlements</p>
+                <p className="text-xs text-muted-foreground">Pending Withdrawals</p>
                 <p className="mt-1 text-xl font-semibold text-foreground">
                   {walletSnapshot ? formatListingPrice(walletSnapshot.wallet.pendingBalance) : "—"}
                 </p>
               </article>
             </div>
+
+            <p className="text-xs text-muted-foreground">
+              `Available` is what you can withdraw now after platform fee deduction on completed sales. `Pending`
+              is only for withdrawal requests currently being processed by admin/provider.
+            </p>
 
             {isWalletLoading ? <p className="text-sm text-muted-foreground">Loading wallet...</p> : null}
             {walletError ? <p className="text-sm text-red-300">{walletError}</p> : null}

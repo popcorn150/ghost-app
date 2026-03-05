@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
 import { z } from "zod";
 import { createAccount } from "@/lib/api/accounts";
+import { fetchWalletConfig, type WalletConfig } from "@/lib/api/wallet";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import { uploadListingScreenshot } from "@/lib/supabase/storage";
 
@@ -42,6 +43,9 @@ export default function SellPage() {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [screenshotError, setScreenshotError] = useState<string | null>(null);
   const [uploadedScreenshots, setUploadedScreenshots] = useState<UploadedScreenshot[]>([]);
+  const [walletConfig, setWalletConfig] = useState<WalletConfig | null>(null);
+  const [walletConfigError, setWalletConfigError] = useState<string | null>(null);
+  const [isFeeCalculating, setIsFeeCalculating] = useState(false);
   const router = useRouter();
 
   const form = useForm<SellFormValues>({
@@ -65,6 +69,63 @@ export default function SellPage() {
       uploadedScreenshots.forEach((shot) => URL.revokeObjectURL(shot.previewUrl));
     };
   }, [uploadedScreenshots]);
+
+  useEffect(() => {
+    let mounted = true;
+
+    const loadWalletConfig = async () => {
+      try {
+        const supabase = getSupabaseClient();
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+
+        if (!session?.access_token) {
+          return;
+        }
+
+        const config = await fetchWalletConfig(session.access_token);
+        if (mounted) {
+          setWalletConfig(config);
+          setWalletConfigError(null);
+        }
+      } catch (error) {
+        if (mounted) {
+          setWalletConfigError(error instanceof Error ? error.message : "Failed to load fee config.");
+        }
+      }
+    };
+
+    loadWalletConfig();
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const priceNaira = form.watch("priceNaira");
+
+  useEffect(() => {
+    if (!walletConfig) return;
+
+    setIsFeeCalculating(true);
+    const timeoutId = window.setTimeout(() => setIsFeeCalculating(false), 350);
+
+    return () => {
+      window.clearTimeout(timeoutId);
+    };
+  }, [priceNaira, walletConfig]);
+
+  const priceKobo = Number.isFinite(priceNaira) && priceNaira > 0 ? Math.floor(priceNaira * 100) : 0;
+  const platformFeeKobo = walletConfig
+    ? Math.floor((priceKobo * walletConfig.platformFeeBps) / 10_000)
+    : 0;
+  const sellerNetKobo = Math.max(0, priceKobo - platformFeeKobo);
+  const targetNetNaira = Number.isFinite(priceNaira) && priceNaira > 0 ? Math.floor(priceNaira) : 0;
+  const requiredGrossKobo =
+    walletConfig && walletConfig.platformFeeBps < 10_000
+      ? Math.ceil((targetNetNaira * 100 * 10_000) / (10_000 - walletConfig.platformFeeBps))
+      : 0;
 
   const handleScreenshotUpload = (event: ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(event.target.files ?? []);
@@ -230,6 +291,32 @@ export default function SellPage() {
               <p className="text-xs text-red-300">{form.formState.errors.priceNaira.message}</p>
             ) : null}
           </label>
+
+          <article className="space-y-2 rounded-2xl border border-white/10 bg-background/45 p-4">
+            <h2 className="text-sm font-medium text-foreground">Payout Preview</h2>
+            <p className="text-xs text-muted-foreground">
+              Platform maintenance fee is{" "}
+              {walletConfig ? `${walletConfig.platformFeePercent}%` : "configured on backend"} per completed sale.
+            </p>
+            {walletConfigError ? <p className="text-xs text-red-300">{walletConfigError}</p> : null}
+            {isFeeCalculating ? (
+              <p className="text-xs text-muted-foreground">Calculating fees...</p>
+            ) : (
+              <div className="grid gap-1 text-xs text-muted-foreground sm:grid-cols-2">
+                <p>Listing price: ₦{(priceKobo / 100).toLocaleString()}</p>
+                <p>Platform fee: ₦{(platformFeeKobo / 100).toLocaleString()}</p>
+                <p className="font-medium text-foreground">
+                  You receive: ₦{(sellerNetKobo / 100).toLocaleString()}
+                </p>
+                {walletConfig && targetNetNaira > 0 ? (
+                  <p>
+                    To receive ₦{targetNetNaira.toLocaleString()}, list at about ₦
+                    {(requiredGrossKobo / 100).toLocaleString()}.
+                  </p>
+                ) : null}
+              </div>
+            )}
+          </article>
 
           <div className="space-y-3 rounded-2xl border border-white/10 bg-background/45 p-4">
             <div className="flex items-center justify-between gap-3">

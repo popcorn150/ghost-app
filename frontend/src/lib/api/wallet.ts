@@ -31,6 +31,12 @@ export type WalletSnapshot = {
   }>;
 };
 
+export type WalletConfig = {
+  platformFeeBps: number;
+  platformFeePercent: number;
+  minWithdrawalKobo: number;
+};
+
 function apiBaseUrl() {
   const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
 
@@ -56,6 +62,23 @@ export async function fetchMyWallet(accessToken: string): Promise<WalletSnapshot
   }
 
   return (await response.json()) as WalletSnapshot;
+}
+
+export async function fetchWalletConfig(accessToken: string): Promise<WalletConfig> {
+  const baseUrl = apiBaseUrl();
+
+  const response = await fetch(`${baseUrl}/wallet/config`, {
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+    },
+    cache: "no-store",
+  });
+
+  if (!response.ok) {
+    throw new Error(`Failed to load wallet config (${response.status})`);
+  }
+
+  return (await response.json()) as WalletConfig;
 }
 
 export async function createWithdrawalRequest(accessToken: string, amount: number) {
