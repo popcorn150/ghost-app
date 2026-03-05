@@ -89,7 +89,11 @@ export function BuyerEscrowWidget() {
     };
 
     load();
-    const poll = window.setInterval(load, 8_000);
+    const poll = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        load();
+      }
+    }, 20_000);
 
     return () => {
       mounted = false;

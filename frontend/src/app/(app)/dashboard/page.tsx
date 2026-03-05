@@ -312,7 +312,11 @@ const manageableAccounts = sellerAccounts.filter((item) => item.status !== "SOLD
       }
     };
 
-    const intervalId = window.setInterval(pollUnread, 15_000);
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        pollUnread();
+      }
+    }, 45_000);
     return () => {
       mounted = false;
       window.clearInterval(intervalId);

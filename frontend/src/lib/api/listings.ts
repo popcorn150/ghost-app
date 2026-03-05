@@ -38,7 +38,6 @@ export async function fetchListings(accessToken: string): Promise<Listing[]> {
   let response: Response;
   try {
     response = await fetch(endpoint, {
-      cache: "no-store",
       headers: authHeaders(accessToken),
     });
   } catch {
@@ -64,7 +63,6 @@ export async function fetchListingById(id: string, accessToken: string): Promise
   let response: Response;
   try {
     response = await fetch(endpoint, {
-      cache: "no-store",
       headers: authHeaders(accessToken),
     });
   } catch {

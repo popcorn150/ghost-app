@@ -157,7 +157,7 @@ export default function MarketplacePage() {
         ) : null}
 
         {!isLoading && !error && filtered.length > 0 ? (
-          <div className="grid grid-cols-3 gap-1.5 sm:gap-2 lg:grid-cols-4 xl:grid-cols-5">
+          <div className="grid grid-cols-2 gap-1.5 sm:gap-2 lg:grid-cols-3">
             {filtered.map((listing, idx) => {
               const cover = listing.screenshots[0];
               return (

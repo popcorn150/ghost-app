@@ -75,7 +75,11 @@ export function NotificationBell() {
     };
 
     loadCount();
-    const poll = window.setInterval(loadCount, 15_000);
+    const poll = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        loadCount();
+      }
+    }, 30_000);
 
     return () => {
       mounted = false;
@@ -110,7 +114,11 @@ export function NotificationBell() {
     };
 
     loadNotifications();
-    const poll = window.setInterval(loadNotifications, 20_000);
+    const poll = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        loadNotifications();
+      }
+    }, 30_000);
 
     return () => {
       mounted = false;
