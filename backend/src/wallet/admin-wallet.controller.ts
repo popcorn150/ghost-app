@@ -31,4 +31,12 @@ export class AdminWalletController {
   executeWithdrawal(@Param('withdrawalId') withdrawalId: string) {
     return this.walletService.executeWithdrawalPayout(withdrawalId);
   }
+
+  @Get('platform-ledger')
+  getPlatformLedger(@Query('limit') limit?: string) {
+    const parsed = Number(limit);
+    return this.walletService.getPlatformFeeSummary(
+      Number.isInteger(parsed) && parsed > 0 ? parsed : 20,
+    );
+  }
 }

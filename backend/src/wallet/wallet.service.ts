@@ -296,6 +296,54 @@ export class WalletService {
     });
   }
 
+  async getPlatformFeeSummary(limit = 20) {
+    const safeLimit = Math.min(Math.max(limit, 1), 100);
+
+    const [aggregate, entries] = await Promise.all([
+      this.prisma.platformLedgerEntry.aggregate({
+        _sum: { amount: true },
+        _count: { _all: true },
+        where: {
+          type: 'FEE_CAPTURE',
+        },
+      }),
+      this.prisma.platformLedgerEntry.findMany({
+        where: {
+          type: 'FEE_CAPTURE',
+        },
+        orderBy: { createdAt: 'desc' },
+        take: safeLimit,
+        include: {
+          order: {
+            select: {
+              id: true,
+              amount: true,
+              sellerProfile: {
+                select: {
+                  id: true,
+                  email: true,
+                  username: true,
+                },
+              },
+              account: {
+                select: {
+                  id: true,
+                  title: true,
+                },
+              },
+            },
+          },
+        },
+      }),
+    ]);
+
+    return {
+      totalFeesCapturedKobo: aggregate._sum.amount ?? 0,
+      totalFeeEntries: aggregate._count._all ?? 0,
+      entries,
+    };
+  }
+
   async adminUpdateWithdrawalStatus(
     withdrawalId: string,
     dto: AdminUpdateWithdrawalStatusDto,
