@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { FaCompass, FaSearch } from "react-icons/fa";
+import { motion } from "framer-motion";
+import { FaCompass, FaGamepad, FaSearch, FaTag } from "react-icons/fa";
+import { toast } from "sonner";
 import { fetchListings, formatListingPrice, type Listing } from "@/lib/api/listings";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
@@ -75,6 +77,14 @@ export default function MarketplacePage() {
     });
   }, [genre, listings, search]);
 
+  useEffect(() => {
+    if (error) {
+      toast.error(error, {
+        description: "Unable to load marketplace listings.",
+      });
+    }
+  }, [error]);
+
   return (
     <main className="mx-auto min-h-screen w-full max-w-7xl px-6 py-10 sm:px-10">
       <section className="space-y-6 py-1 sm:py-2">
@@ -131,7 +141,11 @@ export default function MarketplacePage() {
         </div>
 
         {isLoading ? (
-          <p className="text-sm text-muted-foreground">Loading listings...</p>
+          <div className="grid gap-3">
+            {Array.from({ length: 5 }).map((_, index) => (
+              <div key={index} className="steam-panel ghost-skeleton h-28" />
+            ))}
+          </div>
         ) : null}
 
         {error ? <p className="text-sm text-red-300">{error}</p> : null}
@@ -143,80 +157,69 @@ export default function MarketplacePage() {
         ) : null}
 
         {!isLoading && !error && filtered.length > 0 ? (
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {filtered.map((listing) => {
+          <div className="steam-panel overflow-hidden rounded-2xl">
+            {filtered.map((listing, idx) => {
               const cover = listing.screenshots[0];
               return (
-                <article
+                <motion.article
                   key={listing.id}
-                  className="group overflow-hidden rounded-2xl border border-white/10 bg-background/45 hover:border-blue-300/30"
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: Math.min(idx * 0.03, 0.18), duration: 0.2 }}
+                  className="steam-divider group grid gap-3 px-3 py-3 md:grid-cols-[150px_1fr_auto] md:items-center md:px-4"
                 >
-                  <div className="relative h-40 w-full bg-gradient-to-br from-blue-500/15 via-cyan-300/10 to-transparent">
+                  <div className="overflow-hidden rounded-lg border border-white/10 bg-black/20">
                     {cover ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={cover} alt={listing.title} className="h-full w-full object-cover opacity-80" />
+                      <img
+                        src={cover}
+                        alt={listing.title}
+                        className="h-24 w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                      />
                     ) : (
-                      <div className="flex h-full items-center justify-center text-xs text-muted-foreground">
-                        No screenshot
+                      <div className="flex h-24 w-full items-center justify-center text-xs text-muted-foreground">
+                        No image
                       </div>
                     )}
                   </div>
 
-                  <div className="space-y-3 p-4">
-                    <div className="flex items-start justify-between gap-3">
-                      <h2 className="line-clamp-2 text-base font-medium text-foreground">{listing.title}</h2>
-                      <span className="rounded-full border border-white/15 bg-white/5 px-2 py-0.5 text-[11px] text-muted-foreground">
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="truncate text-[15px] font-semibold text-foreground">{listing.title}</h2>
+                      <span className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/5 px-2 py-0.5 text-[10px] text-muted-foreground">
+                        <FaGamepad className="text-[9px]" />
                         {listing.genre}
                       </span>
                     </div>
+                    <p className="line-clamp-1 text-xs text-muted-foreground">{listing.description}</p>
+                    <p className="text-xs text-muted-foreground">
+                      Seller:{" "}
+                      {listing.owner.username ? (
+                        <Link
+                          href={`/u/${encodeURIComponent(listing.owner.username)}`}
+                          className="text-foreground hover:text-blue-200 hover:underline"
+                        >
+                          @{listing.owner.username}
+                        </Link>
+                      ) : (
+                        "unknown"
+                      )}
+                    </p>
+                  </div>
 
-                    <p className="line-clamp-2 text-sm text-muted-foreground">{listing.description}</p>
-
-                    {listing.credentials.length > 0 ? (
-                      <div className="space-y-1 rounded-xl border border-white/10 bg-white/5 p-2.5">
-                        <p className="text-[11px] tracking-wide text-muted-foreground uppercase">
-                          Credentials (blurred)
-                        </p>
-                        <div className="flex flex-wrap gap-1.5">
-                          {listing.credentials.slice(0, 3).map((credential, index) => (
-                            <span
-                              key={`${credential.label}-${index}`}
-                              className="rounded-full border border-white/15 bg-background/60 px-2 py-0.5 text-[11px] text-foreground/85"
-                            >
-                              {credential.label}: {credential.value}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-                    ) : null}
-
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <p className="text-xs text-muted-foreground">Seller</p>
-                        {listing.owner.username ? (
-                          <Link
-                            href={`/u/${encodeURIComponent(listing.owner.username)}`}
-                            className="text-sm text-foreground hover:text-blue-200 hover:underline"
-                          >
-                            @{listing.owner.username}
-                          </Link>
-                        ) : (
-                          <p className="text-sm text-foreground">unknown</p>
-                        )}
-                      </div>
-                      <p className="text-sm font-semibold text-foreground">
-                        {formatListingPrice(listing.price)}
-                      </p>
-                    </div>
-
+                  <div className="flex items-center justify-between gap-3 md:block md:text-right">
+                    <p className="inline-flex items-center gap-1 text-sm font-semibold text-emerald-300 md:justify-end">
+                      <FaTag className="text-[10px]" />
+                      {formatListingPrice(listing.price)}
+                    </p>
                     <Link
                       href={`/marketplace/${listing.id}`}
-                      className="inline-flex w-full items-center justify-center rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:brightness-110"
+                      className="mt-2 inline-flex items-center justify-center rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:brightness-110"
                     >
-                      View Listing
+                      View
                     </Link>
                   </div>
-                </article>
+                </motion.article>
               );
             })}
           </div>

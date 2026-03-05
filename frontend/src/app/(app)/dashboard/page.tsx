@@ -2,18 +2,23 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   FaComments,
   FaCopy,
+  FaHome,
   FaKey,
   FaPencilAlt,
   FaPlusSquare,
+  FaShieldAlt,
   FaSave,
+  FaStore,
   FaTrash,
   FaUserCog,
+  FaUserEdit,
   FaWallet,
 } from "react-icons/fa";
+import { toast } from "sonner";
 import {
   deleteAccount,
   fetchMyAccounts,
@@ -219,6 +224,43 @@ const EDIT_WINDOW_MINUTES = 30;
       mounted = false;
     };
   }, [router]);
+
+  useEffect(() => {
+    if (error) toast.error(error);
+  }, [error]);
+  useEffect(() => {
+    if (listingsError) toast.error(listingsError);
+  }, [listingsError]);
+  useEffect(() => {
+    if (listingActionError) toast.error(listingActionError);
+  }, [listingActionError]);
+  useEffect(() => {
+    if (listingActionSuccess) toast.success(listingActionSuccess);
+  }, [listingActionSuccess]);
+  useEffect(() => {
+    if (saveError) toast.error(saveError);
+  }, [saveError]);
+  useEffect(() => {
+    if (saveSuccess) toast.success(saveSuccess);
+  }, [saveSuccess]);
+  useEffect(() => {
+    if (payoutSaveError) toast.error(payoutSaveError);
+  }, [payoutSaveError]);
+  useEffect(() => {
+    if (payoutSaveSuccess) toast.success(payoutSaveSuccess);
+  }, [payoutSaveSuccess]);
+  useEffect(() => {
+    if (resolveError) toast.error(resolveError);
+  }, [resolveError]);
+  useEffect(() => {
+    if (resolveSuccess) toast.success(resolveSuccess);
+  }, [resolveSuccess]);
+  useEffect(() => {
+    if (withdrawalActionError) toast.error(withdrawalActionError);
+  }, [withdrawalActionError]);
+  useEffect(() => {
+    if (withdrawalActionSuccess) toast.success(withdrawalActionSuccess);
+  }, [withdrawalActionSuccess]);
 
   const reloadBanks = async () => {
     setBanksError(null);
@@ -666,31 +708,37 @@ const EDIT_WINDOW_MINUTES = 30;
           <TabButton
             active={activeTab === "overview"}
             label="Overview"
+            icon={<FaHome className="text-[11px]" />}
             onClick={() => setActiveTab("overview")}
           />
           <TabButton
             active={activeTab === "listings"}
             label="Manage Listings"
+            icon={<FaStore className="text-[11px]" />}
             onClick={() => setActiveTab("listings")}
           />
           <TabButton
             active={activeTab === "owned"}
             label="Accounts Owned"
+            icon={<FaKey className="text-[11px]" />}
             onClick={() => setActiveTab("owned")}
           />
           <TabButton
             active={activeTab === "profile"}
             label="Profile Settings"
+            icon={<FaUserEdit className="text-[11px]" />}
             onClick={() => setActiveTab("profile")}
           />
           <TabButton
             active={activeTab === "wallet"}
             label="Wallet"
+            icon={<FaWallet className="text-[11px]" />}
             onClick={() => setActiveTab("wallet")}
           />
           <TabButton
             active={activeTab === "settings"}
             label="Account Settings"
+            icon={<FaShieldAlt className="text-[11px]" />}
             onClick={() => setActiveTab("settings")}
           />
         </div>
@@ -704,7 +752,13 @@ const EDIT_WINDOW_MINUTES = 30;
               </p>
             </header>
 
-            {isLoading ? <p className="text-sm text-muted-foreground">Loading dashboard...</p> : null}
+            {isLoading ? (
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div className="ghost-skeleton h-20" />
+                <div className="ghost-skeleton h-20" />
+                <div className="ghost-skeleton h-20" />
+              </div>
+            ) : null}
             {error ? <p className="text-sm text-red-300">{error}</p> : null}
 
             {!isLoading && !error ? (
@@ -1102,7 +1156,12 @@ const EDIT_WINDOW_MINUTES = 30;
               is only for withdrawal requests currently being processed by admin/provider.
             </p>
 
-            {isWalletLoading ? <p className="text-sm text-muted-foreground">Loading wallet...</p> : null}
+            {isWalletLoading ? (
+              <div className="space-y-2">
+                <div className="ghost-skeleton h-16" />
+                <div className="ghost-skeleton h-16" />
+              </div>
+            ) : null}
             {walletError ? <p className="text-sm text-red-300">{walletError}</p> : null}
 
             <article className="space-y-3 rounded-xl border border-white/10 bg-white/5 p-4">
@@ -1415,22 +1474,25 @@ const EDIT_WINDOW_MINUTES = 30;
 function TabButton({
   active,
   label,
+  icon,
   onClick,
 }: {
   active: boolean;
   label: string;
+  icon?: ReactNode;
   onClick: () => void;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className={`rounded-xl px-4 py-2 text-sm ${
+      className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm ${
         active
           ? "bg-primary font-medium text-primary-foreground"
           : "border border-white/15 bg-white/5 text-foreground hover:bg-white/10"
       }`}
     >
+      {icon}
       {label}
     </button>
   );

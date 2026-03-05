@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { FaArrowLeft, FaShoppingCart } from "react-icons/fa";
+import { motion } from "framer-motion";
+import { FaArrowLeft, FaShoppingCart, FaTag } from "react-icons/fa";
+import { toast } from "sonner";
 import { fetchListingById, formatListingPrice, type Listing } from "@/lib/api/listings";
 import { initializeOrder } from "@/lib/api/orders";
 import { getSupabaseClient } from "@/lib/supabase/client";
@@ -63,6 +65,12 @@ export default function ListingDetailsPage() {
     };
   }, [listingId, router]);
 
+  useEffect(() => {
+    if (error) {
+      toast.error(error, { description: "Listing could not be loaded." });
+    }
+  }, [error]);
+
   const handlePurchase = async () => {
     if (!listing) {
       return;
@@ -91,11 +99,12 @@ export default function ListingDetailsPage() {
 
       window.location.assign(authUrl);
     } catch (purchaseInitError) {
-      setPurchaseError(
+      const message =
         purchaseInitError instanceof Error
           ? purchaseInitError.message
-          : "Failed to initialize purchase.",
-      );
+          : "Failed to initialize purchase.";
+      setPurchaseError(message);
+      toast.error(message, { description: "Payment initialization failed." });
       setIsPurchasing(false);
     }
   };
@@ -120,13 +129,18 @@ export default function ListingDetailsPage() {
           </Link>
         </div>
 
-        {isLoading ? <p className="text-sm text-muted-foreground">Loading listing...</p> : null}
+        {isLoading ? (
+          <div className="grid gap-4 lg:grid-cols-[1.25fr_1fr]">
+            <div className="ghost-skeleton h-[320px]" />
+            <div className="ghost-skeleton h-[320px]" />
+          </div>
+        ) : null}
         {error ? <p className="text-sm text-red-300">{error}</p> : null}
 
         {!isLoading && !error && listing ? (
           <article className="grid gap-6 lg:grid-cols-[1.25fr_1fr]">
             <div className="space-y-4">
-              <div className="overflow-hidden rounded-2xl border border-white/10 bg-background/40">
+              <div className="steam-panel overflow-hidden rounded-xl">
                 {listing.screenshots[0] ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
@@ -144,7 +158,7 @@ export default function ListingDetailsPage() {
               {listing.screenshots.length > 1 ? (
                 <div className="grid grid-cols-3 gap-3">
                   {listing.screenshots.slice(1, 4).map((shot, index) => (
-                    <div key={`${shot}-${index}`} className="overflow-hidden rounded-xl border border-white/10">
+                    <div key={`${shot}-${index}`} className="steam-panel overflow-hidden rounded-lg">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={shot} alt={`${listing.title} screenshot ${index + 2}`} className="h-24 w-full object-cover" />
                     </div>
@@ -153,16 +167,24 @@ export default function ListingDetailsPage() {
               ) : null}
             </div>
 
-            <div className="space-y-5 rounded-2xl border border-white/10 bg-background/45 p-5">
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.25 }}
+              className="steam-panel space-y-5 rounded-xl p-5"
+            >
               <div>
                 <p className="text-xs tracking-wide text-muted-foreground uppercase">Public Listing</p>
                 <h1 className="mt-2 text-2xl font-semibold text-foreground">{listing.title}</h1>
               </div>
 
-              <div className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/5 px-4 py-3">
+              <div className="flex items-center justify-between gap-3 rounded-lg border border-white/10 bg-black/15 px-4 py-3">
                 <div>
                   <p className="text-xs text-muted-foreground">Price</p>
-                  <p className="text-lg font-semibold text-foreground">{formatListingPrice(listing.price)}</p>
+                  <p className="inline-flex items-center gap-1 text-lg font-semibold text-emerald-300">
+                    <FaTag className="text-xs" />
+                    {formatListingPrice(listing.price)}
+                  </p>
                 </div>
                 <span className="rounded-full border border-white/15 bg-white/5 px-2.5 py-1 text-xs text-muted-foreground">
                   {listing.genre}
@@ -186,7 +208,7 @@ export default function ListingDetailsPage() {
               <p className="text-sm leading-7 text-muted-foreground">{listing.description}</p>
 
               {listing.credentials.length > 0 ? (
-                <div className="space-y-2 rounded-xl border border-white/10 bg-white/5 p-3">
+                <div className="space-y-2 rounded-lg border border-white/10 bg-black/15 p-3">
                   <p className="text-xs tracking-wide text-muted-foreground uppercase">
                     Credentials (blurred preview)
                   </p>
@@ -211,7 +233,7 @@ export default function ListingDetailsPage() {
               </button>
 
               {purchaseError ? <p className="text-sm text-red-300">{purchaseError}</p> : null}
-            </div>
+            </motion.div>
           </article>
         ) : null}
       </section>

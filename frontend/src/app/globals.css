@@ -233,3 +233,47 @@ html[data-ghost-theme="midnight"] {
     background: rgb(76 88 116);
   }
 }
+
+@layer utilities {
+  .steam-panel {
+    border: 1px solid rgb(255 255 255 / 0.08);
+    background: linear-gradient(
+      180deg,
+      rgb(22 33 47 / 0.86) 0%,
+      rgb(17 26 38 / 0.86) 100%
+    );
+  }
+
+  .steam-divider {
+    border-bottom: 1px solid rgb(255 255 255 / 0.08);
+  }
+
+  .ghost-skeleton {
+    position: relative;
+    overflow: hidden;
+    border-radius: 0.75rem;
+    background: rgb(255 255 255 / 0.06);
+  }
+
+  .ghost-skeleton::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgb(255 255 255 / 0.08) 45%,
+      rgb(255 255 255 / 0.18) 50%,
+      rgb(255 255 255 / 0.08) 55%,
+      transparent 100%
+    );
+    animation: ghost-shimmer 1.3s linear infinite;
+  }
+}
+
+@keyframes ghost-shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}

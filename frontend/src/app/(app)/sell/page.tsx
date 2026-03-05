@@ -5,7 +5,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { ChangeEvent } from "react";
 import { useEffect, useState } from "react";
+import { motion } from "framer-motion";
+import { FaDiceD20, FaGamepad, FaInfoCircle } from "react-icons/fa";
 import { useFieldArray, useForm } from "react-hook-form";
+import { toast } from "sonner";
 import { z } from "zod";
 import { createAccount } from "@/lib/api/accounts";
 import { fetchWalletConfig, type WalletConfig } from "@/lib/api/wallet";
@@ -137,20 +140,26 @@ export default function SellPage() {
     setScreenshotError(null);
 
     if (uploadedScreenshots.length + files.length > MAX_SCREENSHOTS) {
-      setScreenshotError(`You can upload up to ${MAX_SCREENSHOTS} screenshots.`);
+      const message = `You can upload up to ${MAX_SCREENSHOTS} screenshots.`;
+      setScreenshotError(message);
+      toast.error(message);
       event.target.value = "";
       return;
     }
 
     for (const file of files) {
       if (!file.type.startsWith("image/")) {
-        setScreenshotError("Only image files are allowed for screenshots.");
+        const message = "Only image files are allowed for screenshots.";
+        setScreenshotError(message);
+        toast.error(message);
         event.target.value = "";
         return;
       }
 
       if (file.size > MAX_FILE_SIZE_BYTES) {
-        setScreenshotError("Each screenshot must be 5MB or smaller.");
+        const message = "Each screenshot must be 5MB or smaller.";
+        setScreenshotError(message);
+        toast.error(message);
         event.target.value = "";
         return;
       }
@@ -182,7 +191,9 @@ export default function SellPage() {
     setSubmitError(null);
 
     if (uploadedScreenshots.length === 0) {
-      setScreenshotError("Upload at least one screenshot.");
+      const message = "Upload at least one screenshot.";
+      setScreenshotError(message);
+      toast.error(message);
       return;
     }
 
@@ -213,9 +224,14 @@ export default function SellPage() {
         })),
       });
 
+      toast.success("Listing published", {
+        description: "Your account is now live in the marketplace.",
+      });
       router.replace(`/marketplace/${created.id}`);
     } catch (error) {
-      setSubmitError(error instanceof Error ? error.message : "Failed to create listing");
+      const message = error instanceof Error ? error.message : "Failed to create listing";
+      setSubmitError(message);
+      toast.error(message);
     }
   });
 
@@ -225,7 +241,10 @@ export default function SellPage() {
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="text-xs tracking-wide text-muted-foreground uppercase">Seller Flow</p>
-            <h1 className="mt-2 text-3xl font-semibold text-foreground sm:text-4xl">Create Listing</h1>
+            <h1 className="mt-2 inline-flex items-center gap-2 text-3xl font-semibold text-foreground sm:text-4xl">
+              <FaGamepad className="text-cyan-300" />
+              Create Listing
+            </h1>
             <p className="mt-2 text-sm text-muted-foreground">
               Upload a gaming account so other authenticated users can discover and buy it.
             </p>
@@ -292,8 +311,16 @@ export default function SellPage() {
             ) : null}
           </label>
 
-          <article className="space-y-2 rounded-2xl border border-white/10 bg-background/45 p-4">
-            <h2 className="text-sm font-medium text-foreground">Payout Preview</h2>
+          <motion.article
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.2 }}
+            className="steam-panel space-y-2 rounded-xl p-4"
+          >
+            <h2 className="inline-flex items-center gap-2 text-sm font-medium text-foreground">
+              <FaDiceD20 className="text-cyan-300" />
+              Payout Preview
+            </h2>
             <p className="text-xs text-muted-foreground">
               Platform maintenance fee is{" "}
               {walletConfig ? `${walletConfig.platformFeePercent}%` : "configured on backend"} per completed sale.
@@ -316,7 +343,11 @@ export default function SellPage() {
                 ) : null}
               </div>
             )}
-          </article>
+            <p className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+              <FaInfoCircle className="text-[10px]" />
+              Fees are deducted when the sale completes, before wallet credit.
+            </p>
+          </motion.article>
 
           <div className="space-y-3 rounded-2xl border border-white/10 bg-background/45 p-4">
             <div className="flex items-center justify-between gap-3">
