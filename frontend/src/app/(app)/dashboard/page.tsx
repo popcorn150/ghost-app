@@ -23,7 +23,11 @@ import {
 import { formatListingPrice } from "@/lib/api/listings";
 import { fetchUnreadNotificationCount } from "@/lib/api/notifications";
 import { fetchOwnedAccounts, type OwnedAccountOrder } from "@/lib/api/orders";
-import { fetchMyWallet, type WalletSnapshot } from "@/lib/api/wallet";
+import {
+  createWithdrawalRequest,
+  fetchMyWallet,
+  type WalletSnapshot,
+} from "@/lib/api/wallet";
 import {
   fetchNigerianBanks,
   fetchMyProfile,
@@ -74,6 +78,10 @@ export default function DashboardPage() {
   const [payoutReadinessError, setPayoutReadinessError] = useState<string | null>(null);
   const [walletSnapshot, setWalletSnapshot] = useState<WalletSnapshot | null>(null);
   const [walletError, setWalletError] = useState<string | null>(null);
+  const [withdrawalAmountDraft, setWithdrawalAmountDraft] = useState("");
+  const [isCreatingWithdrawal, setIsCreatingWithdrawal] = useState(false);
+  const [withdrawalActionError, setWithdrawalActionError] = useState<string | null>(null);
+  const [withdrawalActionSuccess, setWithdrawalActionSuccess] = useState<string | null>(null);
 
   const [bioDraft, setBioDraft] = useState("");
   const [socialsDraft, setSocialsDraft] = useState<Array<{ label: string; url: string }>>([]);
@@ -547,6 +555,41 @@ const EDIT_WINDOW_MINUTES = 30;
     };
   }, [lastResolvedKey, payoutAccountNumber, payoutBankCode]);
 
+  const handleCreateWithdrawal = async () => {
+    setWithdrawalActionError(null);
+    setWithdrawalActionSuccess(null);
+
+    try {
+      const amount = Number(withdrawalAmountDraft.trim());
+      if (!Number.isInteger(amount) || amount <= 0) {
+        throw new Error("Enter a valid withdrawal amount in kobo.");
+      }
+
+      const supabase = getSupabaseClient();
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
+      if (!session?.access_token) {
+        throw new Error("Session expired. Please sign in again.");
+      }
+
+      setIsCreatingWithdrawal(true);
+      await createWithdrawalRequest(session.access_token, amount);
+      const refreshed = await fetchMyWallet(session.access_token);
+      setWalletSnapshot(refreshed);
+      setWithdrawalAmountDraft("");
+      setWithdrawalActionSuccess("Withdrawal request submitted.");
+      setWalletError(null);
+    } catch (createError) {
+      setWithdrawalActionError(
+        createError instanceof Error ? createError.message : "Failed to create withdrawal request.",
+      );
+    } finally {
+      setIsCreatingWithdrawal(false);
+    }
+  };
+
   const isEditWindowOpen = (createdAt: string) => {
     const createdAtMs = new Date(createdAt).getTime();
     const ageMs = Date.now() - createdAtMs;
@@ -1014,6 +1057,39 @@ const EDIT_WINDOW_MINUTES = 30;
             {walletError ? <p className="text-sm text-red-300">{walletError}</p> : null}
 
             <article className="space-y-3 rounded-xl border border-white/10 bg-white/5 p-4">
+              <h3 className="text-sm font-medium text-foreground">Request Withdrawal</h3>
+              <p className="text-xs text-muted-foreground">
+                Enter amount in kobo. Funds move from available balance to pending until admin processes payout.
+              </p>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  value={withdrawalAmountDraft}
+                  onChange={(event) =>
+                    setWithdrawalAmountDraft(event.target.value.replace(/\D/g, ""))
+                  }
+                  placeholder="e.g. 50000"
+                  className="w-40 rounded-xl border border-white/15 bg-background/60 px-3 py-2 text-sm text-foreground outline-none focus:border-blue-300/50"
+                />
+                <button
+                  type="button"
+                  onClick={handleCreateWithdrawal}
+                  disabled={isCreatingWithdrawal || isWalletLoading || !walletSnapshot}
+                  className="rounded-xl bg-primary px-3 py-2 text-xs font-medium text-primary-foreground hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-70"
+                >
+                  {isCreatingWithdrawal ? "Submitting..." : "Request Withdrawal"}
+                </button>
+              </div>
+
+              {withdrawalActionSuccess ? (
+                <p className="text-xs text-emerald-300">{withdrawalActionSuccess}</p>
+              ) : null}
+              {withdrawalActionError ? (
+                <p className="text-xs text-red-300">{withdrawalActionError}</p>
+              ) : null}
+            </article>
+
+            <article className="space-y-3 rounded-xl border border-white/10 bg-white/5 p-4">
               <h3 className="text-sm font-medium text-foreground">Withdrawal Readiness</h3>
 
               {isPayoutReadinessLoading ? (
@@ -1082,6 +1158,35 @@ const EDIT_WINDOW_MINUTES = 30;
                         </p>
                       </div>
                       <p className="text-xs font-semibold text-foreground">{formatListingPrice(tx.amount)}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </article>
+
+            <article className="space-y-3 rounded-xl border border-white/10 bg-white/5 p-4">
+              <h3 className="text-sm font-medium text-foreground">Withdrawal Requests</h3>
+              {!walletSnapshot || walletSnapshot.withdrawals.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No withdrawal requests yet.</p>
+              ) : (
+                <div className="space-y-2">
+                  {walletSnapshot.withdrawals.map((request) => (
+                    <div
+                      key={request.id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 bg-background/45 px-3 py-2"
+                    >
+                      <div>
+                        <p className="text-xs font-medium text-foreground">{request.status}</p>
+                        <p className="text-[11px] text-muted-foreground">
+                          {request.reference} • {new Date(request.createdAt).toLocaleString()}
+                        </p>
+                        {request.failureReason ? (
+                          <p className="text-[11px] text-red-300">{request.failureReason}</p>
+                        ) : null}
+                      </div>
+                      <p className="text-xs font-semibold text-foreground">
+                        {formatListingPrice(request.amount)}
+                      </p>
                     </div>
                   ))}
                 </div>

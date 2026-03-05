@@ -19,6 +19,16 @@ export type WalletSnapshot = {
     metadata: unknown;
     createdAt: string;
   }>;
+  withdrawals: Array<{
+    id: string;
+    amount: number;
+    status: "PENDING" | "PROCESSING" | "SUCCEEDED" | "FAILED";
+    reference: string;
+    failureReason: string | null;
+    processedAt: string | null;
+    createdAt: string;
+    updatedAt: string;
+  }>;
 };
 
 function apiBaseUrl() {
@@ -46,4 +56,34 @@ export async function fetchMyWallet(accessToken: string): Promise<WalletSnapshot
   }
 
   return (await response.json()) as WalletSnapshot;
+}
+
+export async function createWithdrawalRequest(accessToken: string, amount: number) {
+  const baseUrl = apiBaseUrl();
+
+  const response = await fetch(`${baseUrl}/wallet/withdrawals`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify({ amount }),
+  });
+
+  if (!response.ok) {
+    let message = `Failed to create withdrawal request (${response.status})`;
+    try {
+      const payload = (await response.json()) as { message?: string | string[] };
+      if (Array.isArray(payload.message)) {
+        message = payload.message.join(". ");
+      } else if (payload.message) {
+        message = payload.message;
+      }
+    } catch {
+      // keep fallback
+    }
+    throw new Error(message);
+  }
+
+  return (await response.json()) as WalletSnapshot["withdrawals"][number];
 }
