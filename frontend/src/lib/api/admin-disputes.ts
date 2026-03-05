@@ -49,6 +49,28 @@ export type AdminAuditLogItem = {
   createdAt: string;
 };
 
+export type AdminWithdrawal = {
+  id: string;
+  walletId: string;
+  profileId: string;
+  amount: number;
+  status: "PENDING" | "PROCESSING" | "SUCCEEDED" | "FAILED";
+  reference: string;
+  bankNameSnapshot: string;
+  bankCodeSnapshot: string;
+  accountNumberSnapshot: string;
+  accountNameSnapshot: string;
+  failureReason: string | null;
+  processedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  profile: {
+    id: string;
+    email: string;
+    username: string | null;
+  };
+};
+
 function apiBaseUrl() {
   const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
   if (!baseUrl) {
@@ -188,4 +210,49 @@ export async function resolveDispute(
   }
 
   return (await response.json()) as { success: boolean; disputeId: string; outcome: string };
+}
+
+export async function fetchAdminWithdrawals(
+  adminApiKey: string,
+  options?: { status?: "PENDING" | "PROCESSING" | "SUCCEEDED" | "FAILED"; limit?: number },
+) {
+  const baseUrl = apiBaseUrl();
+  const params = new URLSearchParams();
+  if (options?.status) params.set("status", options.status);
+  if (options?.limit) params.set("limit", String(options.limit));
+  const query = params.toString();
+
+  const response = await fetch(`${baseUrl}/admin/wallet/withdrawals${query ? `?${query}` : ""}`, {
+    headers: withAdminHeaders(adminApiKey),
+    cache: "no-store",
+  });
+
+  if (!response.ok) {
+    throw new Error(await parseError(response, `Failed to load withdrawals (${response.status})`));
+  }
+
+  return (await response.json()) as AdminWithdrawal[];
+}
+
+export async function executeAdminWithdrawal(adminApiKey: string, withdrawalId: string) {
+  const baseUrl = apiBaseUrl();
+  const response = await fetch(`${baseUrl}/admin/wallet/withdrawals/${withdrawalId}/execute`, {
+    method: "POST",
+    headers: withAdminHeaders(adminApiKey),
+  });
+
+  if (!response.ok) {
+    throw new Error(await parseError(response, `Failed to execute payout (${response.status})`));
+  }
+
+  return (await response.json()) as {
+    withdrawalId: string;
+    status: "PROCESSING";
+    provider: "PAYSTACK";
+    reference: string;
+    recipientCode: string;
+    transferCode: string | null;
+    providerReference: string;
+    providerStatus: string | null;
+  };
 }

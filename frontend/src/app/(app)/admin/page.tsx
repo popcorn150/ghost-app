@@ -3,13 +3,16 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
+  executeAdminWithdrawal,
   fetchAdminAuditLogs,
   fetchAdminDisputes,
+  fetchAdminWithdrawals,
   freezeDispute,
   resolveDispute,
   unfreezeDispute,
   type AdminAuditLogItem,
   type AdminDispute,
+  type AdminWithdrawal,
 } from "@/lib/api/admin-disputes";
 import { fetchMyProfile, type ProfileMe } from "@/lib/api/profile";
 import { getSupabaseClient } from "@/lib/supabase/client";
@@ -23,12 +26,16 @@ export default function AdminPage() {
   const [isUnlocked, setIsUnlocked] = useState(false);
   const [activeView, setActiveView] = useState<"active" | "closed">("active");
   const [disputes, setDisputes] = useState<AdminDispute[]>([]);
+  const [withdrawals, setWithdrawals] = useState<AdminWithdrawal[]>([]);
   const [logs, setLogs] = useState<AdminAuditLogItem[]>([]);
   const [loadingDisputes, setLoadingDisputes] = useState(false);
+  const [loadingWithdrawals, setLoadingWithdrawals] = useState(false);
   const [loadingLogs, setLoadingLogs] = useState(false);
   const [actionBusyId, setActionBusyId] = useState<string | null>(null);
+  const [actionBusyWithdrawalId, setActionBusyWithdrawalId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [actionNote, setActionNote] = useState<Record<string, string>>({});
+  const [withdrawalsView, setWithdrawalsView] = useState<"active" | "history">("active");
 
   useEffect(() => {
     let mounted = true;
@@ -78,21 +85,25 @@ export default function AdminPage() {
 
   const loadAdminData = async (key: string) => {
     setLoadingDisputes(true);
+    setLoadingWithdrawals(true);
     setLoadingLogs(true);
     setError(null);
 
     try {
-      const [nextDisputes, nextLogs] = await Promise.all([
+      const [nextDisputes, nextWithdrawals, nextLogs] = await Promise.all([
         fetchAdminDisputes(key),
+        fetchAdminWithdrawals(key, { limit: 40 }),
         fetchAdminAuditLogs(key, { page: 1, limit: 15 }),
       ]);
 
       setDisputes(nextDisputes);
+      setWithdrawals(nextWithdrawals);
       setLogs(nextLogs.items);
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : "Failed to load admin data.");
     } finally {
       setLoadingDisputes(false);
+      setLoadingWithdrawals(false);
       setLoadingLogs(false);
     }
   };
@@ -138,6 +149,34 @@ export default function AdminPage() {
       activeView === "active" ? activeStatuses.has(dispute.status) : closedStatuses.has(dispute.status),
     );
   }, [activeView, disputes]);
+
+  const actionableWithdrawals = useMemo(
+    () => withdrawals.filter((item) => item.status === "PENDING" || item.status === "PROCESSING"),
+    [withdrawals],
+  );
+  const historicalWithdrawals = useMemo(
+    () => withdrawals.filter((item) => item.status === "SUCCEEDED" || item.status === "FAILED"),
+    [withdrawals],
+  );
+
+  const handleExecuteWithdrawal = async (withdrawalId: string) => {
+    if (!adminApiKey.trim()) {
+      setError("Admin API key is required.");
+      return;
+    }
+
+    setActionBusyWithdrawalId(withdrawalId);
+    setError(null);
+
+    try {
+      await executeAdminWithdrawal(adminApiKey.trim(), withdrawalId);
+      await loadAdminData(adminApiKey.trim());
+    } catch (actionError) {
+      setError(actionError instanceof Error ? actionError.message : "Failed to execute payout.");
+    } finally {
+      setActionBusyWithdrawalId(null);
+    }
+  };
 
   if (!accessReady) {
     return (
@@ -305,6 +344,87 @@ export default function AdminPage() {
                         />
                       </>
                     ) : null}
+                  </article>
+                ))}
+              </div>
+            </section>
+
+            <section className="space-y-3 rounded-2xl border border-white/10 bg-background/50 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-medium text-foreground">Wallet Payouts</h2>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setWithdrawalsView("active")}
+                    className={`rounded-lg px-3 py-1.5 text-xs ${
+                      withdrawalsView === "active"
+                        ? "bg-primary font-medium text-primary-foreground"
+                        : "border border-white/15 bg-white/5 text-foreground hover:bg-white/10"
+                    }`}
+                  >
+                    Active
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setWithdrawalsView("history")}
+                    className={`rounded-lg px-3 py-1.5 text-xs ${
+                      withdrawalsView === "history"
+                        ? "bg-primary font-medium text-primary-foreground"
+                        : "border border-white/15 bg-white/5 text-foreground hover:bg-white/10"
+                    }`}
+                  >
+                    History
+                  </button>
+                </div>
+              </div>
+              {loadingWithdrawals ? <p className="text-xs text-muted-foreground">Loading withdrawals...</p> : null}
+              {!loadingWithdrawals && withdrawalsView === "active" && actionableWithdrawals.length === 0 ? (
+                <p className="text-xs text-muted-foreground">No pending payouts.</p>
+              ) : null}
+              {!loadingWithdrawals && withdrawalsView === "history" && historicalWithdrawals.length === 0 ? (
+                <p className="text-xs text-muted-foreground">No completed payouts yet.</p>
+              ) : null}
+
+              <div className="space-y-3">
+                {(withdrawalsView === "active" ? actionableWithdrawals : historicalWithdrawals).map((withdrawal) => (
+                  <article key={withdrawal.id} className="rounded-xl border border-white/10 bg-card/70 p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <p className="text-sm font-medium text-foreground">
+                          {(withdrawal.profile.username || withdrawal.profile.email) + " • " + withdrawal.amount} kobo
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {withdrawal.bankNameSnapshot} • {withdrawal.accountNumberSnapshot} • {withdrawal.accountNameSnapshot}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          Status: {withdrawal.status} • Ref: {withdrawal.reference}
+                        </p>
+                        {withdrawal.processedAt ? (
+                          <p className="text-xs text-muted-foreground">
+                            Processed: {new Date(withdrawal.processedAt).toLocaleString()}
+                          </p>
+                        ) : null}
+                        {withdrawal.failureReason ? (
+                          <p className="text-xs text-red-300">Reason: {withdrawal.failureReason}</p>
+                        ) : null}
+                      </div>
+                      {withdrawalsView === "active" ? (
+                        <button
+                          type="button"
+                          onClick={() => handleExecuteWithdrawal(withdrawal.id)}
+                          disabled={
+                            actionBusyWithdrawalId === withdrawal.id || withdrawal.status !== "PENDING"
+                          }
+                          className="rounded-lg bg-blue-500/85 px-3 py-2 text-xs font-medium text-white hover:bg-blue-500 disabled:opacity-60"
+                        >
+                          {actionBusyWithdrawalId === withdrawal.id
+                            ? "Executing..."
+                            : withdrawal.status === "PROCESSING"
+                              ? "In Progress"
+                              : "Execute Payout"}
+                        </button>
+                      ) : null}
+                    </div>
                   </article>
                 ))}
               </div>
