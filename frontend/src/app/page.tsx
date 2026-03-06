@@ -1,4 +1,7 @@
+"use client";
+
 import Link from "next/link";
+import { useState } from "react";
 import { FaCheckCircle, FaShieldAlt, FaSteam } from "react-icons/fa";
 
 export const dynamic = "force-dynamic";
@@ -19,9 +22,46 @@ const gameVisuals = [
     image:
       "https://images.unsplash.com/photo-1579952363873-27f3bade9f55?auto=format&fit=crop&w=1400&q=80",
   },
+  {
+    title: "Apex Legends",
+    image:
+      "https://images.unsplash.com/photo-1511512578047-dfb367046420?auto=format&fit=crop&w=1400&q=80",
+  },
+  {
+    title: "Valorant",
+    image:
+      "https://images.unsplash.com/photo-1552820728-8b83bb6b773f?auto=format&fit=crop&w=1400&q=80",
+  },
+];
+
+const trustRows = [
+  {
+    text: "Millions of accounts are traded every year.",
+    image:
+      "https://images.unsplash.com/photo-1550745165-9bc0b252726f?auto=format&fit=crop&w=1400&q=80",
+    alt: "Multiple gaming monitors representing high trading volume",
+    imageOnRight: true,
+  },
+  {
+    text: "Most platforms solve disputes after things go wrong.",
+    image:
+      "https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?auto=format&fit=crop&w=1400&q=80",
+    alt: "Warning and code screen representing reactive dispute handling",
+    imageOnRight: false,
+  },
+  {
+    text: "Ghost prevents them before they happen.",
+    image:
+      "https://images.unsplash.com/photo-1563013544-824ae1b704d3?auto=format&fit=crop&w=1400&q=80",
+    alt: "Security lock visual representing proactive protection",
+    imageOnRight: true,
+  },
 ];
 
 export default function Home() {
+  const [isCarouselPaused, setIsCarouselPaused] = useState(false);
+  const loopedVisuals = [...gameVisuals, ...gameVisuals];
+
   return (
     <main className="mx-auto min-h-screen w-full max-w-[1400px] px-3 py-12 sm:px-10">
       <section className="space-y-12">
@@ -54,34 +94,55 @@ export default function Home() {
           </div>
         </header>
 
-        <section className="grid gap-3 sm:grid-cols-3">
-          {gameVisuals.map((item, idx) => (
-            <article
-              key={item.title}
-              className="group overflow-hidden rounded-xl border border-white/10 bg-black/20"
+        <section className="overflow-hidden rounded-xl border border-white/10 bg-black/20 p-2">
+          <div
+            className="group overflow-hidden"
+            onTouchStart={() => setIsCarouselPaused(true)}
+            onTouchEnd={() => setIsCarouselPaused(false)}
+            onTouchCancel={() => setIsCarouselPaused(false)}
+          >
+            <div
+              className={`ghost-carousel-track group-hover:[animation-play-state:paused] ${
+                isCarouselPaused ? "[animation-play-state:paused]" : ""
+              }`}
             >
-              <div className="relative h-28 w-full">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={item.image}
-                  alt={item.title}
-                  className="h-full w-full object-cover opacity-80 transition-transform duration-300 group-hover:scale-[1.04]"
-                />
-              </div>
-              <p className="px-3 py-2 text-xs text-foreground">{item.title}</p>
-            </article>
-          ))}
+              {loopedVisuals.map((item, idx) => (
+                <article
+                  key={`${item.title}-${idx}`}
+                  className="ghost-carousel-item overflow-hidden rounded-lg border border-white/10 bg-black/25"
+                >
+                  <div className="relative h-24 w-full sm:h-28">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={item.image}
+                      alt={item.title}
+                      className="h-full w-full object-cover opacity-80 transition-transform duration-300 hover:scale-[1.04]"
+                    />
+                  </div>
+                  <p className="px-2 py-1.5 text-[11px] text-foreground sm:text-xs">{item.title}</p>
+                </article>
+              ))}
+            </div>
+          </div>
         </section>
 
-        <section className="rounded-2xl border border-white/10 bg-black/20 p-5">
-          <h2 className="text-xl font-semibold text-foreground">Social proof without logos</h2>
-          <p className="mt-3 text-sm leading-7 text-muted-foreground">
-            Millions of accounts are traded every year.
-            <br />
-            Most platforms solve disputes after things go wrong.
-            <br />
-            Ghost prevents them before they happen.
-          </p>
+        <section className="space-y-4">
+          {trustRows.map((row) => (
+            <article
+              key={row.text}
+              className="grid items-center gap-4 rounded-2xl border border-white/10 bg-black/20 p-4 sm:grid-cols-2"
+            >
+              <div className={`${row.imageOnRight ? "sm:order-1" : "sm:order-2"}`}>
+                <p className="text-sm leading-7 text-foreground sm:text-base">{row.text}</p>
+              </div>
+              <div
+                className={`overflow-hidden rounded-xl border border-white/10 ${row.imageOnRight ? "sm:order-2" : "sm:order-1"}`}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={row.image} alt={row.alt} className="h-36 w-full object-cover sm:h-40" />
+              </div>
+            </article>
+          ))}
         </section>
 
         <section className="grid gap-4 lg:grid-cols-2">

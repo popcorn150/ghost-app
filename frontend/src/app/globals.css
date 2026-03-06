@@ -270,10 +270,38 @@ html[data-ghost-theme="midnight"] {
     );
     animation: ghost-shimmer 1.3s linear infinite;
   }
+
+  .ghost-carousel-track {
+    display: flex;
+    width: max-content;
+    gap: 0.5rem;
+    animation: ghost-carousel 34s linear infinite;
+  }
+
+  .ghost-carousel-item {
+    width: 180px;
+    flex: 0 0 180px;
+  }
+
+  @media (min-width: 640px) {
+    .ghost-carousel-item {
+      width: 230px;
+      flex-basis: 230px;
+    }
+  }
 }
 
 @keyframes ghost-shimmer {
   100% {
     transform: translateX(100%);
+  }
+}
+
+@keyframes ghost-carousel {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
   }
 }
