@@ -12,6 +12,7 @@ export type Listing = {
   createdAt: string;
   owner: {
     username: string | null;
+    riskLevel?: string | null;
   };
 };
 

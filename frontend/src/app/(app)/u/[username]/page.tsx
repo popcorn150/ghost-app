@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { FaTrophy, FaUpload, FaUserCircle } from "react-icons/fa";
+import { RiskBadge } from "@/components/shared/risk-badge";
 import { formatListingPrice } from "@/lib/api/listings";
 import { fetchPublicProfileByUsername, type PublicProfile } from "@/lib/api/public-profile";
 import { getSupabaseClient } from "@/lib/supabase/client";
@@ -98,7 +99,10 @@ export default function PublicUserProfilePage() {
                 </div>
 
                 <div className="space-y-1">
-                  <h1 className="text-2xl font-semibold text-foreground">@{profile.username}</h1>
+                  <div className="flex items-center gap-2">
+                    <h1 className="text-2xl font-semibold text-foreground">@{profile.username}</h1>
+                    <RiskBadge riskLevel={profile.riskLevel} className="text-xs" />
+                  </div>
                   <p className="text-sm text-muted-foreground">
                     {profile.bio || "Bio and socials are coming soon."}
                   </p>
@@ -173,9 +177,12 @@ export default function PublicUserProfilePage() {
                           <h3 className="line-clamp-1 text-sm font-medium text-foreground">{upload.title}</h3>
                           <p className="line-clamp-2 text-xs text-muted-foreground">{upload.description}</p>
                           <div className="flex items-center justify-between">
-                            <span className="rounded-full border border-white/15 bg-white/5 px-2 py-0.5 text-[11px] text-muted-foreground">
-                              {upload.genre}
-                            </span>
+                            <div className="flex items-center gap-1">
+                              <span className="rounded-full border border-white/15 bg-white/5 px-2 py-0.5 text-[11px] text-muted-foreground">
+                                {upload.genre}
+                              </span>
+                              <RiskBadge riskLevel={profile.riskLevel} />
+                            </div>
                             <span className="text-sm font-semibold text-foreground">{formatListingPrice(upload.price)}</span>
                           </div>
                           <Link

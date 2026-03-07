@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { FaCompass, FaGamepad, FaSearch, FaTag } from "react-icons/fa";
 import { toast } from "sonner";
+import { RiskBadge } from "@/components/shared/risk-badge";
 import { fetchListings, formatListingPrice, type Listing } from "@/lib/api/listings";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
@@ -196,17 +197,20 @@ export default function MarketplacePage() {
 
                     <p className="line-clamp-1 text-[9px] text-muted-foreground sm:text-[10px]">{listing.description}</p>
 
-                    <div className="flex items-center justify-between">
-                      {listing.owner.username ? (
-                        <Link
-                          href={`/u/${encodeURIComponent(listing.owner.username)}`}
-                          className="truncate text-[9px] text-foreground hover:text-blue-200 hover:underline sm:text-[10px]"
-                        >
-                          @{listing.owner.username}
-                        </Link>
-                      ) : (
-                        <p className="text-[9px] text-foreground sm:text-[10px]">unknown</p>
-                      )}
+                    <div className="flex items-center justify-between gap-1">
+                      <div className="flex min-w-0 items-center gap-1">
+                        {listing.owner.username ? (
+                          <Link
+                            href={`/u/${encodeURIComponent(listing.owner.username)}`}
+                            className="truncate text-[9px] text-foreground hover:text-blue-200 hover:underline sm:text-[10px]"
+                          >
+                            @{listing.owner.username}
+                          </Link>
+                        ) : (
+                          <p className="text-[9px] text-foreground sm:text-[10px]">unknown</p>
+                        )}
+                        <RiskBadge riskLevel={listing.owner.riskLevel} />
+                      </div>
                       <p className="inline-flex items-center gap-1 text-[9px] font-semibold text-emerald-300 sm:text-[10px]">
                         <FaTag className="text-[8px]" />
                         {formatListingPrice(listing.price)}

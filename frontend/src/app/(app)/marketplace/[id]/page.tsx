@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { FaArrowLeft, FaShoppingCart, FaTag } from "react-icons/fa";
 import { toast } from "sonner";
+import { RiskBadge } from "@/components/shared/risk-badge";
 import { fetchListingById, formatListingPrice, type Listing } from "@/lib/api/listings";
 import { initializeOrder } from "@/lib/api/orders";
 import { getSupabaseClient } from "@/lib/supabase/client";
@@ -193,16 +194,19 @@ export default function ListingDetailsPage() {
 
               <div>
                 <p className="text-xs text-muted-foreground">Seller</p>
-                {listing.owner.username ? (
-                  <Link
-                    href={`/u/${encodeURIComponent(listing.owner.username)}`}
-                    className="mt-1 inline-flex text-sm text-foreground hover:text-blue-200 hover:underline"
-                  >
-                    @{listing.owner.username}
-                  </Link>
-                ) : (
-                  <p className="mt-1 text-sm text-foreground">unknown</p>
-                )}
+                <div className="mt-1 flex items-center gap-2">
+                  {listing.owner.username ? (
+                    <Link
+                      href={`/u/${encodeURIComponent(listing.owner.username)}`}
+                      className="inline-flex text-sm text-foreground hover:text-blue-200 hover:underline"
+                    >
+                      @{listing.owner.username}
+                    </Link>
+                  ) : (
+                    <p className="text-sm text-foreground">unknown</p>
+                  )}
+                  <RiskBadge riskLevel={listing.owner.riskLevel} />
+                </div>
               </div>
 
               <p className="text-sm leading-7 text-muted-foreground">{listing.description}</p>

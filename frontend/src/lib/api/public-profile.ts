@@ -11,6 +11,7 @@ export type PublicUpload = {
 
 export type PublicProfile = {
   username: string;
+  riskLevel: string;
   profilePicUrl: string | null;
   bio: string | null;
   socials: Array<{ label: string; url: string }>;

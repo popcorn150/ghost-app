@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { RiskBadge } from "@/components/shared/risk-badge";
 import { fetchPublicListingById, formatListingPrice } from "@/lib/api/listings";
 
 type ShareListingPageProps = {
@@ -106,7 +107,10 @@ export default async function ShareListingPage({ params }: ShareListingPageProps
 
             <div>
               <p className="text-xs text-muted-foreground">Seller</p>
-              <p className="mt-1 text-sm text-foreground">@{listing.owner.username || "unknown"}</p>
+              <div className="mt-1 flex items-center gap-2">
+                <p className="text-sm text-foreground">@{listing.owner.username || "unknown"}</p>
+                <RiskBadge riskLevel={listing.owner.riskLevel} />
+              </div>
             </div>
 
             <p className="text-sm leading-7 text-muted-foreground">{listing.description}</p>
