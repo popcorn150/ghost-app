@@ -15,11 +15,13 @@ import {
   FaSave,
   FaStore,
   FaTrash,
+  FaTrophy,
   FaUserCog,
   FaUserEdit,
   FaWallet,
 } from "react-icons/fa";
 import { toast } from "sonner";
+import { AchievementGrid } from "@/components/shared/achievement-grid";
 import {
   deleteAccount,
   fetchMyAccounts,
@@ -50,7 +52,14 @@ import { uploadProfileAvatar } from "@/lib/supabase/storage";
 
 export const dynamic = "force-dynamic";
 
-type DashboardTab = "overview" | "listings" | "owned" | "sold" | "wallet" | "settings";
+type DashboardTab =
+  | "overview"
+  | "listings"
+  | "owned"
+  | "sold"
+  | "achievements"
+  | "wallet"
+  | "settings";
 type ThemePreference = "ghost-dark" | "midnight";
 
 type ListingDraftMap = Record<
@@ -788,6 +797,12 @@ const manageableAccounts = sellerAccounts.filter((item) => item.status !== "SOLD
             onClick={() => setActiveTab("sold")}
           />
           <TabButton
+            active={activeTab === "achievements"}
+            label="Achievements"
+            icon={<FaTrophy className="text-[11px]" />}
+            onClick={() => setActiveTab("achievements")}
+          />
+          <TabButton
             active={activeTab === "wallet"}
             label="Wallet"
             icon={<FaWallet className="text-[11px]" />}
@@ -821,7 +836,7 @@ const manageableAccounts = sellerAccounts.filter((item) => item.status !== "SOLD
             {error ? <p className="text-sm text-red-300">{error}</p> : null}
 
             {!isLoading && !error ? (
-              <div className="grid gap-4 sm:grid-cols-3">
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <article className="rounded-xl border border-white/10 bg-white/5 p-4">
                   <p className="text-xs text-muted-foreground">Active Listings</p>
                   <p className="mt-1 text-xl font-semibold text-foreground">{manageableAccounts.length}</p>
@@ -833,6 +848,10 @@ const manageableAccounts = sellerAccounts.filter((item) => item.status !== "SOLD
                 <article className="rounded-xl border border-white/10 bg-white/5 p-4">
                   <p className="text-xs text-muted-foreground">Sold Accounts</p>
                   <p className="mt-1 text-xl font-semibold text-foreground">{soldAccounts.length}</p>
+                </article>
+                <article className="rounded-xl border border-white/10 bg-white/5 p-4">
+                  <p className="text-xs text-muted-foreground">Achievements</p>
+                  <p className="mt-1 text-xl font-semibold text-foreground">{profile?.achievementsCount ?? 0}</p>
                 </article>
               </div>
             ) : null}
@@ -1106,6 +1125,21 @@ const manageableAccounts = sellerAccounts.filter((item) => item.status !== "SOLD
                 ))}
               </div>
             )}
+          </section>
+        ) : null}
+
+        {activeTab === "achievements" ? (
+          <section className="space-y-4 rounded-2xl border border-white/10 bg-background/55 p-5">
+            <header>
+              <h2 className="inline-flex items-center gap-2 text-lg font-medium text-foreground">
+                <FaTrophy className="text-cyan-300" /> Achievements
+              </h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Your badges and milestones across uploads, sales, and trust.
+              </p>
+            </header>
+
+            <AchievementGrid unlockedCount={profile?.achievementsCount ?? 0} />
           </section>
         ) : null}
 

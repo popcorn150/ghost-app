@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { FaTrophy, FaUpload, FaUserCircle } from "react-icons/fa";
+import { AchievementGrid } from "@/components/shared/achievement-grid";
 import { RiskBadge } from "@/components/shared/risk-badge";
 import { formatListingPrice } from "@/lib/api/listings";
 import { fetchPublicProfileByUsername, type PublicProfile } from "@/lib/api/public-profile";
@@ -146,6 +147,18 @@ export default function PublicUserProfilePage() {
                 </div>
               ) : null}
             </header>
+
+            <section className="space-y-3 rounded-2xl border border-white/10 bg-background/50 p-5">
+              <header>
+                <h2 className="inline-flex items-center gap-2 text-base font-medium text-foreground">
+                  <FaTrophy className="text-sm text-cyan-300" /> Achievements
+                </h2>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Public milestones earned by this seller.
+                </p>
+              </header>
+              <AchievementGrid unlockedCount={profile.achievementsCount} />
+            </section>
 
             <section className="space-y-3 rounded-2xl border border-white/10 bg-background/50 p-5">
               <header>

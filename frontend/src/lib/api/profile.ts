@@ -16,6 +16,7 @@ export type ProfileMe = {
   status: ProfileStatus;
   riskLevel: string;
   disputeCount: number;
+  achievementsCount?: number;
   createdAt: string;
   updatedAt: string;
 };
