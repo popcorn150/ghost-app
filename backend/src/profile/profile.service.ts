@@ -292,6 +292,7 @@ export class ProfileService {
       select: {
         id: true,
         username: true,
+        riskLevel: true,
         avatarUrl: true,
         bio: true,
         socials: true,
@@ -336,6 +337,7 @@ export class ProfileService {
 
     return {
       username: profile.username,
+      riskLevel: profile.riskLevel,
       profilePicUrl: profile.avatarUrl,
       bio: profile.bio,
       socials: this.parsePublicSocials(profile.socials),

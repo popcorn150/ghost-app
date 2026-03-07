@@ -25,6 +25,7 @@ export class ListingsService {
         owner: {
           select: {
             username: true,
+            riskLevel: true,
           },
         },
       },
@@ -48,6 +49,7 @@ export class ListingsService {
         owner: {
           select: {
             username: true,
+            riskLevel: true,
           },
         },
       },
