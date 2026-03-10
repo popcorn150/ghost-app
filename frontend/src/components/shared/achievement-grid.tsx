@@ -3,6 +3,7 @@ import { cn } from "@/lib/utils";
 
 type AchievementGridProps = {
   unlockedCount: number;
+  progressById?: Record<string, number>;
   className?: string;
 };
 
@@ -126,10 +127,11 @@ function renderDate(index: number) {
   return sampleDates[index] || "—";
 }
 
-export function AchievementGrid({ unlockedCount, className }: AchievementGridProps) {
+export function AchievementGrid({ unlockedCount, progressById, className }: AchievementGridProps) {
   const unlockedSafe = Math.max(0, Math.min(unlockedCount, GHOST_ACHIEVEMENTS.length));
   const unlocked = GHOST_ACHIEVEMENTS.slice(0, unlockedSafe);
   const locked = GHOST_ACHIEVEMENTS.slice(unlockedSafe);
+  const progress = progressById ?? {};
 
   const challengeTarget = GHOST_ACHIEVEMENTS.length;
   const challengeProgress = unlockedSafe;
@@ -196,15 +198,29 @@ export function AchievementGrid({ unlockedCount, className }: AchievementGridPro
           <p className="text-xs text-emerald-300">All achievements unlocked.</p>
         ) : (
           <div className="grid grid-cols-3 gap-3">
-            {locked.map((item) => (
+            {locked.map((item) => {
+              const current = Math.max(0, Math.min(progress[item.id] ?? 0, item.target));
+              const percent = item.target > 0 ? Math.round((current / item.target) * 100) : 0;
+
+              return (
               <article key={item.id} className="space-y-1 text-center">
                 <div className="flex justify-center">
                   <HexBadge code={item.shortCode} active={false} />
                 </div>
                 <p className="line-clamp-2 text-[11px] font-medium text-foreground">{item.title}</p>
                 <p className="line-clamp-2 text-[10px] text-muted-foreground">{item.subtitle}</p>
+                <div className="space-y-1">
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                    <div
+                      className="h-full rounded-full bg-amber-400/70 transition-all"
+                      style={{ width: `${percent}%` }}
+                    />
+                  </div>
+                  <p className="text-[10px] text-muted-foreground">{current}/{item.target}</p>
+                </div>
               </article>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
