@@ -6,6 +6,10 @@ import { useEffect, useMemo, useState } from "react";
 import { FaTrophy, FaUpload, FaUserCircle } from "react-icons/fa";
 import { AchievementGrid } from "@/components/shared/achievement-grid";
 import { RiskBadge } from "@/components/shared/risk-badge";
+import {
+  fetchPublicAchievements,
+  type AchievementsResponse,
+} from "@/lib/api/achievements";
 import { formatListingPrice } from "@/lib/api/listings";
 import { fetchPublicProfileByUsername, type PublicProfile } from "@/lib/api/public-profile";
 import { getSupabaseClient } from "@/lib/supabase/client";
@@ -16,6 +20,8 @@ export default function PublicUserProfilePage() {
   const router = useRouter();
 
   const [profile, setProfile] = useState<PublicProfile | null>(null);
+  const [achievementSummary, setAchievementSummary] =
+    useState<AchievementsResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -34,13 +40,17 @@ export default function PublicUserProfilePage() {
           return;
         }
 
-        const nextProfile = await fetchPublicProfileByUsername(username, session.access_token);
+        const [nextProfile, achievements] = await Promise.all([
+          fetchPublicProfileByUsername(username, session.access_token),
+          fetchPublicAchievements(username, session.access_token),
+        ]);
 
         if (!mounted) {
           return;
         }
 
         setProfile(nextProfile);
+        setAchievementSummary(achievements);
         setError(null);
       } catch (loadError) {
         if (mounted) {
@@ -127,7 +137,9 @@ export default function PublicUserProfilePage() {
                   <p className="inline-flex items-center gap-1 text-xs text-muted-foreground">
                     <FaTrophy className="text-[10px]" /> Achievements
                   </p>
-                  <p className="mt-1 text-lg font-semibold text-foreground">{profile.achievementsCount}</p>
+                  <p className="mt-1 text-lg font-semibold text-foreground">
+                    {achievementSummary?.unlockedCount ?? profile.achievementsCount}
+                  </p>
                 </article>
               </div>
 
@@ -157,7 +169,16 @@ export default function PublicUserProfilePage() {
                   Public milestones earned by this seller.
                 </p>
               </header>
-              <AchievementGrid unlockedCount={profile.achievementsCount} />
+              <AchievementGrid
+                unlockedCount={achievementSummary?.unlockedCount ?? profile.achievementsCount}
+                progressById={
+                  achievementSummary
+                    ? Object.fromEntries(
+                        achievementSummary.items.map((item) => [item.id, item.progress]),
+                      )
+                    : undefined
+                }
+              />
             </section>
 
             <section className="space-y-3 rounded-2xl border border-white/10 bg-background/50 p-5">

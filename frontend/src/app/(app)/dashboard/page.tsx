@@ -23,6 +23,10 @@ import {
 import { toast } from "sonner";
 import { AchievementGrid } from "@/components/shared/achievement-grid";
 import {
+  fetchMyAchievements,
+  type AchievementsResponse,
+} from "@/lib/api/achievements";
+import {
   deleteAccount,
   fetchMyAccounts,
   type SellerAccount,
@@ -88,6 +92,8 @@ export default function DashboardPage() {
   const [isWalletLoading, setIsWalletLoading] = useState(true);
 
   const [unreadNotifications, setUnreadNotifications] = useState(0);
+  const [achievementSummary, setAchievementSummary] =
+    useState<AchievementsResponse | null>(null);
   const [payoutReadiness, setPayoutReadiness] = useState<PayoutReadiness | null>(null);
   const [payoutReadinessError, setPayoutReadinessError] = useState<string | null>(null);
   const [walletSnapshot, setWalletSnapshot] = useState<WalletSnapshot | null>(null);
@@ -151,13 +157,15 @@ const manageableAccounts = sellerAccounts.filter((item) => item.status !== "SOLD
           return;
         }
 
-        const [me, owned, mine, notificationSummary, readiness, wallet] = await Promise.all([
+        const [me, owned, mine, notificationSummary, readiness, wallet, achievements] =
+          await Promise.all([
           fetchMyProfile(session.access_token),
           fetchOwnedAccounts(session.access_token),
           fetchMyAccounts(session.access_token),
           fetchUnreadNotificationCount(session.access_token),
           fetchPayoutReadiness(session.access_token),
           fetchMyWallet(session.access_token),
+          fetchMyAchievements(session.access_token),
         ]);
 
         if (!mounted) {
@@ -183,6 +191,7 @@ const manageableAccounts = sellerAccounts.filter((item) => item.status !== "SOLD
         setOwnedAccounts(owned);
         setSellerAccounts(mine);
         setUnreadNotifications(notificationSummary.unreadCount);
+        setAchievementSummary(achievements);
 
         setError(null);
         setOwnedError(null);
@@ -851,7 +860,9 @@ const manageableAccounts = sellerAccounts.filter((item) => item.status !== "SOLD
                 </article>
                 <article className="rounded-xl border border-white/10 bg-white/5 p-4">
                   <p className="text-xs text-muted-foreground">Achievements</p>
-                  <p className="mt-1 text-xl font-semibold text-foreground">{profile?.achievementsCount ?? 0}</p>
+                  <p className="mt-1 text-xl font-semibold text-foreground">
+                    {achievementSummary?.unlockedCount ?? profile?.achievementsCount ?? 0}
+                  </p>
                 </article>
               </div>
             ) : null}
@@ -1139,7 +1150,17 @@ const manageableAccounts = sellerAccounts.filter((item) => item.status !== "SOLD
               </p>
             </header>
 
-            <AchievementGrid unlockedCount={profile?.achievementsCount ?? 0} />
+            <AchievementGrid
+              unlockedCount={achievementSummary?.unlockedCount ?? profile?.achievementsCount ?? 0}
+              progressById={
+                achievementSummary
+                  ? Object.fromEntries(
+                      achievementSummary.items.map((item) => [item.id, item.progress]),
+                    )
+                  : undefined
+              }
+              showClaimButton
+            />
           </section>
         ) : null}
 
