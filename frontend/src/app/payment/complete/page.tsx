@@ -1,22 +1,69 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
+import { fetchOrderStatus, type OrderStatusResponse } from "@/lib/api/orders";
 import { getSupabaseClient } from "@/lib/supabase/client";
 
 export const dynamic = "force-dynamic";
 
+type PaymentState = "loading" | "pending" | "paid" | "completed" | "disputed" | "cancelled" | "unknown";
+
+function parseOrderId(reference: string | null) {
+  if (!reference) return null;
+  const parts = reference.split("_");
+  if (parts.length < 3 || parts[0] !== "ghost") return null;
+  return parts[1] || null;
+}
+
 export default function PaymentCompletePage() {
   const [error, setError] = useState<string | null>(null);
+  const [paymentState, setPaymentState] = useState<PaymentState>("loading");
+  const [orderInfo, setOrderInfo] = useState<OrderStatusResponse | null>(null);
+
+  const reference = useMemo(() => {
+    const params = new URLSearchParams(window.location.search);
+    return params.get("reference") || params.get("trxref") || params.get("tx_ref");
+  }, []);
+
+  const initialOrderId = useMemo(() => {
+    const fromReference = parseOrderId(reference);
+    if (fromReference) return fromReference;
+    try {
+      return window.sessionStorage.getItem("ghost:last_order_id");
+    } catch {
+      return null;
+    }
+  }, [reference]);
 
   useEffect(() => {
     let mounted = true;
+    let pollId: number | null = null;
+
+    const stopPolling = () => {
+      if (pollId) window.clearInterval(pollId);
+      pollId = null;
+    };
+
+    const updateStateFromStatus = (status: string) => {
+      switch (status) {
+        case "PENDING_PAYMENT":
+          return "pending";
+        case "PAID":
+          return "paid";
+        case "COMPLETED":
+          return "completed";
+        case "DISPUTED":
+          return "disputed";
+        case "CANCELLED":
+          return "cancelled";
+        default:
+          return "unknown";
+      }
+    };
 
     const bootstrap = async () => {
-      const params = new URLSearchParams(window.location.search);
-      const reference = params.get("reference") || params.get("trxref") || params.get("tx_ref");
-      const hasPaymentReference = Boolean(reference);
       const supabase = getSupabaseClient();
-
       const {
         data: { session: initialSession },
       } = await supabase.auth.getSession();
@@ -27,43 +74,115 @@ export default function PaymentCompletePage() {
         session = refreshed.session;
       }
 
-      if (!mounted) {
-        return;
-      }
+      if (!mounted) return;
 
-      if (session) {
-        window.location.replace("/dashboard");
-        return;
-      }
-
-      if (!session && hasPaymentReference) {
+      if (!session?.access_token) {
         const next = encodeURIComponent(`/payment/complete${window.location.search}`);
         window.location.replace(`/login?next=${next}`);
         return;
       }
 
-      window.location.replace("/login");
-    };
-
-    bootstrap().catch((reason) => {
-      if (!mounted) {
+      if (!initialOrderId) {
+        setPaymentState("unknown");
         return;
       }
 
-      const message = reason instanceof Error ? reason.message : "Failed to complete redirect.";
-      setError(message);
+      const loadStatus = async () => {
+        try {
+          const status = await fetchOrderStatus(session.access_token, initialOrderId);
+          if (!mounted) return;
+          setOrderInfo(status);
+          setPaymentState(updateStateFromStatus(status.status));
+          setError(null);
+          if (["PAID", "COMPLETED", "DISPUTED", "CANCELLED"].includes(status.status)) {
+            stopPolling();
+          }
+        } catch (loadError) {
+          if (!mounted) return;
+          setError(loadError instanceof Error ? loadError.message : "Failed to load order status.");
+        }
+      };
+
+      await loadStatus();
+      pollId = window.setInterval(loadStatus, 6000);
+    };
+
+    bootstrap().catch((reason) => {
+      if (!mounted) return;
+      setError(reason instanceof Error ? reason.message : "Failed to complete redirect.");
     });
 
     return () => {
       mounted = false;
+      stopPolling();
     };
-  }, []);
+  }, [initialOrderId]);
+
+  const headline = (() => {
+    switch (paymentState) {
+      case "pending":
+        return "Payment pending";
+      case "paid":
+        return "Payment received";
+      case "completed":
+        return "Order completed";
+      case "disputed":
+        return "Order disputed";
+      case "cancelled":
+        return "Payment cancelled";
+      case "unknown":
+        return "Payment update";
+      default:
+        return "Finalizing payment...";
+    }
+  })();
+
+  const detail = (() => {
+    switch (paymentState) {
+      case "pending":
+        return "We are confirming your payment. This can take a minute. You can safely close this page.";
+      case "paid":
+        return "Escrow has started and credentials are now available in your dashboard.";
+      case "completed":
+        return "Escrow has been completed successfully.";
+      case "disputed":
+        return "This order is under admin review. You can follow the dispute thread in messages.";
+      case "cancelled":
+        return "We could not confirm payment. If you were charged, contact support.";
+      case "unknown":
+        return "We could not determine the order status. Please check your dashboard.";
+      default:
+        return "Finalizing payment...";
+    }
+  })();
 
   return (
     <main className="flex min-h-screen items-center justify-center px-3">
       <section className="w-full max-w-md rounded-2xl border border-white/10 bg-card/70 px-5 py-4 text-center shadow-xl shadow-black/30 backdrop-blur-sm">
-        <p className="text-sm text-muted-foreground">Finalizing payment...</p>
+        <p className="text-sm font-medium text-foreground">{headline}</p>
+        <p className="mt-2 text-xs text-muted-foreground">{detail}</p>
+        {orderInfo?.accountTitle ? (
+          <p className="mt-3 text-xs text-foreground/80">
+            Listing: <span className="font-medium text-foreground">{orderInfo.accountTitle}</span>
+          </p>
+        ) : null}
         {error ? <p className="mt-2 text-xs text-red-300">{error}</p> : null}
+        <div className="mt-4 flex flex-col gap-2">
+          <Link
+            href="/dashboard"
+            className="inline-flex items-center justify-center rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground hover:brightness-110"
+          >
+            Go to dashboard
+          </Link>
+          {orderInfo?.orderId ? (
+            <Link
+              href={`/messages/${orderInfo.orderId}`}
+              className="inline-flex items-center justify-center rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-xs text-foreground hover:bg-white/10"
+            >
+              View order messages
+            </Link>
+          ) : null}
+        </div>
       </section>
     </main>
   );

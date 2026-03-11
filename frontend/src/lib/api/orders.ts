@@ -38,6 +38,19 @@ export type OwnedAccountOrder = {
   };
 };
 
+export type OrderStatusResponse = {
+  orderId: string;
+  status: string;
+  accountTitle: string;
+  escrow: {
+    status: string;
+    credentialsRevealedAt: string | null;
+    expiresAt: string | null;
+    paused: boolean;
+    pausedAt: string | null;
+  } | null;
+};
+
 function apiBaseUrl() {
   const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
 
@@ -186,6 +199,41 @@ export async function requestEscrowAdminIntervention(accessToken: string, orderI
     disputeId: string | null;
     orderId: string;
   };
+}
+
+export async function fetchOrderStatus(accessToken: string, orderId: string) {
+  const baseUrl = apiBaseUrl();
+
+  let response: Response;
+  try {
+    response = await fetch(`${baseUrl}/orders/${orderId}/status`, {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+      cache: "no-store",
+    });
+  } catch {
+    throw new Error(
+      `Cannot reach backend at ${baseUrl}. Start backend server or verify NEXT_PUBLIC_API_BASE_URL.`,
+    );
+  }
+
+  if (!response.ok) {
+    let message = `Failed to load order status (${response.status})`;
+    try {
+      const payload = (await response.json()) as { message?: string | string[] };
+      if (Array.isArray(payload.message)) {
+        message = payload.message.join(". ");
+      } else if (payload.message) {
+        message = payload.message;
+      }
+    } catch {
+      // keep fallback
+    }
+    throw new Error(message);
+  }
+
+  return (await response.json()) as OrderStatusResponse;
 }
 
 export async function requestAdditionalCredentials(

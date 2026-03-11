@@ -98,6 +98,13 @@ export default function ListingDetailsPage() {
         throw new Error("Payment initialization succeeded but no payment URL was returned.");
       }
 
+      try {
+        window.sessionStorage.setItem("ghost:last_order_id", init.orderId);
+        window.sessionStorage.setItem("ghost:last_payment_ref", init.payment.reference);
+      } catch {
+        // ignore storage errors
+      }
+
       window.location.assign(authUrl);
     } catch (purchaseInitError) {
       const message =

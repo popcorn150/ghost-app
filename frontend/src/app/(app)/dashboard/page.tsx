@@ -26,6 +26,7 @@ import {
   fetchMyAchievements,
   type AchievementsResponse,
 } from "@/lib/api/achievements";
+import { FEATURE_ACHIEVEMENTS } from "@/lib/feature-flags";
 import {
   deleteAccount,
   fetchMyAccounts,
@@ -157,16 +158,20 @@ const manageableAccounts = sellerAccounts.filter((item) => item.status !== "SOLD
           return;
         }
 
+        const achievementsPromise = FEATURE_ACHIEVEMENTS
+          ? fetchMyAchievements(session.access_token)
+          : Promise.resolve(null);
+
         const [me, owned, mine, notificationSummary, readiness, wallet, achievements] =
           await Promise.all([
-          fetchMyProfile(session.access_token),
-          fetchOwnedAccounts(session.access_token),
-          fetchMyAccounts(session.access_token),
-          fetchUnreadNotificationCount(session.access_token),
-          fetchPayoutReadiness(session.access_token),
-          fetchMyWallet(session.access_token),
-          fetchMyAchievements(session.access_token),
-        ]);
+            fetchMyProfile(session.access_token),
+            fetchOwnedAccounts(session.access_token),
+            fetchMyAccounts(session.access_token),
+            fetchUnreadNotificationCount(session.access_token),
+            fetchPayoutReadiness(session.access_token),
+            fetchMyWallet(session.access_token),
+            achievementsPromise,
+          ]);
 
         if (!mounted) {
           return;
@@ -805,12 +810,14 @@ const manageableAccounts = sellerAccounts.filter((item) => item.status !== "SOLD
             icon={<FaUserEdit className="text-[11px]" />}
             onClick={() => setActiveTab("sold")}
           />
-          <TabButton
-            active={activeTab === "achievements"}
-            label="Achievements"
-            icon={<FaTrophy className="text-[11px]" />}
-            onClick={() => setActiveTab("achievements")}
-          />
+          {FEATURE_ACHIEVEMENTS ? (
+            <TabButton
+              active={activeTab === "achievements"}
+              label="Achievements"
+              icon={<FaTrophy className="text-[11px]" />}
+              onClick={() => setActiveTab("achievements")}
+            />
+          ) : null}
           <TabButton
             active={activeTab === "wallet"}
             label="Wallet"
@@ -858,12 +865,14 @@ const manageableAccounts = sellerAccounts.filter((item) => item.status !== "SOLD
                   <p className="text-xs text-muted-foreground">Sold Accounts</p>
                   <p className="mt-1 text-xl font-semibold text-foreground">{soldAccounts.length}</p>
                 </article>
-                <article className="rounded-xl border border-white/10 bg-white/5 p-4">
-                  <p className="text-xs text-muted-foreground">Achievements</p>
-                  <p className="mt-1 text-xl font-semibold text-foreground">
-                    {achievementSummary?.unlockedCount ?? profile?.achievementsCount ?? 0}
-                  </p>
-                </article>
+                {FEATURE_ACHIEVEMENTS ? (
+                  <article className="rounded-xl border border-white/10 bg-white/5 p-4">
+                    <p className="text-xs text-muted-foreground">Achievements</p>
+                    <p className="mt-1 text-xl font-semibold text-foreground">
+                      {achievementSummary?.unlockedCount ?? profile?.achievementsCount ?? 0}
+                    </p>
+                  </article>
+                ) : null}
               </div>
             ) : null}
 
@@ -1139,7 +1148,7 @@ const manageableAccounts = sellerAccounts.filter((item) => item.status !== "SOLD
           </section>
         ) : null}
 
-        {activeTab === "achievements" ? (
+        {FEATURE_ACHIEVEMENTS && activeTab === "achievements" ? (
           <section className="space-y-4 rounded-2xl border border-white/10 bg-background/55 p-5">
             <header>
               <h2 className="inline-flex items-center gap-2 text-lg font-medium text-foreground">
