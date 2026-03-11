@@ -7,11 +7,7 @@ import {
 import { EmailService } from '../notifications/email.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { WalletService } from '../wallet/wallet.service';
-import {
-  computeEscrowExpiry,
-  ESCROW_EXPIRY_HOURS,
-} from './escrow.constants';
-import { RevealCredentialsResponseDto } from './dto/reveal-credentials-response.dto';
+import { AchievementsService } from '../achievements/achievements.service';
 
 const SELLER_WARNING_HOURS = 12;
 const DEFAULT_FRONTEND_BASE_URL = 'https://www.ghostplay.store';
@@ -22,83 +18,13 @@ export class EscrowService {
     private readonly prisma: PrismaService,
     private readonly emailService: EmailService,
     private readonly walletService: WalletService,
+    private readonly achievementsService: AchievementsService,
   ) { }
 
   private appUrl(path: string) {
     const base = (process.env.FRONTEND_BASE_URL || DEFAULT_FRONTEND_BASE_URL).replace(/\/+$/, '');
     const normalizedPath = path.startsWith('/') ? path : `/${path}`;
     return `${base}${normalizedPath}`;
-  }
-
-  // SELLER reveals credentials and starts buyer review window
-  async revealCredentials(
-    orderId: string,
-    sellerProfileId: string,
-  ): Promise<RevealCredentialsResponseDto> {
-    return this.prisma.$transaction(async (tx) => {
-      const escrow = await tx.escrow.findUnique({
-        where: { orderId },
-        include: {
-          order: {
-            include: {
-              buyerProfile: true,
-              account: true,
-            },
-          },
-        },
-      });
-
-      if (!escrow) {
-        throw new NotFoundException('Escrow not found');
-      }
-
-      if (escrow.order.sellerProfileId !== sellerProfileId) {
-        throw new ForbiddenException(
-          'Only seller can reveal credentials for this order',
-        );
-      }
-
-      if (escrow.status !== 'IN_ESCROW') {
-        throw new BadRequestException('Escrow is not in a revealable state');
-      }
-
-      if (escrow.paused) {
-        throw new BadRequestException('Escrow is paused under admin review');
-      }
-
-      if (escrow.credentialsRevealedAt || escrow.expiresAt) {
-        throw new BadRequestException('Credentials already revealed');
-      }
-
-      const revealedAt = new Date();
-      const expiresAt = computeEscrowExpiry(revealedAt);
-
-      await tx.escrow.update({
-        where: { id: escrow.id },
-        data: {
-          credentialsRevealedAt: revealedAt,
-          expiresAt,
-        },
-      });
-
-      await this.emailService.sendBuyerCredentialsAvailableEmail(
-        escrow.order.buyerProfile.email,
-        {
-          listingTitle: escrow.order.account.title,
-          orderId: escrow.order.id,
-          expiryHours: ESCROW_EXPIRY_HOURS,
-        },
-      );
-
-      return {
-        success: true,
-        status: 'CREDENTIALS_REVEALED',
-        message: 'Credentials revealed and escrow timer started',
-        orderId: escrow.order.id,
-        revealedAt,
-        expiresAt,
-      };
-    });
   }
 
   // BUYER confirms everything is good
@@ -137,7 +63,7 @@ export class EscrowService {
 
       if (!escrow.credentialsRevealedAt) {
         throw new BadRequestException(
-          'Seller must reveal credentials before confirmation',
+          'Credentials are not available yet for this order',
         );
       }
 
@@ -173,6 +99,17 @@ export class EscrowService {
         source: 'BUYER_CONFIRM',
         tx,
       });
+
+      await this.achievementsService.recordOrderCompleted(
+        {
+          buyerProfileId: escrow.order.buyerProfileId,
+          sellerProfileId: escrow.order.sellerProfileId,
+          amount: escrow.order.amount,
+          orderCreatedAt: escrow.order.createdAt,
+          accountCreatedAt: escrow.order.account.createdAt,
+        },
+        tx,
+      );
 
       // 4️⃣ Email both buyer & seller (Email #3)
       await this.emailService.sendFundsReleasedEmail({

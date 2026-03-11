@@ -22,7 +22,7 @@ describe('EscrowService', () => {
     };
   }
 
-  it('blocks confirm when credentials are not revealed', async () => {
+  it('blocks confirm when credentials are not available', async () => {
     const tx = {
       escrow: { findUnique: jest.fn().mockResolvedValue(buildEscrow()) },
       order: { update: jest.fn() },
@@ -48,7 +48,7 @@ describe('EscrowService', () => {
     expect(emailService.sendFundsReleasedEmail).not.toHaveBeenCalled();
   });
 
-  it('confirms and releases funds after reveal', async () => {
+  it('confirms and releases funds after credentials are available', async () => {
     const tx = {
       escrow: {
         findUnique: jest

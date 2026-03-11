@@ -13,7 +13,7 @@ export class ProfileController {
 
   @Get('me')
   getMe(@Req() req: Request) {
-    return req.profile;
+    return this.profileService.getProfileWithAchievements(req.profile!.id);
   }
 
   @Post('complete')

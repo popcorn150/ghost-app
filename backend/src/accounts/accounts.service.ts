@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { AchievementsService } from '../achievements/achievements.service';
 import { CreateAccountDto } from './dto/create-account.dto';
 import { UpdateAccountDto } from './dto/update-account.dto';
 
@@ -12,7 +13,10 @@ const EDIT_WINDOW_MINUTES = 30;
 
 @Injectable()
 export class AccountsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly achievementsService: AchievementsService,
+  ) {}
 
   getMine(profileId: string) {
     return this.prisma.account.findMany({
@@ -21,8 +25,8 @@ export class AccountsService {
     });
   }
 
-  create(profileId: string, dto: CreateAccountDto) {
-    return this.prisma.account.create({
+  async create(profileId: string, dto: CreateAccountDto) {
+    const account = await this.prisma.account.create({
       data: {
         title: dto.title,
         description: dto.description,
@@ -33,6 +37,11 @@ export class AccountsService {
         ownerId: profileId,
       },
     });
+
+    await this.achievementsService.refreshEntrepreneur(profileId);
+    await this.achievementsService.refreshReadyToGo(profileId);
+
+    return account;
   }
 
   async update(profileId: string, accountId: string, dto: UpdateAccountDto) {

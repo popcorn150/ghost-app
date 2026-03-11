@@ -4,6 +4,7 @@ import { Prisma } from '@prisma/client';
 import { EmailService } from '../notifications/email.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { WalletService } from '../wallet/wallet.service';
+import { AchievementsService } from '../achievements/achievements.service';
 
 @Injectable()
 export class EscrowScheduler {
@@ -13,6 +14,7 @@ export class EscrowScheduler {
     private readonly prisma: PrismaService,
     private readonly emailService: EmailService,
     private readonly walletService: WalletService,
+    private readonly achievementsService: AchievementsService,
   ) { }
 
   // Runs every 5 minutes
@@ -105,6 +107,17 @@ export class EscrowScheduler {
             source: 'AUTO_RELEASE',
             tx,
           });
+
+          await this.achievementsService.recordOrderCompleted(
+            {
+              buyerProfileId: freshEscrow.order.buyerProfileId,
+              sellerProfileId: freshEscrow.order.sellerProfileId,
+              amount: freshEscrow.order.amount,
+              orderCreatedAt: freshEscrow.order.createdAt,
+              accountCreatedAt: freshEscrow.order.account.createdAt,
+            },
+            tx,
+          );
 
           // 4️⃣ Email both buyer & seller (Email #3 - AUTO)
           await this.emailService.sendFundsReleasedEmail({

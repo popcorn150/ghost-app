@@ -4,9 +4,10 @@ import {
   Get,
   Headers,
   HttpCode,
+  Param,
   Post,
   Req,
-  UseGuards
+  UseGuards,
 } from '@nestjs/common';
 import type { Request } from 'express';
 import { Public } from '../auth/decorators/public.decorator';
@@ -27,6 +28,11 @@ export class OrdersController {
   @Post()
   create(@Req() req: Request, @Body() dto: CreateOrderDto) {
     return this.ordersService.initializePayment(req.profile!.id, dto.accountId);
+  }
+
+  @Get(':orderId/status')
+  status(@Req() req: Request, @Param('orderId') orderId: string) {
+    return this.ordersService.getOrderStatus(req.profile!.id, orderId);
   }
 
   @Public()

@@ -18,6 +18,7 @@ import { CredentialRequestsModule } from './credentials/credential-requests.modu
 import { validateEnv } from './config/env.validation';
 import { RequestLoggingMiddleware } from './common/middleware/request-logging.middleware';
 import { WalletModule } from './wallet/wallet.module';
+import { AchievementsModule } from './achievements/achievements.module';
 
 @Module({
   imports: [
@@ -38,6 +39,7 @@ import { WalletModule } from './wallet/wallet.module';
     MessagesModule,
     CredentialRequestsModule,
     WalletModule,
+    AchievementsModule,
   ],
   providers: [
     {

@@ -7,6 +7,7 @@ import { DisputeStatus, Prisma } from '@prisma/client';
 import { EmailService } from '../notifications/email.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { WalletService } from '../wallet/wallet.service';
+import { AchievementsService } from '../achievements/achievements.service';
 import { ListAdminAuditLogsQueryDto } from './dto/list-admin-audit-logs-query.dto';
 import {
   AdminDisputeResolution,
@@ -19,6 +20,7 @@ export class AdminDisputesService {
     private readonly prisma: PrismaService,
     private readonly emailService: EmailService,
     private readonly walletService: WalletService,
+    private readonly achievementsService: AchievementsService,
   ) {}
 
   private async createAuditLog(
@@ -365,6 +367,17 @@ export class AdminDisputesService {
         source: 'ADMIN_SELLER_RELEASE',
         tx,
       });
+
+      await this.achievementsService.recordOrderCompleted(
+        {
+          buyerProfileId: dispute.order.buyerProfileId,
+          sellerProfileId: dispute.order.sellerProfileId,
+          amount: dispute.order.amount,
+          orderCreatedAt: dispute.order.createdAt,
+          accountCreatedAt: dispute.order.account.createdAt,
+        },
+        tx,
+      );
 
       await tx.dispute.update({
         where: { id: dispute.id },

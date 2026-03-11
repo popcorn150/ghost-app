@@ -1,6 +1,8 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { AchievementsService } from '../achievements/achievements.service';
+import { isAchievementsEnabled } from '../common/feature-flags';
 import { UpdatePayoutSettingsDto } from './dto/update-payout-settings.dto';
 import { UpdateProfileSettingsDto } from './dto/update-profile-settings.dto';
 
@@ -53,7 +55,10 @@ export class ProfileService {
   >();
   private readonly accountResolveCacheTtlMs = 10 * 60 * 1000;
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly achievementsService: AchievementsService,
+  ) {}
 
   async findOrCreateFromSupabase(user: { id: string; email: string }) {
     const existing = await this.prisma.profile.findUnique({
@@ -82,13 +87,17 @@ export class ProfileService {
       throw new BadRequestException('Username already taken');
     }
 
-    return this.prisma.profile.update({
+    const updated = await this.prisma.profile.update({
       where: { id: profileId },
       data: {
         username: normalizedUsername,
         status: 'ACTIVE',
       },
     });
+
+    await this.achievementsService.refreshReadyToGo(profileId);
+
+    return updated;
   }
 
   async updateProfileSettings(profileId: string, dto: UpdateProfileSettingsDto) {
@@ -103,7 +112,7 @@ export class ProfileService {
           .filter((entry) => entry.label.length > 0 && entry.url.length > 0)
       : undefined;
 
-    return this.prisma.profile.update({
+    const updated = await this.prisma.profile.update({
       where: { id: profileId },
       data: {
         bio: nextBio,
@@ -111,6 +120,10 @@ export class ProfileService {
         ...(nextSocials !== undefined ? { socials: nextSocials } : {}),
       },
     });
+
+    await this.achievementsService.refreshReadyToGo(profileId);
+
+    return updated;
   }
 
   async updatePayoutSettings(profileId: string, dto: UpdatePayoutSettingsDto) {
@@ -122,10 +135,38 @@ export class ProfileService {
       payoutUpdatedAt: new Date(),
     } as Prisma.ProfileUpdateInput;
 
-    return this.prisma.profile.update({
+    const updated = await this.prisma.profile.update({
       where: { id: profileId },
       data,
     });
+
+    await this.achievementsService.refreshReadyToGo(profileId);
+
+    return updated;
+  }
+
+  async getProfileWithAchievements(profileId: string) {
+    const profile = await this.prisma.profile.findUnique({
+      where: { id: profileId },
+    });
+
+    if (!profile) {
+      throw new NotFoundException('Profile not found');
+    }
+
+    const unlockedCount = isAchievementsEnabled()
+      ? await this.prisma.profileAchievement.count({
+          where: {
+            profileId,
+            unlockedAt: { not: null },
+          },
+        })
+      : 0;
+
+    return {
+      ...profile,
+      achievementsCount: unlockedCount,
+    };
   }
 
   async getNigerianBanks() {
@@ -304,7 +345,16 @@ export class ProfileService {
       throw new NotFoundException('Public profile not found');
     }
 
-    const [uploads, soldCount, boughtCount] = await Promise.all([
+    const achievementsCountPromise = isAchievementsEnabled()
+      ? this.prisma.profileAchievement.count({
+          where: {
+            profileId: profile.id,
+            unlockedAt: { not: null },
+          },
+        })
+      : Promise.resolve(0);
+
+    const [uploads, soldCount, boughtCount, achievementsCount] = await Promise.all([
       this.prisma.account.findMany({
         where: {
           ownerId: profile.id,
@@ -333,6 +383,7 @@ export class ProfileService {
           status: 'COMPLETED',
         },
       }),
+      achievementsCountPromise,
     ]);
 
     return {
@@ -341,7 +392,7 @@ export class ProfileService {
       profilePicUrl: profile.avatarUrl,
       bio: profile.bio,
       socials: this.parsePublicSocials(profile.socials),
-      achievementsCount: 0,
+      achievementsCount,
       stats: {
         sold: soldCount,
         bought: boughtCount,

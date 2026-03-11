@@ -39,6 +39,7 @@ model Profile {
   sentMessages             Message[]           @relation("SentMessages")
   receivedMessages         Message[]           @relation("ReceivedMessages")
   notifications            Notification[]
+  achievements             ProfileAchievement[]
   wallet                   Wallet?
   withdrawalRequests       WithdrawalRequest[]
 
@@ -47,6 +48,38 @@ model Profile {
   disputes  Dispute[]
 
   @@index([supabaseId])
+}
+
+model ProfileAchievement {
+  id         String @id @default(cuid())
+  profileId  String
+  key        AchievementKey
+  progress   Int    @default(0)
+  target     Int
+  unlockedAt DateTime?
+  claimedAt  DateTime?
+  metadata   Json?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  profile Profile @relation(fields: [profileId], references: [id])
+
+  @@unique([profileId, key])
+  @@index([profileId, unlockedAt])
+}
+
+enum AchievementKey {
+  MONEY_FLEX
+  ENTERPRENEUR
+  BIG_SPENDER
+  RICHII_VIBEZ
+  READY_TO_GO
+  HAWK_EYE
+  HUSTLER
+  MR_CAUTIOUS
+  TIGHT_ROPE
+  WELL_THAT_WAS_CLOSE
 }
 
 model Wallet {

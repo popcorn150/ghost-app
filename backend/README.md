@@ -68,6 +68,7 @@ Optional:
 
 - `PORT` default `3000`
 - `ESCROW_EXPIRY_HOURS` default `24`
+- `FEATURE_ACHIEVEMENTS` default `false`
 
 ## Local Setup
 
@@ -131,7 +132,6 @@ Auth routes (Supabase bearer token):
 - `PATCH /accounts/:id`
 - `DELETE /accounts/:id`
 - `POST /orders`
-- `POST /escrow/:orderId/reveal-credentials`
 - `POST /escrow/:orderId/confirm`
 - `POST /escrow/:orderId/contact-admin`
 - `GET /messages/:orderId`
@@ -154,11 +154,10 @@ Admin routes (all require `x-admin-key`):
 2. Backend creates `PENDING_PAYMENT` order and initializes Paystack.
 3. Paystack webhook calls `POST /orders/webhook/paystack`.
 4. Backend verifies signature, marks order `PAID`, creates escrow, sets account `IN_ESCROW`.
-5. Seller calls `POST /escrow/:orderId/reveal-credentials`.
-6. Backend sets `credentialsRevealedAt` and `expiresAt`.
-7. Buyer can call `POST /escrow/:orderId/confirm` to complete/release.
-8. Buyer can call `POST /escrow/:orderId/contact-admin` to pause and escalate.
-9. Admin resolves dispute to buyer refund or seller release.
+5. Backend starts escrow and sets `credentialsRevealedAt` + `expiresAt` after payment success.
+6. Buyer can call `POST /escrow/:orderId/confirm` to complete/release.
+7. Buyer can call `POST /escrow/:orderId/contact-admin` to pause and escalate.
+8. Admin resolves dispute to buyer refund or seller release.
 
 ## Operational Notes
 

@@ -379,6 +379,43 @@ export class OrdersService {
     return result;
   }
 
+  async getOrderStatus(profileId: string, orderId: string) {
+    const order = await this.prisma.order.findUnique({
+      where: { id: orderId },
+      include: {
+        escrow: {
+          select: {
+            status: true,
+            credentialsRevealedAt: true,
+            expiresAt: true,
+            paused: true,
+            pausedAt: true,
+          },
+        },
+        account: {
+          select: {
+            title: true,
+          },
+        },
+      },
+    });
+
+    if (!order) {
+      throw new BadRequestException('Order not found');
+    }
+
+    if (order.buyerProfileId !== profileId && order.sellerProfileId !== profileId) {
+      throw new ForbiddenException('Not allowed to view this order');
+    }
+
+    return {
+      orderId: order.id,
+      status: order.status,
+      accountTitle: order.account.title,
+      escrow: order.escrow,
+    };
+  }
+
   private verifyPaystackSignature(
     payload: any,
     signature?: string,

@@ -1,22 +1,11 @@
 import { Controller, Param, Post, Req } from '@nestjs/common';
 import type { Request } from 'express';
-import { RevealCredentialsResponseDto } from './dto/reveal-credentials-response.dto';
 import { EscrowService } from './escrow.service';
 
 @Controller('escrow')
 export class EscrowController {
   constructor(private readonly escrowService: EscrowService) { }
 
-  // Seller action
-  @Post(':orderId/reveal-credentials')
-  revealCredentials(
-    @Req() req: Request,
-    @Param('orderId') orderId: string,
-  ): Promise<RevealCredentialsResponseDto> {
-    return this.escrowService.revealCredentials(orderId, req.profile!.id);
-  }
-
-  // Buyer action
   @Post(':orderId/confirm')
   confirm(@Req() req: Request, @Param('orderId') orderId: string) {
     return this.escrowService.confirmOrder(orderId, req.profile!.id);
