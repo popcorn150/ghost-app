@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { fetchOrderStatus, type OrderStatusResponse } from "@/lib/api/orders";
 import { getSupabaseClient } from "@/lib/supabase/client";
 
@@ -21,20 +21,23 @@ export default function PaymentCompletePage() {
   const [paymentState, setPaymentState] = useState<PaymentState>("loading");
   const [orderInfo, setOrderInfo] = useState<OrderStatusResponse | null>(null);
 
-  const reference = useMemo(() => {
-    const params = new URLSearchParams(window.location.search);
-    return params.get("reference") || params.get("trxref") || params.get("tx_ref");
-  }, []);
+  const [initialOrderId, setInitialOrderId] = useState<string | null>(null);
 
-  const initialOrderId = useMemo(() => {
-    const fromReference = parseOrderId(reference);
-    if (fromReference) return fromReference;
-    try {
-      return window.sessionStorage.getItem("ghost:last_order_id");
-    } catch {
-      return null;
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const ref = params.get("reference") || params.get("trxref") || params.get("tx_ref");
+    const fromReference = parseOrderId(ref);
+    if (fromReference) {
+      setInitialOrderId(fromReference);
+      return;
     }
-  }, [reference]);
+    try {
+      setInitialOrderId(window.sessionStorage.getItem("ghost:last_order_id"));
+    } catch {
+      setInitialOrderId(null);
+    }
+  }, []);
 
   useEffect(() => {
     let mounted = true;
@@ -77,7 +80,9 @@ export default function PaymentCompletePage() {
       if (!mounted) return;
 
       if (!session?.access_token) {
-        const next = encodeURIComponent(`/payment/complete${window.location.search}`);
+        const next = encodeURIComponent(
+          `/payment/complete${typeof window !== "undefined" ? window.location.search : ""}`,
+        );
         window.location.replace(`/login?next=${next}`);
         return;
       }
