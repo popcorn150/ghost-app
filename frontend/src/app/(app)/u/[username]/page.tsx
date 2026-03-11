@@ -120,7 +120,7 @@ export default function PublicUserProfilePage() {
                     <RiskBadge riskLevel={profile.riskLevel} className="text-xs" />
                   </div>
                   <p className="text-sm text-muted-foreground">
-                    {profile.bio || "Bio and socials are coming soon."}
+                    {profile.bio || "No bio yet."}
                   </p>
                 </div>
               </div>

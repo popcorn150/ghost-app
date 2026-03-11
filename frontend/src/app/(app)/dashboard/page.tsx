@@ -1179,7 +1179,7 @@ const manageableAccounts = sellerAccounts.filter((item) => item.status !== "SOLD
               <h2 className="inline-flex items-center gap-2 text-lg font-medium text-foreground">
                 <FaWallet className="text-blue-300" /> Wallet
               </h2>
-              <p className="mt-1 text-sm text-muted-foreground">Wallet integration is planned next.</p>
+              <p className="mt-1 text-sm text-muted-foreground">Track balances and request withdrawals.</p>
             </header>
 
             <div className="grid gap-4 sm:grid-cols-2">
