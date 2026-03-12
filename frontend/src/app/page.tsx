@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { FaCheckCircle, FaShieldAlt, FaSteam } from "react-icons/fa";
 import { GoogleLoginModal } from "@/features/auth/google-login-modal";
 import { getSupabaseClient } from "@/lib/supabase/client";
@@ -65,11 +65,11 @@ export default function Home() {
   const [manualLoginOpen, setManualLoginOpen] = useState(false);
   const [manualNextPath, setManualNextPath] = useState<string>("/dashboard");
   const router = useRouter();
-  const searchParams = useSearchParams();
+  const searchParams = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
   const loopedVisuals = [...gameVisuals, ...gameVisuals];
 
-  const queryLoginOpen = searchParams.get("login") === "1";
-  const queryNextPath = searchParams.get("next") || "/dashboard";
+  const queryLoginOpen = searchParams?.get("login") === "1";
+  const queryNextPath = searchParams?.get("next") || "/dashboard";
   const loginOpen = manualLoginOpen || queryLoginOpen;
   const loginNextPath = queryLoginOpen ? queryNextPath : manualNextPath;
 
