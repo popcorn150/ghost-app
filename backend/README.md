@@ -137,7 +137,7 @@ Auth routes (Supabase bearer token):
 - `GET /messages/:orderId`
 - `POST /messages/:orderId`
 - `POST /credential-requests/:orderId/request`
-- `POST /credential-requests/:requestId/responded`
+- `POST /credential-requests/:requestId/close`
 
 Admin routes (all require `x-admin-key`):
 

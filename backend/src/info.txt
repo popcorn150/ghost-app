@@ -1,2 +1,2 @@
 Wallet and the product's ROI -
-Which is taking a certain % of money as platform charges when user wants to withdraw from their wallet.
+Which is taking a certain % of money as platform charges when a user wants to withdraw from their wallet.

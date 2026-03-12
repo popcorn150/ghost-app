@@ -19,14 +19,20 @@ describe('OrdersService webhook flow', () => {
       .digest('hex');
   }
 
-  it('ignores unsupported webhook events', async () => {
-    const payload = { event: 'transfer.success' };
+  it('handles transfer webhooks via wallet service', async () => {
+    const payload = {
+      event: 'transfer.success',
+      data: {
+        reference: 'transfer_ref_1',
+        status: 'success',
+      },
+    };
     const signature = makeSignature(payload);
 
     const prisma = {
       paymentWebhookEvent: {
-        create: jest.fn(),
-        update: jest.fn(),
+        create: jest.fn().mockResolvedValue({ id: 'webhook_1' }),
+        update: jest.fn().mockResolvedValue({}),
       },
       $transaction: jest.fn(),
     } as any;
@@ -35,17 +41,32 @@ describe('OrdersService webhook flow', () => {
       sendSellerPurchaseEmail: jest.fn(),
     } as any;
 
-    const service = new OrdersService(prisma, emailService);
+    const walletService = {
+      handlePaystackTransferWebhook: jest.fn().mockResolvedValue({
+        received: true,
+        processed: true,
+        via: 'wallet',
+      }),
+    } as any;
+
+    const service = new OrdersService(prisma, emailService, walletService);
 
     const result = await service.handlePaystackWebhook(payload, signature);
 
     expect(result).toEqual({
       received: true,
-      ignored: true,
-      reason: 'unsupported_event',
+      processed: true,
+      via: 'wallet',
     });
 
-    expect(prisma.paymentWebhookEvent.create).not.toHaveBeenCalled();
+    expect(prisma.paymentWebhookEvent.create).toHaveBeenCalled();
+    expect(prisma.paymentWebhookEvent.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'webhook_1' },
+        data: expect.objectContaining({ processed: true }),
+      }),
+    );
+    expect(walletService.handlePaystackTransferWebhook).toHaveBeenCalledWith(payload);
   });
 
   it('audits charge.success with missing order id as ignored', async () => {
@@ -71,7 +92,11 @@ describe('OrdersService webhook flow', () => {
       sendSellerPurchaseEmail: jest.fn(),
     } as any;
 
-    const service = new OrdersService(prisma, emailService);
+    const walletService = {
+      handlePaystackTransferWebhook: jest.fn(),
+    } as any;
+
+    const service = new OrdersService(prisma, emailService, walletService);
 
     const result = await service.handlePaystackWebhook(payload, signature);
 
@@ -113,7 +138,11 @@ describe('OrdersService webhook flow', () => {
       sendSellerPurchaseEmail: jest.fn(),
     } as any;
 
-    const service = new OrdersService(prisma, emailService);
+    const walletService = {
+      handlePaystackTransferWebhook: jest.fn(),
+    } as any;
+
+    const service = new OrdersService(prisma, emailService, walletService);
 
     await expect(
       service.handlePaystackWebhook(payload, 'invalid_signature'),

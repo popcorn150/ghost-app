@@ -68,6 +68,20 @@ export class OrdersService {
       throw new ForbiddenException('You cannot buy your own account');
     }
 
+    const existingPending = await this.prisma.order.findFirst({
+      where: {
+        accountId,
+        status: 'PENDING_PAYMENT',
+      },
+      select: { id: true },
+    });
+
+    if (existingPending) {
+      throw new ConflictException(
+        'Another payment is already pending for this account',
+      );
+    }
+
     const sellerProfile = await this.prisma.profile.findUnique({
       where: { id: account.ownerId },
     });

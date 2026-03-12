@@ -2,6 +2,7 @@ import { Body, Controller, Get, Param, Post, Req, UseGuards } from '@nestjs/comm
 import { PayoutReadyGuard } from '../common/guards/payout-ready.guard';
 import type { Request } from 'express';
 import { CompleteProfileDto } from './dto/complete-profile.dto';
+import { DeleteAccountDto } from './dto/delete-account.dto';
 import { ResolvePayoutAccountDto } from './dto/resolve-payout-account.dto';
 import { UpdatePayoutSettingsDto } from './dto/update-payout-settings.dto';
 import { UpdateProfileSettingsDto } from './dto/update-profile-settings.dto';
@@ -24,6 +25,11 @@ export class ProfileController {
   @Post('settings')
   updateSettings(@Req() req: Request, @Body() dto: UpdateProfileSettingsDto) {
     return this.profileService.updateProfileSettings(req.profile!.id, dto);
+  }
+
+  @Post('delete')
+  deleteAccount(@Req() req: Request, @Body() dto: DeleteAccountDto) {
+    return this.profileService.deleteAccount(req.profile!.id, dto.reason);
   }
 
   @Post('payout-settings')

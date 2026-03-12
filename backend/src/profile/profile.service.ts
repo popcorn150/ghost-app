@@ -403,6 +403,107 @@ export class ProfileService {
     };
   }
 
+  async deleteAccount(profileId: string, reason: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const profile = await tx.profile.findUnique({
+        where: { id: profileId },
+        select: { id: true, email: true },
+      });
+
+      if (!profile) {
+        throw new NotFoundException('Profile not found');
+      }
+
+      const orders = await tx.order.findMany({
+        where: {
+          OR: [{ buyerProfileId: profileId }, { sellerProfileId: profileId }],
+        },
+        select: { id: true },
+      });
+      const orderIds = orders.map((order) => order.id);
+
+      const disputes = await tx.dispute.findMany({
+        where: {
+          OR: [
+            { openedById: profileId },
+            ...(orderIds.length > 0 ? [{ orderId: { in: orderIds } }] : []),
+          ],
+        },
+        select: { id: true },
+      });
+      const disputeIds = disputes.map((dispute) => dispute.id);
+
+      if (disputeIds.length > 0) {
+        await tx.adminAuditLog.deleteMany({
+          where: { disputeId: { in: disputeIds } },
+        });
+      }
+
+      await tx.message.deleteMany({
+        where: {
+          OR: [
+            { senderId: profileId },
+            { receiverId: profileId },
+            ...(orderIds.length > 0 ? [{ orderId: { in: orderIds } }] : []),
+          ],
+        },
+      });
+
+      await tx.credentialRequest.deleteMany({
+        where: {
+          OR: [
+            { buyerId: profileId },
+            { sellerId: profileId },
+            ...(orderIds.length > 0 ? [{ orderId: { in: orderIds } }] : []),
+          ],
+        },
+      });
+
+      await tx.notification.deleteMany({ where: { profileId } });
+      await tx.profileAchievement.deleteMany({ where: { profileId } });
+
+      if (disputeIds.length > 0) {
+        await tx.dispute.deleteMany({ where: { id: { in: disputeIds } } });
+      }
+
+      if (orderIds.length > 0) {
+        await tx.escrow.deleteMany({ where: { orderId: { in: orderIds } } });
+        await tx.paymentWebhookEvent.deleteMany({ where: { orderId: { in: orderIds } } });
+        await tx.platformLedgerEntry.deleteMany({ where: { orderId: { in: orderIds } } });
+        await tx.order.deleteMany({ where: { id: { in: orderIds } } });
+      }
+
+      await tx.account.deleteMany({ where: { ownerId: profileId } });
+
+      const wallet = await tx.wallet.findUnique({
+        where: { profileId },
+        select: { id: true },
+      });
+      if (wallet) {
+        await tx.walletTransaction.deleteMany({ where: { walletId: wallet.id } });
+        await tx.withdrawalRequest.deleteMany({ where: { walletId: wallet.id } });
+        await tx.wallet.delete({ where: { id: wallet.id } });
+      } else {
+        await tx.withdrawalRequest.deleteMany({ where: { profileId } });
+      }
+
+      await tx.adminAuditLog.create({
+        data: {
+          action: 'ACCOUNT_DELETED',
+          details: {
+            profileId,
+            email: profile.email,
+            reason,
+          },
+        },
+      });
+
+      await tx.profile.delete({ where: { id: profileId } });
+
+      return { success: true };
+    });
+  }
+
   private parsePublicSocials(payload: Prisma.JsonValue | null): PublicSocial[] {
     if (!Array.isArray(payload)) {
       return [];
