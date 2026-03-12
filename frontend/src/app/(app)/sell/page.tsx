@@ -12,6 +12,7 @@ import { toast } from "sonner";
 import { z } from "zod";
 import { createAccount } from "@/lib/api/accounts";
 import { fetchWalletConfig, type WalletConfig } from "@/lib/api/wallet";
+import { buildLoginRedirect } from "@/features/auth/login-redirect";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import { uploadListingScreenshot } from "@/lib/supabase/storage";
 
@@ -204,7 +205,7 @@ export default function SellPage() {
       } = await supabase.auth.getSession();
 
       if (!session?.access_token || !session.user?.id) {
-        router.replace("/login");
+        router.replace(buildLoginRedirect("/sell"));
         return;
       }
 

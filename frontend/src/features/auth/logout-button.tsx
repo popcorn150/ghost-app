@@ -16,9 +16,9 @@ export function LogoutButton() {
       // Local sign-out avoids network delays and clears session immediately.
       await supabase.auth.signOut({ scope: "local" });
     } finally {
-      router.replace("/login");
+      router.replace("/");
       window.setTimeout(() => {
-        window.location.replace("/login");
+        window.location.replace("/");
       }, 120);
       router.refresh();
     }

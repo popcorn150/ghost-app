@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import type { Session } from "@supabase/supabase-js";
 import { getSupabaseClient } from "@/lib/supabase/client";
+import { buildLoginRedirect } from "@/features/auth/login-redirect";
 
 type AuthGateProps = {
   children: React.ReactNode;
@@ -18,8 +19,7 @@ export function AuthGate({ children }: AuthGateProps) {
   useEffect(() => {
     let mounted = true;
     const supabase = getSupabaseClient();
-    const next = encodeURIComponent(pathname || "/dashboard");
-    const loginUrl = `/login?next=${next}`;
+    const loginUrl = buildLoginRedirect(pathname || "/dashboard");
 
     const redirectToLogin = () => {
       router.replace(loginUrl);

@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { RiskBadge } from "@/components/shared/risk-badge";
 import { fetchListingById, formatListingPrice, type Listing } from "@/lib/api/listings";
 import { initializeOrder } from "@/lib/api/orders";
+import { buildLoginRedirect } from "@/features/auth/login-redirect";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
 
@@ -36,7 +37,7 @@ export default function ListingDetailsPage() {
         } = await supabase.auth.getSession();
 
         if (!session?.access_token) {
-          router.replace("/login");
+          router.replace(buildLoginRedirect(`/marketplace/${listingId}`));
           return;
         }
 
@@ -87,7 +88,7 @@ export default function ListingDetailsPage() {
       } = await supabase.auth.getSession();
 
       if (!session?.access_token) {
-        router.replace("/login");
+        router.replace(buildLoginRedirect(`/marketplace/${listingId}`));
         return;
       }
 

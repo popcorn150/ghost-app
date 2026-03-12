@@ -190,9 +190,9 @@ export function NotificationBell() {
       await supabase.auth.signOut({ scope: "local" });
     } finally {
       setIsOpen(false);
-      router.replace("/login");
+      router.replace("/");
       window.setTimeout(() => {
-        window.location.replace("/login");
+        window.location.replace("/");
       }, 120);
       router.refresh();
       setIsLoggingOut(false);

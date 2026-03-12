@@ -6,6 +6,7 @@ import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import { completeMyProfile, fetchMyProfile } from "@/lib/api/profile";
+import { buildLoginRedirect } from "@/features/auth/login-redirect";
 import { getSupabaseClient } from "@/lib/supabase/client";
 
 export const dynamic = "force-dynamic";
@@ -44,7 +45,7 @@ export default function OnboardingPage() {
         } = await supabase.auth.getSession();
 
         if (!session?.access_token) {
-          router.replace("/login");
+          router.replace(buildLoginRedirect("/onboarding"));
           return;
         }
 
@@ -90,7 +91,7 @@ export default function OnboardingPage() {
       } = await supabase.auth.getSession();
 
       if (!session?.access_token) {
-        router.replace("/login");
+        router.replace(buildLoginRedirect("/onboarding"));
         return;
       }
 

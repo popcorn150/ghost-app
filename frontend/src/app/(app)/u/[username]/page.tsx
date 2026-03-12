@@ -13,6 +13,7 @@ import {
 import { FEATURE_ACHIEVEMENTS } from "@/lib/feature-flags";
 import { formatListingPrice } from "@/lib/api/listings";
 import { fetchPublicProfileByUsername, type PublicProfile } from "@/lib/api/public-profile";
+import { buildLoginRedirect } from "@/features/auth/login-redirect";
 import { getSupabaseClient } from "@/lib/supabase/client";
 
 export default function PublicUserProfilePage() {
@@ -37,7 +38,7 @@ export default function PublicUserProfilePage() {
         } = await supabase.auth.getSession();
 
         if (!session?.access_token) {
-          router.replace("/login");
+          router.replace(buildLoginRedirect(`/u/${encodeURIComponent(username)}`));
           return;
         }
 

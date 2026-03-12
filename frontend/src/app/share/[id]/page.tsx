@@ -70,7 +70,7 @@ export default async function ShareListingPage({ params }: ShareListingPageProps
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-xs tracking-wide text-muted-foreground uppercase">Shared Listing Preview</p>
           <Link
-            href="/login"
+            href={`/?login=1&next=${encodeURIComponent("/dashboard")}`}
             className="rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs text-foreground hover:bg-white/10"
           >
             Login / Sign up
@@ -135,7 +135,7 @@ export default async function ShareListingPage({ params }: ShareListingPageProps
                 You can view this listing publicly. Purchasing requires an authenticated Ghost account.
               </p>
               <Link
-                href={`/login?next=${encodeURIComponent(`/marketplace/${listing.id}`)}`}
+                href={`/?login=1&next=${encodeURIComponent(`/marketplace/${listing.id}`)}`}
                 className="inline-flex w-full items-center justify-center rounded-xl bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground hover:brightness-110"
               >
                 Create Account to Purchase

@@ -1,8 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { FaCheckCircle, FaShieldAlt, FaSteam } from "react-icons/fa";
+import { GoogleLoginModal } from "@/features/auth/google-login-modal";
+import { getSupabaseClient } from "@/lib/supabase/client";
 
 export const dynamic = "force-dynamic";
 
@@ -10,27 +12,27 @@ const gameVisuals = [
   {
     title: "Call of Duty",
     image:
-      "https://images.unsplash.com/photo-1542751371-adc38448a05e?auto=format&fit=crop&w=1400&q=80",
+      "https://image.api.playstation.com/vulcan/ap/rnd/202503/2819/346190abf755e3883d1353fbc8d8ccb7e1acf076f1138d6b.jpg",
   },
   {
     title: "Fortnite",
     image:
-      "https://images.unsplash.com/photo-1493711662062-fa541adb3fc8?auto=format&fit=crop&w=1400&q=80",
+      "https://i.ytimg.com/vi/9zJK2qBcSYs/hq720.jpg?sqp=-oaymwEhCK4FEIIDSFryq4qpAxMIARUAAAAAGAElAADIQj0AgKJD&rs=AOn4CLCN5m1VlQKsNqg6EpcDobzPdFfC_w",
   },
   {
     title: "eFootball / PES",
     image:
-      "https://images.unsplash.com/photo-1579952363873-27f3bade9f55?auto=format&fit=crop&w=1400&q=80",
+      "https://gaming-cdn.com/images/products/14996/orig/efootball-2024-pc-game-steam-cover.jpg?v=1698070162",
   },
   {
     title: "Apex Legends",
     image:
-      "https://images.unsplash.com/photo-1511512578047-dfb367046420?auto=format&fit=crop&w=1400&q=80",
+      "https://www.nintendo.com/eu/media/images/assets/nintendo_switch_2_games/apexlegends_1/16x9_ApexLegends_image1600w.jpg",
   },
   {
     title: "Valorant",
     image:
-      "https://images.unsplash.com/photo-1552820728-8b83bb6b773f?auto=format&fit=crop&w=1400&q=80",
+      "https://www.riotgames.com/darkroom/1440/8d5c497da1c2eeec8cffa99b01abc64b:5329ca773963a5b739e98e715957ab39/ps-f2p-val-console-launch-16x9.jpg",
   },
 ];
 
@@ -38,21 +40,21 @@ const trustRows = [
   {
     text: "Millions of accounts are traded every year.",
     image:
-      "https://images.unsplash.com/photo-1550745165-9bc0b252726f?auto=format&fit=crop&w=1400&q=80",
+      "https://i.pinimg.com/736x/91/28/8e/91288e3ba0ffb462c073557e4db39c2d.jpg",
     alt: "Multiple gaming monitors representing high trading volume",
     imageOnRight: true,
   },
   {
     text: "Most platforms solve disputes after things go wrong.",
     image:
-      "https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?auto=format&fit=crop&w=1400&q=80",
+      "https://i.pinimg.com/736x/05/7f/13/057f13f2db527b735abda049d9d8229e.jpg",
     alt: "Warning and code screen representing reactive dispute handling",
     imageOnRight: false,
   },
   {
     text: "Ghost prevents them before they happen.",
     image:
-      "https://images.unsplash.com/photo-1563013544-824ae1b704d3?auto=format&fit=crop&w=1400&q=80",
+      "https://i.pinimg.com/1200x/44/50/a5/4450a55190179cdec4d3da6c5ece356e.jpg",
     alt: "Security lock visual representing proactive protection",
     imageOnRight: true,
   },
@@ -60,10 +62,39 @@ const trustRows = [
 
 export default function Home() {
   const [isCarouselPaused, setIsCarouselPaused] = useState(false);
+  const [manualLoginOpen, setManualLoginOpen] = useState(false);
+  const [manualNextPath, setManualNextPath] = useState<string>("/dashboard");
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const loopedVisuals = [...gameVisuals, ...gameVisuals];
 
+  const queryLoginOpen = searchParams.get("login") === "1";
+  const queryNextPath = searchParams.get("next") || "/dashboard";
+  const loginOpen = manualLoginOpen || queryLoginOpen;
+  const loginNextPath = queryLoginOpen ? queryNextPath : manualNextPath;
+
+  const handleCloseModal = () => {
+    setManualLoginOpen(false);
+    router.replace("/");
+  };
+
+  const handleProtectedNav = async (path: string) => {
+    const supabase = getSupabaseClient();
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+
+    if (session?.access_token) {
+      router.push(path);
+      return;
+    }
+
+    setManualNextPath(path);
+    setManualLoginOpen(true);
+  };
+
   return (
-    <main className="mx-auto min-h-screen w-full max-w-[1400px] px-3 py-12 sm:px-10">
+    <main className="mx-auto min-h-screen w-full max-w-350 px-3 py-12 sm:px-10">
       <section className="space-y-12">
         <header className="space-y-6">
           <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs tracking-wide text-foreground/90 uppercase">
@@ -79,18 +110,20 @@ export default function Home() {
           </p>
 
           <div className="flex flex-wrap items-center gap-3">
-            <Link
-              href="/marketplace"
+            <button
+              type="button"
+              onClick={() => handleProtectedNav("/marketplace")}
               className="rounded-xl bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground hover:brightness-110"
             >
               Enter Marketplace
-            </Link>
-            <Link
-              href="/sell"
+            </button>
+            <button
+              type="button"
+              onClick={() => handleProtectedNav("/sell")}
               className="rounded-xl border border-white/15 bg-white/5 px-5 py-2.5 text-sm font-medium text-foreground hover:bg-white/10"
             >
               Start Selling
-            </Link>
+            </button>
           </div>
         </header>
 
@@ -102,8 +135,8 @@ export default function Home() {
             onTouchCancel={() => setIsCarouselPaused(false)}
           >
             <div
-              className={`ghost-carousel-track group-hover:[animation-play-state:paused] ${
-                isCarouselPaused ? "[animation-play-state:paused]" : ""
+              className={`ghost-carousel-track group-hover:paused] ${
+                isCarouselPaused ? "paused" : ""
               }`}
             >
               {loopedVisuals.map((item, idx) => (
@@ -188,21 +221,24 @@ export default function Home() {
             Ghost provides step-by-step, validated guides so sellers do it right — the first time.
           </p>
           <div className="mt-4 flex flex-wrap gap-3">
-            <Link
-              href="/login"
+            <button
+              type="button"
+              onClick={() => handleProtectedNav("/dashboard")}
               className="rounded-xl bg-primary px-4 py-2 text-xs font-medium text-primary-foreground hover:brightness-110"
             >
               Create Account
-            </Link>
-            <Link
-              href="/marketplace"
+            </button>
+            <button
+              type="button"
+              onClick={() => handleProtectedNav("/marketplace")}
               className="rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-xs text-foreground hover:bg-white/10"
             >
               Browse Listings
-            </Link>
+            </button>
           </div>
         </section>
       </section>
+      <GoogleLoginModal open={loginOpen} nextPath={loginNextPath} onClose={handleCloseModal} />
     </main>
   );
 }

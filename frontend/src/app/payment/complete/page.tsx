@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { fetchOrderStatus, type OrderStatusResponse } from "@/lib/api/orders";
+import { buildLoginRedirect } from "@/features/auth/login-redirect";
 import { getSupabaseClient } from "@/lib/supabase/client";
 
 export const dynamic = "force-dynamic";
@@ -80,10 +81,8 @@ export default function PaymentCompletePage() {
       if (!mounted) return;
 
       if (!session?.access_token) {
-        const next = encodeURIComponent(
-          `/payment/complete${typeof window !== "undefined" ? window.location.search : ""}`,
-        );
-        window.location.replace(`/login?next=${next}`);
+        const next = `/payment/complete${typeof window !== "undefined" ? window.location.search : ""}`;
+        window.location.replace(buildLoginRedirect(next));
         return;
       }
 

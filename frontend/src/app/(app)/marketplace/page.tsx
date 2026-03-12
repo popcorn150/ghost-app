@@ -7,6 +7,7 @@ import { FaCompass, FaGamepad, FaSearch, FaTag } from "react-icons/fa";
 import { toast } from "sonner";
 import { RiskBadge } from "@/components/shared/risk-badge";
 import { fetchListings, formatListingPrice, type Listing } from "@/lib/api/listings";
+import { buildLoginRedirect } from "@/features/auth/login-redirect";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
 
@@ -31,7 +32,7 @@ export default function MarketplacePage() {
         } = await supabase.auth.getSession();
 
         if (!session?.access_token) {
-          router.replace("/login");
+          router.replace(buildLoginRedirect("/marketplace"));
           return;
         }
 

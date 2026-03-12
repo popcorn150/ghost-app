@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { resolvePostLoginPath } from "@/features/auth/post-login-path";
+import { buildLoginRedirect } from "@/features/auth/login-redirect";
 import { getSupabaseClient } from "@/lib/supabase/client";
 
 export const dynamic = "force-dynamic";
@@ -59,7 +60,7 @@ export default function AuthCallbackPage() {
 
       const accessToken = await waitForSession(SESSION_WAIT_TIMEOUT_MS);
       if (!accessToken) {
-        window.location.replace(`/login?next=${encodeURIComponent(fallbackPath)}`);
+        window.location.replace(buildLoginRedirect(fallbackPath));
         return;
       }
 
@@ -76,7 +77,7 @@ export default function AuthCallbackPage() {
     };
 
     finishAuth().catch(() => {
-      window.location.replace("/login");
+      window.location.replace(buildLoginRedirect("/dashboard"));
     });
   }, []);
 

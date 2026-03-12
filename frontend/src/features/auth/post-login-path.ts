@@ -5,7 +5,7 @@ function isSafeAppPath(path: string | null | undefined): path is string {
     return false;
   }
 
-  const blockedPrefixes = ["/login", "/auth", "/onboarding"];
+  const blockedPrefixes = ["/auth", "/onboarding"];
   return !blockedPrefixes.some((prefix) => path === prefix || path.startsWith(`${prefix}/`));
 }
 
