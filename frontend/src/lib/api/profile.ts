@@ -263,3 +263,33 @@ export async function fetchPayoutReadiness(accessToken: string): Promise<PayoutR
 
   return (await response.json()) as PayoutReadiness;
 }
+
+export async function deleteMyAccount(accessToken: string, reason: string) {
+  const baseUrl = apiBaseUrl();
+
+  const response = await fetch(`${baseUrl}/profile/delete`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify({ reason }),
+  });
+
+  if (!response.ok) {
+    let message = `Account deletion failed (${response.status})`;
+    try {
+      const errorPayload = (await response.json()) as { message?: string | string[] };
+      if (Array.isArray(errorPayload.message)) {
+        message = errorPayload.message.join(". ");
+      } else if (errorPayload.message) {
+        message = errorPayload.message;
+      }
+    } catch {
+      // keep fallback
+    }
+    throw new Error(message);
+  }
+
+  return (await response.json()) as { success: boolean };
+}

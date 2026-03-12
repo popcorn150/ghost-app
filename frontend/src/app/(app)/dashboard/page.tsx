@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   FaCamera,
   FaComments,
@@ -42,6 +42,7 @@ import {
   type WalletSnapshot,
 } from "@/lib/api/wallet";
 import {
+  deleteMyAccount,
   fetchNigerianBanks,
   fetchMyProfile,
   fetchPayoutReadiness,
@@ -100,6 +101,10 @@ export default function DashboardPage() {
   const [walletSnapshot, setWalletSnapshot] = useState<WalletSnapshot | null>(null);
   const [walletError, setWalletError] = useState<string | null>(null);
   const [withdrawalAmountDraft, setWithdrawalAmountDraft] = useState("");
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [deleteReason, setDeleteReason] = useState("");
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [isDeletingAccount, setIsDeletingAccount] = useState(false);
   const [isCreatingWithdrawal, setIsCreatingWithdrawal] = useState(false);
   const [withdrawalActionError, setWithdrawalActionError] = useState<string | null>(null);
   const [withdrawalActionSuccess, setWithdrawalActionSuccess] = useState<string | null>(null);
@@ -344,7 +349,7 @@ const manageableAccounts = sellerAccounts.filter((item) => item.status !== "SOLD
       mounted = false;
       window.clearInterval(intervalId);
     };
-  }, []);
+  }, [payoutAccountNumber, payoutBankCode]);
 
   useEffect(() => {
     if (!avatarFile) {
@@ -542,6 +547,51 @@ const manageableAccounts = sellerAccounts.filter((item) => item.status !== "SOLD
     }
   };
 
+  const openDeleteModal = () => {
+    setDeleteReason("");
+    setDeleteError(null);
+    setIsDeleteModalOpen(true);
+  };
+
+  const closeDeleteModal = () => {
+    if (isDeletingAccount) {
+      return;
+    }
+    setIsDeleteModalOpen(false);
+    setDeleteError(null);
+  };
+
+  const handleDeleteAccount = async () => {
+    const trimmed = deleteReason.trim();
+    if (!trimmed) {
+      setDeleteError("Please tell us why you want to delete your account.");
+      return;
+    }
+
+    setIsDeletingAccount(true);
+    setDeleteError(null);
+
+    try {
+      const supabase = getSupabaseClient();
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
+      if (!session?.access_token) {
+        throw new Error("Session expired. Please sign in again.");
+      }
+
+      await deleteMyAccount(session.access_token, trimmed);
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      await supabase.auth.signOut({ scope: "local" });
+      window.location.replace("/");
+    } catch (deleteError) {
+      setDeleteError(deleteError instanceof Error ? deleteError.message : "Failed to delete account.");
+    } finally {
+      setIsDeletingAccount(false);
+    }
+  };
+
   const handleShareListing = async (accountId: string, listingTitle?: string) => {
     const url = `${window.location.origin}/share/${accountId}`;
     const message = `I just uploaded this game account for sale on Ghost. Check it out: ${
@@ -606,7 +656,7 @@ const manageableAccounts = sellerAccounts.filter((item) => item.status !== "SOLD
     }
   };
 
-  const handleResolveAccount = async (bankCodeArg?: string, accountNumberArg?: string) => {
+  const handleResolveAccount = useCallback(async (bankCodeArg?: string, accountNumberArg?: string) => {
     setResolveError(null);
     setResolveSuccess(null);
     setPayoutSaveError(null);
@@ -650,7 +700,7 @@ const manageableAccounts = sellerAccounts.filter((item) => item.status !== "SOLD
     } finally {
       setIsResolvingAccount(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     if (!payoutBankCode.trim() || !/^\d{10}$/.test(payoutAccountNumber.trim())) {
@@ -669,7 +719,7 @@ const manageableAccounts = sellerAccounts.filter((item) => item.status !== "SOLD
     return () => {
       window.clearTimeout(timeoutId);
     };
-  }, [lastResolvedKey, payoutAccountNumber, payoutBankCode]);
+  }, [handleResolveAccount, lastResolvedKey, payoutAccountNumber, payoutBankCode]);
 
   const handleCreateWithdrawal = async () => {
     setWithdrawalActionError(null);
@@ -712,19 +762,8 @@ const manageableAccounts = sellerAccounts.filter((item) => item.status !== "SOLD
     return ageMs <= EDIT_WINDOW_MINUTES * 60 * 1000;
   };
 
-  const deletionMailTo = useMemo(() => {
-    const supportEmail = process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "ghostincorp152000@gmail.com";
-    const subject = encodeURIComponent("Ghost account deletion request");
-    const body = encodeURIComponent(
-      `Hello Ghost Support,\n\nI want to request account deletion.\nProfile ID: ${profile?.id || "unknown"}\nEmail: ${
-        profile?.email || "unknown"
-      }\n\nThank you.`,
-    );
-    return `mailto:${supportEmail}?subject=${subject}&body=${body}`;
-  }, [profile?.email, profile?.id]);
-
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-[1400px] px-3 py-12 sm:px-10">
+    <main className="mx-auto flex min-h-screen w-full max-w-350 px-3 py-12 sm:px-10">
       <section className="w-full space-y-8 py-1 sm:py-2">
         <header className="rounded-2xl border border-white/10 bg-black/20 p-3">
           <div className="flex flex-col items-center sm:flex-row sm:items-start sm:justify-between">
@@ -1563,19 +1602,64 @@ const manageableAccounts = sellerAccounts.filter((item) => item.status !== "SOLD
             <article className="space-y-3 rounded-xl border border-red-500/25 bg-red-500/8 p-4">
               <h3 className="text-sm font-medium text-red-100">Danger Zone</h3>
               <p className="text-xs text-red-200/90">
-                Account deletion is handled manually for now. This prevents accidental permanent loss.
+                Deleting your account permanently removes your profile, listings, and order history.
               </p>
-              <a
-                href={deletionMailTo}
+              <button
+                type="button"
+                onClick={openDeleteModal}
                 className="inline-flex items-center gap-2 rounded-xl border border-red-400/35 bg-red-500/15 px-3 py-2 text-xs text-red-100 hover:bg-red-500/25"
               >
                 <FaTrash className="text-[10px]" />
-                Request Account Deletion
-              </a>
+                Delete Account
+              </button>
             </article>
           </section>
         ) : null}
       </section>
+      {isDeleteModalOpen ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4">
+          <button
+            type="button"
+            onClick={closeDeleteModal}
+            className="absolute inset-0 h-full w-full cursor-default"
+            aria-label="Close delete account modal"
+          />
+          <section className="relative w-full max-w-md rounded-2xl border border-white/10 bg-card/95 p-5 shadow-2xl shadow-black/40">
+            <h2 className="text-lg font-semibold text-foreground">Delete your account</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Tell us why you want to delete your Ghost account.
+            </p>
+            <div className="mt-4 space-y-2">
+              <textarea
+                value={deleteReason}
+                onChange={(event) => setDeleteReason(event.target.value)}
+                rows={4}
+                placeholder="Share your reason..."
+                className="w-full resize-none rounded-xl border border-white/15 bg-background/60 px-3 py-2 text-sm text-foreground outline-none focus:border-red-300/50"
+              />
+              {deleteError ? <p className="text-xs text-red-300">{deleteError}</p> : null}
+            </div>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={closeDeleteModal}
+                disabled={isDeletingAccount}
+                className="inline-flex flex-1 items-center justify-center rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-xs text-foreground hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleDeleteAccount}
+                disabled={isDeletingAccount}
+                className="inline-flex flex-1 items-center justify-center rounded-xl bg-red-500/90 px-4 py-2 text-xs font-semibold text-white hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {isDeletingAccount ? "Deleting..." : "Delete Account"}
+              </button>
+            </div>
+          </section>
+        </div>
+      ) : null}
     </main>
   );
 }
