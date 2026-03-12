@@ -14,6 +14,7 @@ This runbook is the final production-hardening checklist for the Ghost backend o
   - `SUPABASE_ANON_KEY`
   - `RESEND_API_KEY`
   - `FROM_EMAIL`
+  - `ADMIN_EMAIL`
   - `PAYSTACK_SECRET_KEY`
   - `PAYSTACK_CALLBACK_URL`
   - `ADMIN_API_KEY`

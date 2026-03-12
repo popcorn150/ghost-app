@@ -129,7 +129,7 @@ export class EmailService {
     listingTitle: string;
   }) {
     const template = buildAdminDisputeTemplate(params);
-    await this.sendTemplateEmail(process.env.FROM_EMAIL!, template);
+    await this.sendTemplateEmail(process.env.ADMIN_EMAIL!, template);
   }
 
   async sendSellerDisputeWarningEmail(params: {
