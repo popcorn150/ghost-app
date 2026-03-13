@@ -18,7 +18,8 @@ export async function generateMetadata({ params }: ShareListingPageProps): Promi
   try {
     const listing = await fetchPublicListingById(id);
     const title = `${listing.title} • Ghost Marketplace`;
-    const description = `${listing.description.slice(0, 140)}${listing.description.length > 140 ? "..." : ""}`;
+    const baseDescription = `${listing.description.slice(0, 140)}${listing.description.length > 140 ? "..." : ""}`;
+    const description = `${baseDescription} Price: ${formatListingPrice(listing.price)}.`;
     const image = listing.screenshots[0] || `${appUrl()}/og-default.png`;
     const url = `${appUrl()}/share/${id}`;
 

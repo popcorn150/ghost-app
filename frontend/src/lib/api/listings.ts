@@ -16,6 +16,12 @@ export type Listing = {
   };
 };
 
+export type ListingsResponse = {
+  total: number;
+  items: Listing[];
+  pagination: { page: number; limit: number; total: number; totalPages: number };
+};
+
 function apiBaseUrl() {
   const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
 
@@ -32,9 +38,18 @@ function authHeaders(accessToken: string) {
   };
 }
 
-export async function fetchListings(accessToken: string): Promise<Listing[]> {
+export async function fetchListings(
+  accessToken: string,
+  options?: { page?: number; limit?: number; search?: string; genre?: string },
+): Promise<ListingsResponse> {
   const baseUrl = apiBaseUrl();
-  const endpoint = `${baseUrl}/listings`;
+  const params = new URLSearchParams();
+  if (options?.page) params.set("page", String(options.page));
+  if (options?.limit) params.set("limit", String(options.limit));
+  if (options?.search) params.set("search", options.search);
+  if (options?.genre) params.set("genre", options.genre);
+  const query = params.toString();
+  const endpoint = `${baseUrl}/listings${query ? `?${query}` : ""}`;
 
   let response: Response;
   try {
@@ -54,7 +69,7 @@ export async function fetchListings(accessToken: string): Promise<Listing[]> {
     throw new Error(`Failed to load listings (${response.status})`);
   }
 
-  return (await response.json()) as Listing[];
+  return (await response.json()) as ListingsResponse;
 }
 
 export async function fetchListingById(id: string, accessToken: string): Promise<Listing> {

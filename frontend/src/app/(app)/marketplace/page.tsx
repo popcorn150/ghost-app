@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
-import { FaCompass, FaGamepad, FaSearch, FaTag } from "react-icons/fa";
+import { FaCompass, FaGamepad, FaRedo, FaSearch, FaTag } from "react-icons/fa";
 import { toast } from "sonner";
 import { RiskBadge } from "@/components/shared/risk-badge";
 import { fetchListings, formatListingPrice, type Listing } from "@/lib/api/listings";
@@ -16,15 +16,29 @@ export const dynamic = "force-dynamic";
 export default function MarketplacePage() {
   const [listings, setListings] = useState<Listing[]>([]);
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [genre, setGenre] = useState("all");
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState<number | null>(null);
+  const [totalListings, setTotalListings] = useState<number | null>(null);
   const router = useRouter();
+
+  useEffect(() => {
+    const timeoutId = window.setTimeout(() => {
+      setDebouncedSearch(search.trim());
+      setPage(1);
+    }, 350);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [search]);
 
   useEffect(() => {
     let mounted = true;
 
     const load = async () => {
+      setIsLoading(true);
       try {
         const supabase = getSupabaseClient();
         const {
@@ -36,10 +50,17 @@ export default function MarketplacePage() {
           return;
         }
 
-        const data = await fetchListings(session.access_token);
+        const data = await fetchListings(session.access_token, {
+          page,
+          limit: 60,
+          search: debouncedSearch.length > 0 ? debouncedSearch : undefined,
+          genre: genre !== "all" ? genre : undefined,
+        });
 
         if (mounted) {
-          setListings(data);
+          setListings(data.items);
+          setTotalPages(data.pagination.totalPages);
+          setTotalListings(data.total);
         }
       } catch (loadError) {
         if (mounted) {
@@ -57,27 +78,12 @@ export default function MarketplacePage() {
     return () => {
       mounted = false;
     };
-  }, [router]);
+  }, [debouncedSearch, genre, page, router]);
 
   const genres = useMemo(() => {
     const values = new Set(listings.map((item) => item.genre).filter(Boolean));
     return ["all", ...Array.from(values).sort((a, b) => a.localeCompare(b))];
   }, [listings]);
-
-  const filtered = useMemo(() => {
-    const keyword = search.trim().toLowerCase();
-
-    return listings.filter((item) => {
-      const matchesGenre = genre === "all" || item.genre === genre;
-      const matchesSearch =
-        keyword.length === 0 ||
-        item.title.toLowerCase().includes(keyword) ||
-        item.description.toLowerCase().includes(keyword) ||
-        item.owner.username?.toLowerCase().includes(keyword);
-
-      return matchesGenre && matchesSearch;
-    });
-  }, [genre, listings, search]);
 
   useEffect(() => {
     if (error) {
@@ -86,6 +92,37 @@ export default function MarketplacePage() {
       });
     }
   }, [error]);
+
+  const handleRefresh = async () => {
+    setError(null);
+    setIsLoading(true);
+
+    try {
+      const supabase = getSupabaseClient();
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
+      if (!session?.access_token) {
+        router.replace(buildLoginRedirect("/marketplace"));
+        return;
+      }
+
+      const data = await fetchListings(session.access_token, {
+        page,
+        limit: 60,
+        search: debouncedSearch.length > 0 ? debouncedSearch : undefined,
+        genre: genre !== "all" ? genre : undefined,
+      });
+      setListings(data.items);
+      setTotalPages(data.pagination.totalPages);
+      setTotalListings(data.total);
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : "Failed to load listings");
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   return (
     <main className="mx-auto min-h-screen w-full max-w-7xl px-3 py-10 sm:px-10">
@@ -131,7 +168,10 @@ export default function MarketplacePage() {
 
           <select
             value={genre}
-            onChange={(event) => setGenre(event.target.value)}
+            onChange={(event) => {
+              setGenre(event.target.value);
+              setPage(1);
+            }}
             className="rounded-xl border border-white/15 bg-background/55 px-3 py-2.5 text-sm text-foreground outline-none focus:border-blue-300/50"
           >
             {genres.map((item) => (
@@ -140,6 +180,53 @@ export default function MarketplacePage() {
               </option>
             ))}
           </select>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-background/50 px-4 py-3 text-xs text-muted-foreground">
+          <div className="flex flex-wrap items-center gap-3">
+            <span>
+              {totalListings !== null ? `${totalListings} listings` : ""}
+            </span>
+            {totalPages ? (
+              <span>
+                Page {page} of {totalPages}
+              </span>
+            ) : null}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                const next = Math.max(1, page - 1);
+                if (next !== page) setPage(next);
+              }}
+              disabled={page <= 1 || isLoading}
+              className="rounded-lg border border-white/15 bg-white/5 px-3 py-1 text-xs text-foreground hover:bg-white/10 disabled:opacity-60"
+            >
+              Previous
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (!totalPages) return;
+                const next = Math.min(totalPages, page + 1);
+                if (next !== page) setPage(next);
+              }}
+              disabled={isLoading || (totalPages ? page >= totalPages : false)}
+              className="rounded-lg border border-white/15 bg-white/5 px-3 py-1 text-xs text-foreground hover:bg-white/10 disabled:opacity-60"
+            >
+              Next
+            </button>
+            <button
+              type="button"
+              onClick={handleRefresh}
+              disabled={isLoading}
+              className="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-white/5 px-3 py-1 text-xs text-foreground hover:bg-white/10 disabled:opacity-60"
+            >
+              <FaRedo className="text-[10px]" />
+              Refresh
+            </button>
+          </div>
         </div>
 
         {isLoading ? (
@@ -152,15 +239,15 @@ export default function MarketplacePage() {
 
         {error ? <p className="text-sm text-red-300">{error}</p> : null}
 
-        {!isLoading && !error && filtered.length === 0 ? (
+        {!isLoading && !error && listings.length === 0 ? (
           <div className="rounded-2xl border border-white/10 bg-background/50 p-8 text-center">
             <p className="text-sm text-muted-foreground">No listings match your filters yet.</p>
           </div>
         ) : null}
 
-        {!isLoading && !error && filtered.length > 0 ? (
+        {!isLoading && !error && listings.length > 0 ? (
           <div className="grid grid-cols-2 gap-1.5 sm:gap-2 lg:grid-cols-3">
-            {filtered.map((listing, idx) => {
+            {listings.map((listing, idx) => {
               const cover = listing.screenshots[0];
               return (
                 <motion.article
