@@ -2,9 +2,15 @@ import type { Metadata } from "next";
 import { AppToaster } from "@/features/ui/app-toaster";
 import "./globals.css";
 
+export const viewport = {
+  width: "device-width",
+  initialScale: 1,
+  themeColor: "#0f172a",
+};
+
 export const metadata: Metadata = {
   title: "Ghost",
-  description: "Marketplace for gaming accounts",
+  description: "Ghost is a secure marketplace to buy and sell gaming accounts with escrow protection.",
   icons: {
     icon: [
       { url: "/favicon.ico" },
@@ -16,6 +22,9 @@ export const metadata: Metadata = {
     ],
   },
   manifest: "/site.webmanifest",
+  alternates: {
+    canonical: "https://www.ghostplay.store",
+  },
   openGraph: {
     title: "Ghost — Buy & Sell Game Accounts Safely",
     description: "Secure marketplace for buying and selling game accounts with escrow protection.",
