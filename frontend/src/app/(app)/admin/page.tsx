@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   fetchAdminPlatformFeeLedger,
@@ -161,7 +161,7 @@ export default function AdminPage() {
     }
   };
 
-  const loadUsers = async (key: string, page = usersPage) => {
+  const loadUsers = useCallback(async (key: string, page = usersPage) => {
     setLoadingUsers(true);
     setError(null);
 
@@ -176,9 +176,9 @@ export default function AdminPage() {
     } finally {
       setLoadingUsers(false);
     }
-  };
+  }, [usersLimit, usersPage]);
 
-  const loadDeletedUsers = async (key: string, page = deletedPage) => {
+  const loadDeletedUsers = useCallback(async (key: string, page = deletedPage) => {
     setLoadingDeletedUsers(true);
     setError(null);
 
@@ -193,7 +193,7 @@ export default function AdminPage() {
     } finally {
       setLoadingDeletedUsers(false);
     }
-  };
+  }, [deletedPage, usersLimit]);
 
   useEffect(() => {
     if (!isUnlocked || primaryView !== "users") {
@@ -226,6 +226,8 @@ export default function AdminPage() {
     deletedTotal,
     deletedUsers.length,
     isUnlocked,
+    loadDeletedUsers,
+    loadUsers,
     primaryView,
     users.length,
     usersFilter,
@@ -305,7 +307,7 @@ export default function AdminPage() {
 
   if (!accessReady) {
     return (
-      <main className="mx-auto flex min-h-screen w-full max-w-[1400px] px-3 py-12 sm:px-10">
+      <main className="mx-auto flex min-h-screen w-full max-w-350 px-3 py-12 sm:px-10">
         <section className="w-full py-1 text-sm text-muted-foreground">
           Checking admin access...
         </section>
@@ -314,7 +316,7 @@ export default function AdminPage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-[1400px] px-3 py-12 sm:px-10">
+    <main className="mx-auto flex min-h-screen w-full max-w-350 px-3 py-12 sm:px-10">
       <section className="w-full space-y-6 py-1 sm:py-2">
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div>
