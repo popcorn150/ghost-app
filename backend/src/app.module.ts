@@ -13,6 +13,7 @@ import { EscrowModule } from './escrow/escrow.module';
 import { ScheduleModule } from '@nestjs/schedule';
 import { NotificationsModule } from './notifications/notifications.module';
 import { AdminDisputesModule } from './admin-disputes/admin-disputes.module';
+import { AdminUsersModule } from './admin-users/admin-users.module';
 import { MessagesModule } from './messages/messages.module';
 import { CredentialRequestsModule } from './credentials/credential-requests.module';
 import { validateEnv } from './config/env.validation';
@@ -36,6 +37,7 @@ import { AchievementsModule } from './achievements/achievements.module';
     EscrowModule,
     NotificationsModule,
     AdminDisputesModule,
+    AdminUsersModule,
     MessagesModule,
     CredentialRequestsModule,
     WalletModule,

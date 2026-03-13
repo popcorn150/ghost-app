@@ -65,13 +65,27 @@ export class ProfileService {
       where: { supabaseId: user.id },
     });
 
-    if (existing) return existing;
+    if (existing) {
+      const now = Date.now();
+      const lastActiveAt = existing.lastActiveAt?.getTime() ?? 0;
+      const fiveMinutesMs = 5 * 60 * 1000;
+
+      if (now - lastActiveAt > fiveMinutesMs) {
+        return this.prisma.profile.update({
+          where: { id: existing.id },
+          data: { lastActiveAt: new Date(now) },
+        });
+      }
+
+      return existing;
+    }
 
     return this.prisma.profile.create({
       data: {
         supabaseId: user.id,
         email: user.email,
         status: 'INCOMPLETE',
+        lastActiveAt: new Date(),
       },
     });
   }
