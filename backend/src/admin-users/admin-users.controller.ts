@@ -13,12 +13,21 @@ export class AdminUsersController {
   constructor(private readonly adminUsersService: AdminUsersService) {}
 
   @Get()
-  listUsers(@Query('page') page?: string, @Query('limit') limit?: string) {
+  listUsers(
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+    @Query('status') status?: string,
+  ) {
     const parsedPage = Number(page);
     const parsedLimit = Number(limit);
     const safePage = Number.isInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1;
     const safeLimit = Number.isInteger(parsedLimit) && parsedLimit > 0 ? Math.min(parsedLimit, 200) : 50;
+    const normalizedStatus = status?.toUpperCase() === 'DELETED' ? 'DELETED' : 'ALL';
 
-    return this.adminUsersService.listUsers(safePage, safeLimit);
+    return this.adminUsersService.listUsers({
+      page: safePage,
+      limit: safeLimit,
+      status: normalizedStatus,
+    });
   }
 }

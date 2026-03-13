@@ -421,7 +421,7 @@ export class ProfileService {
     return this.prisma.$transaction(async (tx) => {
       const profile = await tx.profile.findUnique({
         where: { id: profileId },
-        select: { id: true, email: true },
+        select: { id: true, email: true, username: true },
       });
 
       if (!profile) {
@@ -507,6 +507,7 @@ export class ProfileService {
           details: {
             profileId,
             email: profile.email,
+            username: profile.username ?? null,
             reason,
           },
         },
