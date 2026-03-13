@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   fetchAdminPlatformFeeLedger,
+  fetchAdminUsers,
   executeAdminWithdrawal,
   fetchAdminAuditLogs,
   fetchAdminDisputes,
@@ -12,8 +13,10 @@ import {
   resolveDispute,
   unfreezeDispute,
   type AdminAuditLogItem,
+  type AdminDeletedUser,
   type AdminDispute,
   type AdminPlatformFeeEntry,
+  type AdminUser,
   type AdminWithdrawal,
 } from "@/lib/api/admin-disputes";
 import { fetchMyProfile, type ProfileMe } from "@/lib/api/profile";
@@ -26,6 +29,7 @@ export default function AdminPage() {
   const [profile, setProfile] = useState<ProfileMe | null>(null);
   const [adminApiKey, setAdminApiKey] = useState("");
   const [isUnlocked, setIsUnlocked] = useState(false);
+  const [primaryView, setPrimaryView] = useState<"disputes" | "users">("disputes");
   const [activeView, setActiveView] = useState<"active" | "closed">("active");
   const [disputes, setDisputes] = useState<AdminDispute[]>([]);
   const [withdrawals, setWithdrawals] = useState<AdminWithdrawal[]>([]);
@@ -33,10 +37,22 @@ export default function AdminPage() {
   const [platformFeeEntries, setPlatformFeeEntries] = useState<AdminPlatformFeeEntry[]>([]);
   const [platformFeeTotalKobo, setPlatformFeeTotalKobo] = useState(0);
   const [platformFeeCount, setPlatformFeeCount] = useState(0);
+  const [users, setUsers] = useState<AdminUser[]>([]);
+  const [usersTotal, setUsersTotal] = useState<number | null>(null);
+  const [usersPage, setUsersPage] = useState(1);
+  const [usersLimit] = useState(50);
+  const [usersTotalPages, setUsersTotalPages] = useState<number | null>(null);
+  const [deletedUsers, setDeletedUsers] = useState<AdminDeletedUser[]>([]);
+  const [deletedTotal, setDeletedTotal] = useState<number | null>(null);
+  const [deletedPage, setDeletedPage] = useState(1);
+  const [deletedTotalPages, setDeletedTotalPages] = useState<number | null>(null);
+  const [usersFilter, setUsersFilter] = useState<"all" | "deleted">("all");
   const [loadingDisputes, setLoadingDisputes] = useState(false);
   const [loadingWithdrawals, setLoadingWithdrawals] = useState(false);
   const [loadingLogs, setLoadingLogs] = useState(false);
   const [loadingPlatformFees, setLoadingPlatformFees] = useState(false);
+  const [loadingUsers, setLoadingUsers] = useState(false);
+  const [loadingDeletedUsers, setLoadingDeletedUsers] = useState(false);
   const [actionBusyId, setActionBusyId] = useState<string | null>(null);
   const [actionBusyWithdrawalId, setActionBusyWithdrawalId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -119,6 +135,78 @@ export default function AdminPage() {
       setLoadingPlatformFees(false);
     }
   };
+
+  const loadUsers = async (key: string, page = usersPage) => {
+    setLoadingUsers(true);
+    setError(null);
+
+    try {
+      const result = await fetchAdminUsers(key, { page, limit: usersLimit });
+      setUsers(result.users as AdminUser[]);
+      setUsersTotal(result.total);
+      setUsersTotalPages(result.pagination.totalPages);
+      setUsersPage(result.pagination.page);
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : "Failed to load users.");
+    } finally {
+      setLoadingUsers(false);
+    }
+  };
+
+  const loadDeletedUsers = async (key: string, page = deletedPage) => {
+    setLoadingDeletedUsers(true);
+    setError(null);
+
+    try {
+      const result = await fetchAdminUsers(key, { page, limit: usersLimit, status: "DELETED" });
+      setDeletedUsers(result.users as AdminDeletedUser[]);
+      setDeletedTotal(result.total);
+      setDeletedTotalPages(result.pagination.totalPages);
+      setDeletedPage(result.pagination.page);
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : "Failed to load deleted users.");
+    } finally {
+      setLoadingDeletedUsers(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!isUnlocked || primaryView !== "users") {
+      return;
+    }
+
+    const key = adminApiKey.trim();
+    if (!key) {
+      setError("Admin API key is required.");
+      return;
+    }
+
+    if (usersFilter === "all") {
+      if (usersTotal !== null || users.length > 0) {
+        return;
+      }
+
+      loadUsers(key, usersPage);
+      return;
+    }
+
+    if (deletedTotal !== null || deletedUsers.length > 0) {
+      return;
+    }
+
+    loadDeletedUsers(key, deletedPage);
+  }, [
+    adminApiKey,
+    deletedPage,
+    deletedTotal,
+    deletedUsers.length,
+    isUnlocked,
+    primaryView,
+    users.length,
+    usersFilter,
+    usersPage,
+    usersTotal,
+  ]);
 
   const handleUnlock = async (event: FormEvent) => {
     event.preventDefault();
@@ -245,260 +333,528 @@ export default function AdminPage() {
                 <div className="flex w-max snap-x snap-mandatory items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => setActiveView("active")}
+                    onClick={() => setPrimaryView("disputes")}
                     className={`shrink-0 snap-start rounded-lg px-3 py-1.5 text-xs ${
-                      activeView === "active"
+                      primaryView === "disputes"
                         ? "bg-primary font-medium text-primary-foreground"
                         : "border border-white/15 bg-white/5 text-foreground hover:bg-white/10"
                     }`}
                   >
-                    Active Disputes
+                    Disputes
                   </button>
                   <button
                     type="button"
-                    onClick={() => setActiveView("closed")}
+                    onClick={() => {
+                      setPrimaryView("users");
+                      setUsers([]);
+                      setUsersTotal(null);
+                      setUsersTotalPages(null);
+                      setUsersPage(1);
+                      setDeletedUsers([]);
+                      setDeletedTotal(null);
+                      setDeletedTotalPages(null);
+                      setDeletedPage(1);
+                      setUsersFilter("all");
+                    }}
                     className={`shrink-0 snap-start rounded-lg px-3 py-1.5 text-xs ${
-                      activeView === "closed"
+                      primaryView === "users"
                         ? "bg-primary font-medium text-primary-foreground"
                         : "border border-white/15 bg-white/5 text-foreground hover:bg-white/10"
                     }`}
                   >
-                    Closed Disputes
+                    Users{usersTotal !== null ? ` (${usersTotal})` : ""}
                   </button>
                 </div>
               </div>
             </section>
 
-            <section className="space-y-3 rounded-2xl border border-white/10 bg-background/50 p-4">
-              <h2 className="text-sm font-medium text-foreground">
-                {activeView === "active" ? "Active Disputes" : "Closed Disputes"}
-              </h2>
-              {loadingDisputes ? <p className="text-xs text-muted-foreground">Loading disputes...</p> : null}
-              {!loadingDisputes && visibleDisputes.length === 0 ? (
-                <p className="text-xs text-muted-foreground">No disputes found.</p>
-              ) : null}
-
-              <div className="space-y-3">
-                {visibleDisputes.map((dispute) => (
-                  <article key={dispute.id} className="rounded-xl border border-white/10 bg-card/70 p-3">
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div>
-                        <p className="text-sm font-medium text-foreground">{dispute.order.account.title}</p>
-                        <p className="text-xs text-muted-foreground">
-                          Dispute: {dispute.id} • Order: {dispute.orderId}
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          Status: {dispute.status} • Escrow: {dispute.escrow.status} • Order: {dispute.order.status}
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          Buyer: {dispute.order.buyerProfile.username || dispute.order.buyerProfile.email}
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          Seller: {dispute.order.sellerProfile.username || dispute.order.sellerProfile.email}
-                        </p>
-                      </div>
+            {primaryView === "disputes" ? (
+              <>
+                <section className="rounded-2xl border border-white/10 bg-background/50 p-4">
+                  <div className="-mx-1 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                    <div className="flex w-max snap-x snap-mandatory items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setActiveView("active")}
+                        className={`shrink-0 snap-start rounded-lg px-3 py-1.5 text-xs ${
+                          activeView === "active"
+                            ? "bg-primary font-medium text-primary-foreground"
+                            : "border border-white/15 bg-white/5 text-foreground hover:bg-white/10"
+                        }`}
+                      >
+                        Active Disputes
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setActiveView("closed")}
+                        className={`shrink-0 snap-start rounded-lg px-3 py-1.5 text-xs ${
+                          activeView === "closed"
+                            ? "bg-primary font-medium text-primary-foreground"
+                            : "border border-white/15 bg-white/5 text-foreground hover:bg-white/10"
+                        }`}
+                      >
+                        Closed Disputes
+                      </button>
                     </div>
+                  </div>
+                </section>
 
-                    {activeView === "active" ? (
-                      <>
-                        <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-                          <button
-                            type="button"
-                            onClick={() => runAction(dispute.id, freezeDispute)}
-                            disabled={actionBusyId === dispute.id}
-                            className="rounded-lg border border-white/15 bg-white/5 px-2.5 py-2 text-xs text-foreground hover:bg-white/10 disabled:opacity-60"
-                          >
-                            Freeze
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => runAction(dispute.id, unfreezeDispute)}
-                            disabled={actionBusyId === dispute.id}
-                            className="rounded-lg border border-white/15 bg-white/5 px-2.5 py-2 text-xs text-foreground hover:bg-white/10 disabled:opacity-60"
-                          >
-                            Unfreeze
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              runAction(dispute.id, (key, id) =>
-                                resolveDispute(key, id, "BUYER_REFUND", actionNote[dispute.id]),
-                              )
-                            }
-                            disabled={actionBusyId === dispute.id}
-                            className="rounded-lg bg-red-500/85 px-2.5 py-2 text-xs font-medium text-white hover:bg-red-500 disabled:opacity-60"
-                          >
-                            Refund Buyer
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              runAction(dispute.id, (key, id) =>
-                                resolveDispute(key, id, "SELLER_RELEASE", actionNote[dispute.id]),
-                              )
-                            }
-                            disabled={actionBusyId === dispute.id}
-                            className="rounded-lg bg-emerald-500/85 px-2.5 py-2 text-xs font-medium text-white hover:bg-emerald-500 disabled:opacity-60"
-                          >
-                            Release Seller
-                          </button>
+                <section className="space-y-3 rounded-2xl border border-white/10 bg-background/50 p-4">
+                  <h2 className="text-sm font-medium text-foreground">
+                    {activeView === "active" ? "Active Disputes" : "Closed Disputes"}
+                  </h2>
+                  {loadingDisputes ? <p className="text-xs text-muted-foreground">Loading disputes...</p> : null}
+                  {!loadingDisputes && visibleDisputes.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">No disputes found.</p>
+                  ) : null}
+
+                  <div className="space-y-3">
+                    {visibleDisputes.map((dispute) => (
+                      <article key={dispute.id} className="rounded-xl border border-white/10 bg-card/70 p-3">
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div>
+                            <p className="text-sm font-medium text-foreground">{dispute.order.account.title}</p>
+                            <p className="text-xs text-muted-foreground">
+                              Dispute: {dispute.id} • Order: {dispute.orderId}
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                              Status: {dispute.status} • Escrow: {dispute.escrow.status} • Order: {dispute.order.status}
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                              Buyer: {dispute.order.buyerProfile.username || dispute.order.buyerProfile.email}
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                              Seller: {dispute.order.sellerProfile.username || dispute.order.sellerProfile.email}
+                            </p>
+                          </div>
                         </div>
 
-                        <textarea
-                          value={actionNote[dispute.id] ?? ""}
-                          onChange={(event) =>
-                            setActionNote((prev) => ({
-                              ...prev,
-                              [dispute.id]: event.target.value,
-                            }))
-                          }
-                          placeholder="Optional admin note"
-                          className="mt-2 w-full rounded-lg border border-white/15 bg-background/60 px-2.5 py-2 text-xs text-foreground outline-none focus:border-blue-300/50"
-                          rows={2}
-                        />
-                      </>
-                    ) : null}
-                  </article>
-                ))}
-              </div>
-            </section>
+                        {activeView === "active" ? (
+                          <>
+                            <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                              <button
+                                type="button"
+                                onClick={() => runAction(dispute.id, freezeDispute)}
+                                disabled={actionBusyId === dispute.id}
+                                className="rounded-lg border border-white/15 bg-white/5 px-2.5 py-2 text-xs text-foreground hover:bg-white/10 disabled:opacity-60"
+                              >
+                                Freeze
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => runAction(dispute.id, unfreezeDispute)}
+                                disabled={actionBusyId === dispute.id}
+                                className="rounded-lg border border-white/15 bg-white/5 px-2.5 py-2 text-xs text-foreground hover:bg-white/10 disabled:opacity-60"
+                              >
+                                Unfreeze
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  runAction(dispute.id, (key, id) =>
+                                    resolveDispute(key, id, "BUYER_REFUND", actionNote[dispute.id]),
+                                  )
+                                }
+                                disabled={actionBusyId === dispute.id}
+                                className="rounded-lg bg-red-500/85 px-2.5 py-2 text-xs font-medium text-white hover:bg-red-500 disabled:opacity-60"
+                              >
+                                Refund Buyer
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  runAction(dispute.id, (key, id) =>
+                                    resolveDispute(key, id, "SELLER_RELEASE", actionNote[dispute.id]),
+                                  )
+                                }
+                                disabled={actionBusyId === dispute.id}
+                                className="rounded-lg bg-emerald-500/85 px-2.5 py-2 text-xs font-medium text-white hover:bg-emerald-500 disabled:opacity-60"
+                              >
+                                Release Seller
+                              </button>
+                            </div>
 
-            <section className="space-y-3 rounded-2xl border border-white/10 bg-background/50 p-4">
-              <h2 className="text-sm font-medium text-foreground">Platform Fee Earnings</h2>
-              {loadingPlatformFees ? <p className="text-xs text-muted-foreground">Loading platform earnings...</p> : null}
+                            <textarea
+                              value={actionNote[dispute.id] ?? ""}
+                              onChange={(event) =>
+                                setActionNote((prev) => ({
+                                  ...prev,
+                                  [dispute.id]: event.target.value,
+                                }))
+                              }
+                              placeholder="Optional admin note"
+                              className="mt-2 w-full rounded-lg border border-white/15 bg-background/60 px-2.5 py-2 text-xs text-foreground outline-none focus:border-blue-300/50"
+                              rows={2}
+                            />
+                          </>
+                        ) : null}
+                      </article>
+                    ))}
+                  </div>
+                </section>
 
-              <div className="grid gap-3 sm:grid-cols-2">
-                <article className="rounded-xl border border-white/10 bg-card/70 p-3">
-                  <p className="text-xs text-muted-foreground">Total Fee Captured</p>
-                  <p className="text-lg font-semibold text-foreground">
-                    ₦{(platformFeeTotalKobo / 100).toLocaleString()}
-                  </p>
-                </article>
-                <article className="rounded-xl border border-white/10 bg-card/70 p-3">
-                  <p className="text-xs text-muted-foreground">Fee Entries</p>
-                  <p className="text-lg font-semibold text-foreground">{platformFeeCount}</p>
-                </article>
-              </div>
+                <section className="space-y-3 rounded-2xl border border-white/10 bg-background/50 p-4">
+                  <h2 className="text-sm font-medium text-foreground">Platform Fee Earnings</h2>
+                  {loadingPlatformFees ? <p className="text-xs text-muted-foreground">Loading platform earnings...</p> : null}
 
-              {platformFeeEntries.length === 0 ? (
-                <p className="text-xs text-muted-foreground">No platform fee entries yet.</p>
-              ) : (
-                <div className="space-y-2">
-                  {platformFeeEntries.map((entry) => (
-                    <article key={entry.id} className="rounded-xl border border-white/10 bg-card/70 p-3">
-                      <p className="text-sm font-medium text-foreground">
-                        + ₦{(entry.amount / 100).toLocaleString()} platform fee
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <article className="rounded-xl border border-white/10 bg-card/70 p-3">
+                      <p className="text-xs text-muted-foreground">Total Fee Captured</p>
+                      <p className="text-lg font-semibold text-foreground">
+                        ₦{(platformFeeTotalKobo / 100).toLocaleString()}
                       </p>
-                      <p className="text-xs text-muted-foreground">
-                        {new Date(entry.createdAt).toLocaleString()} • Order: {entry.orderId || "-"}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        Seller:{" "}
-                        {entry.order?.sellerProfile.username || entry.order?.sellerProfile.email || "Unknown"}
-                        {" • "}Listing: {entry.order?.account.title || "Unknown"}
+                    </article>
+                    <article className="rounded-xl border border-white/10 bg-card/70 p-3">
+                      <p className="text-xs text-muted-foreground">Fee Entries</p>
+                      <p className="text-lg font-semibold text-foreground">{platformFeeCount}</p>
+                    </article>
+                  </div>
+
+                  {platformFeeEntries.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">No platform fee entries yet.</p>
+                  ) : (
+                    <div className="space-y-2">
+                      {platformFeeEntries.map((entry) => (
+                        <article key={entry.id} className="rounded-xl border border-white/10 bg-card/70 p-3">
+                          <p className="text-sm font-medium text-foreground">
+                            + ₦{(entry.amount / 100).toLocaleString()} platform fee
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            {new Date(entry.createdAt).toLocaleString()} • Order: {entry.orderId || "-"}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            Seller:{" "}
+                            {entry.order?.sellerProfile.username || entry.order?.sellerProfile.email || "Unknown"}
+                            {" • "}Listing: {entry.order?.account.title || "Unknown"}
+                          </p>
+                        </article>
+                      ))}
+                    </div>
+                  )}
+                </section>
+
+                <section className="space-y-3 rounded-2xl border border-white/10 bg-background/50 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="text-sm font-medium text-foreground">Wallet Payouts</h2>
+                    <div className="-mx-1 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                      <div className="flex w-max snap-x snap-mandatory items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setWithdrawalsView("active")}
+                          className={`shrink-0 snap-start rounded-lg px-3 py-1.5 text-xs ${
+                            withdrawalsView === "active"
+                              ? "bg-primary font-medium text-primary-foreground"
+                              : "border border-white/15 bg-white/5 text-foreground hover:bg-white/10"
+                          }`}
+                        >
+                          Active
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setWithdrawalsView("history")}
+                          className={`shrink-0 snap-start rounded-lg px-3 py-1.5 text-xs ${
+                            withdrawalsView === "history"
+                              ? "bg-primary font-medium text-primary-foreground"
+                              : "border border-white/15 bg-white/5 text-foreground hover:bg-white/10"
+                          }`}
+                        >
+                          History
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                  {loadingWithdrawals ? <p className="text-xs text-muted-foreground">Loading withdrawals...</p> : null}
+                  {!loadingWithdrawals && withdrawalsView === "active" && actionableWithdrawals.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">No pending payouts.</p>
+                  ) : null}
+                  {!loadingWithdrawals && withdrawalsView === "history" && historicalWithdrawals.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">No completed payouts yet.</p>
+                  ) : null}
+
+                  <div className="space-y-3">
+                    {(withdrawalsView === "active" ? actionableWithdrawals : historicalWithdrawals).map((withdrawal) => (
+                      <article key={withdrawal.id} className="rounded-xl border border-white/10 bg-card/70 p-3">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <div>
+                            <p className="text-sm font-medium text-foreground">
+                              {(withdrawal.profile.username || withdrawal.profile.email) + " • " + withdrawal.amount} kobo
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                              {withdrawal.bankNameSnapshot} • {withdrawal.accountNumberSnapshot} • {withdrawal.accountNameSnapshot}
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                              Status: {withdrawal.status} • Ref: {withdrawal.reference}
+                            </p>
+                            {withdrawal.processedAt ? (
+                              <p className="text-xs text-muted-foreground">
+                                Processed: {new Date(withdrawal.processedAt).toLocaleString()}
+                              </p>
+                            ) : null}
+                            {withdrawal.failureReason ? (
+                              <p className="text-xs text-red-300">Reason: {withdrawal.failureReason}</p>
+                            ) : null}
+                          </div>
+                          {withdrawalsView === "active" ? (
+                            <button
+                              type="button"
+                              onClick={() => handleExecuteWithdrawal(withdrawal.id)}
+                              disabled={
+                                actionBusyWithdrawalId === withdrawal.id || withdrawal.status !== "PENDING"
+                              }
+                              className="rounded-lg bg-blue-500/85 px-3 py-2 text-xs font-medium text-white hover:bg-blue-500 disabled:opacity-60"
+                            >
+                              {actionBusyWithdrawalId === withdrawal.id
+                                ? "Executing..."
+                                : withdrawal.status === "PROCESSING"
+                                  ? "In Progress"
+                                  : "Execute Payout"}
+                            </button>
+                          ) : null}
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                </section>
+
+                <section className="space-y-2 rounded-2xl border border-white/10 bg-background/50 p-4">
+                  <h2 className="text-sm font-medium text-foreground">Recent Audit Logs</h2>
+                  {loadingLogs ? <p className="text-xs text-muted-foreground">Loading logs...</p> : null}
+                  {!loadingLogs && logs.length === 0 ? <p className="text-xs text-muted-foreground">No logs found.</p> : null}
+                  {logs.map((log) => (
+                    <article key={log.id} className="rounded-lg border border-white/10 bg-card/70 p-2.5 text-xs">
+                      <p className="text-foreground">{log.action}</p>
+                      <p className="text-muted-foreground">
+                        {new Date(log.createdAt).toLocaleString()} • Dispute: {log.disputeId || "-"} • Order: {log.orderId || "-"}
                       </p>
                     </article>
                   ))}
+                </section>
+              </>
+            ) : (
+              <section className="space-y-3 rounded-2xl border border-white/10 bg-background/50 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-sm font-medium text-foreground">
+                    Users {usersFilter === "all" ? usersTotal !== null ? `(${usersTotal})` : "" : deletedTotal !== null ? `(${deletedTotal})` : ""}
+                  </h2>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {usersFilter === "all" && usersTotalPages ? (
+                      <span className="text-[11px] text-muted-foreground">
+                        Page {usersPage} of {usersTotalPages}
+                      </span>
+                    ) : null}
+                    {usersFilter === "deleted" && deletedTotalPages ? (
+                      <span className="text-[11px] text-muted-foreground">
+                        Page {deletedPage} of {deletedTotalPages}
+                      </span>
+                    ) : null}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const key = adminApiKey.trim();
+                        if (!key) {
+                          setError("Admin API key is required.");
+                          return;
+                        }
+                        if (usersFilter === "all") {
+                          loadUsers(key, usersPage);
+                        } else {
+                          loadDeletedUsers(key, deletedPage);
+                        }
+                      }}
+                      className="rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 text-[11px] text-foreground hover:bg-white/10"
+                    >
+                      Refresh
+                    </button>
+                  </div>
                 </div>
-              )}
-            </section>
 
-            <section className="space-y-3 rounded-2xl border border-white/10 bg-background/50 p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-sm font-medium text-foreground">Wallet Payouts</h2>
                 <div className="-mx-1 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                   <div className="flex w-max snap-x snap-mandatory items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => setWithdrawalsView("active")}
+                      onClick={() => {
+                        setUsersFilter("all");
+                        setUsers([]);
+                        setUsersTotal(null);
+                        setUsersTotalPages(null);
+                        setUsersPage(1);
+                      }}
                       className={`shrink-0 snap-start rounded-lg px-3 py-1.5 text-xs ${
-                        withdrawalsView === "active"
+                        usersFilter === "all"
                           ? "bg-primary font-medium text-primary-foreground"
                           : "border border-white/15 bg-white/5 text-foreground hover:bg-white/10"
                       }`}
                     >
-                      Active
+                      All Users
                     </button>
                     <button
                       type="button"
-                      onClick={() => setWithdrawalsView("history")}
+                      onClick={() => {
+                        setUsersFilter("deleted");
+                        setDeletedUsers([]);
+                        setDeletedTotal(null);
+                        setDeletedTotalPages(null);
+                        setDeletedPage(1);
+                      }}
                       className={`shrink-0 snap-start rounded-lg px-3 py-1.5 text-xs ${
-                        withdrawalsView === "history"
+                        usersFilter === "deleted"
                           ? "bg-primary font-medium text-primary-foreground"
                           : "border border-white/15 bg-white/5 text-foreground hover:bg-white/10"
                       }`}
                     >
-                      History
+                      Deleted Users
                     </button>
                   </div>
                 </div>
-              </div>
-              {loadingWithdrawals ? <p className="text-xs text-muted-foreground">Loading withdrawals...</p> : null}
-              {!loadingWithdrawals && withdrawalsView === "active" && actionableWithdrawals.length === 0 ? (
-                <p className="text-xs text-muted-foreground">No pending payouts.</p>
-              ) : null}
-              {!loadingWithdrawals && withdrawalsView === "history" && historicalWithdrawals.length === 0 ? (
-                <p className="text-xs text-muted-foreground">No completed payouts yet.</p>
-              ) : null}
 
-              <div className="space-y-3">
-                {(withdrawalsView === "active" ? actionableWithdrawals : historicalWithdrawals).map((withdrawal) => (
-                  <article key={withdrawal.id} className="rounded-xl border border-white/10 bg-card/70 p-3">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div>
-                        <p className="text-sm font-medium text-foreground">
-                          {(withdrawal.profile.username || withdrawal.profile.email) + " • " + withdrawal.amount} kobo
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          {withdrawal.bankNameSnapshot} • {withdrawal.accountNumberSnapshot} • {withdrawal.accountNameSnapshot}
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          Status: {withdrawal.status} • Ref: {withdrawal.reference}
-                        </p>
-                        {withdrawal.processedAt ? (
-                          <p className="text-xs text-muted-foreground">
-                            Processed: {new Date(withdrawal.processedAt).toLocaleString()}
-                          </p>
-                        ) : null}
-                        {withdrawal.failureReason ? (
-                          <p className="text-xs text-red-300">Reason: {withdrawal.failureReason}</p>
-                        ) : null}
+                {usersFilter === "all" ? (
+                  <>
+                    {loadingUsers ? <p className="text-xs text-muted-foreground">Loading users...</p> : null}
+                    {!loadingUsers && users.length === 0 ? (
+                      <p className="text-xs text-muted-foreground">No users found.</p>
+                    ) : null}
+                    {users.length > 0 ? (
+                      <div className="overflow-x-auto">
+                        <table className="min-w-190 w-full text-left text-xs text-foreground">
+                          <thead className="text-[11px] uppercase text-muted-foreground">
+                            <tr>
+                              <th className="py-2 pr-3">Username</th>
+                              <th className="py-2 pr-3">Email</th>
+                              <th className="py-2 pr-3">Last Active</th>
+                              <th className="py-2 pr-3">Status</th>
+                              <th className="py-2">Date Joined</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-white/10">
+                            {users.map((user) => {
+                              const statusLabel = user.status === "ACTIVE" ? "active" : "not_active";
+                              return (
+                                <tr key={user.id}>
+                                  <td className="py-2 pr-3">{user.username || "-"}</td>
+                                  <td className="py-2 pr-3">{user.email}</td>
+                                  <td className="py-2 pr-3">{new Date(user.lastActiveAt).toLocaleString()}</td>
+                                  <td className="py-2 pr-3">{statusLabel}</td>
+                                  <td className="py-2">{new Date(user.dateJoined).toLocaleString()}</td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
                       </div>
-                      {withdrawalsView === "active" ? (
+                    ) : null}
+                    {usersTotalPages && usersTotalPages > 1 ? (
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
                         <button
                           type="button"
-                          onClick={() => handleExecuteWithdrawal(withdrawal.id)}
-                          disabled={
-                            actionBusyWithdrawalId === withdrawal.id || withdrawal.status !== "PENDING"
-                          }
-                          className="rounded-lg bg-blue-500/85 px-3 py-2 text-xs font-medium text-white hover:bg-blue-500 disabled:opacity-60"
+                          onClick={() => {
+                            const key = adminApiKey.trim();
+                            if (!key) {
+                              setError("Admin API key is required.");
+                              return;
+                            }
+                            const nextPage = Math.max(1, usersPage - 1);
+                            setUsersPage(nextPage);
+                            loadUsers(key, nextPage);
+                          }}
+                          disabled={usersPage <= 1 || loadingUsers}
+                          className="rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 text-[11px] text-foreground hover:bg-white/10 disabled:opacity-60"
                         >
-                          {actionBusyWithdrawalId === withdrawal.id
-                            ? "Executing..."
-                            : withdrawal.status === "PROCESSING"
-                              ? "In Progress"
-                              : "Execute Payout"}
+                          Previous
                         </button>
-                      ) : null}
-                    </div>
-                  </article>
-                ))}
-              </div>
-            </section>
-
-            <section className="space-y-2 rounded-2xl border border-white/10 bg-background/50 p-4">
-              <h2 className="text-sm font-medium text-foreground">Recent Audit Logs</h2>
-              {loadingLogs ? <p className="text-xs text-muted-foreground">Loading logs...</p> : null}
-              {!loadingLogs && logs.length === 0 ? <p className="text-xs text-muted-foreground">No logs found.</p> : null}
-              {logs.map((log) => (
-                <article key={log.id} className="rounded-lg border border-white/10 bg-card/70 p-2.5 text-xs">
-                  <p className="text-foreground">{log.action}</p>
-                  <p className="text-muted-foreground">
-                    {new Date(log.createdAt).toLocaleString()} • Dispute: {log.disputeId || "-"} • Order: {log.orderId || "-"}
-                  </p>
-                </article>
-              ))}
-            </section>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const key = adminApiKey.trim();
+                            if (!key) {
+                              setError("Admin API key is required.");
+                              return;
+                            }
+                            const maxPage = usersTotalPages ?? usersPage + 1;
+                            const nextPage = Math.min(maxPage, usersPage + 1);
+                            setUsersPage(nextPage);
+                            loadUsers(key, nextPage);
+                          }}
+                          disabled={loadingUsers || (usersTotalPages ? usersPage >= usersTotalPages : false)}
+                          className="rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 text-[11px] text-foreground hover:bg-white/10 disabled:opacity-60"
+                        >
+                          Next
+                        </button>
+                      </div>
+                    ) : null}
+                  </>
+                ) : (
+                  <>
+                    {loadingDeletedUsers ? <p className="text-xs text-muted-foreground">Loading deleted users...</p> : null}
+                    {!loadingDeletedUsers && deletedUsers.length === 0 ? (
+                      <p className="text-xs text-muted-foreground">No deleted users found.</p>
+                    ) : null}
+                    {deletedUsers.length > 0 ? (
+                      <div className="overflow-x-auto">
+                        <table className="min-w-190 w-full text-left text-xs text-foreground">
+                          <thead className="text-[11px] uppercase text-muted-foreground">
+                            <tr>
+                              <th className="py-2 pr-3">Username</th>
+                              <th className="py-2 pr-3">Email</th>
+                              <th className="py-2 pr-3">Reason</th>
+                              <th className="py-2">Deleted At</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-white/10">
+                            {deletedUsers.map((user) => (
+                              <tr key={user.id}>
+                                <td className="py-2 pr-3">{user.username || "-"}</td>
+                                <td className="py-2 pr-3">{user.email || "-"}</td>
+                                <td className="py-2 pr-3">{user.reason || "-"}</td>
+                                <td className="py-2">{new Date(user.deletedAt).toLocaleString()}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    ) : null}
+                    {deletedTotalPages && deletedTotalPages > 1 ? (
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const key = adminApiKey.trim();
+                            if (!key) {
+                              setError("Admin API key is required.");
+                              return;
+                            }
+                            const nextPage = Math.max(1, deletedPage - 1);
+                            setDeletedPage(nextPage);
+                            loadDeletedUsers(key, nextPage);
+                          }}
+                          disabled={deletedPage <= 1 || loadingDeletedUsers}
+                          className="rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 text-[11px] text-foreground hover:bg-white/10 disabled:opacity-60"
+                        >
+                          Previous
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const key = adminApiKey.trim();
+                            if (!key) {
+                              setError("Admin API key is required.");
+                              return;
+                            }
+                            const maxPage = deletedTotalPages ?? deletedPage + 1;
+                            const nextPage = Math.min(maxPage, deletedPage + 1);
+                            setDeletedPage(nextPage);
+                            loadDeletedUsers(key, nextPage);
+                          }}
+                          disabled={loadingDeletedUsers || (deletedTotalPages ? deletedPage >= deletedTotalPages : false)}
+                          className="rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 text-[11px] text-foreground hover:bg-white/10 disabled:opacity-60"
+                        >
+                          Next
+                        </button>
+                      </div>
+                    ) : null}
+                  </>
+                )}
+              </section>
+            )}
           </>
         ) : null}
 

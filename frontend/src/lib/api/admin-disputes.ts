@@ -95,6 +95,30 @@ export type AdminPlatformFeeEntry = {
   } | null;
 };
 
+export type AdminUser = {
+  id: string;
+  username: string | null;
+  email: string;
+  status: "INCOMPLETE" | "ACTIVE" | "SUSPENDED";
+  dateJoined: string;
+  lastActiveAt: string;
+};
+
+export type AdminDeletedUser = {
+  id: string;
+  username: string | null;
+  email: string | null;
+  status: "DELETED";
+  reason: string | null;
+  deletedAt: string;
+};
+
+export type AdminUsersResponse = {
+  total: number;
+  users: AdminUser[] | AdminDeletedUser[];
+  pagination: { page: number; limit: number; total: number; totalPages: number };
+};
+
 function apiBaseUrl() {
   const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
   if (!baseUrl) {
@@ -297,4 +321,27 @@ export async function fetchAdminPlatformFeeLedger(adminApiKey: string, limit = 2
     totalFeeEntries: number;
     entries: AdminPlatformFeeEntry[];
   };
+}
+
+export async function fetchAdminUsers(
+  adminApiKey: string,
+  options?: { page?: number; limit?: number; status?: "DELETED" },
+) {
+  const baseUrl = apiBaseUrl();
+  const params = new URLSearchParams();
+  if (options?.page) params.set("page", String(options.page));
+  if (options?.limit) params.set("limit", String(options.limit));
+  if (options?.status) params.set("status", options.status);
+  const query = params.toString();
+
+  const response = await fetch(`${baseUrl}/admin/users${query ? `?${query}` : ""}`, {
+    headers: withAdminHeaders(adminApiKey),
+    cache: "no-store",
+  });
+
+  if (!response.ok) {
+    throw new Error(await parseError(response, `Failed to load users (${response.status})`));
+  }
+
+  return (await response.json()) as AdminUsersResponse;
 }
