@@ -24,6 +24,31 @@ import { getSupabaseClient } from "@/lib/supabase/client";
 
 const ADMIN_EMAIL = process.env.NEXT_PUBLIC_ADMIN_EMAIL?.toLowerCase() ?? null;
 
+function formatRelativeTime(input: string) {
+  const date = new Date(input);
+  if (Number.isNaN(date.getTime())) return "-";
+
+  const now = Date.now();
+  const diffMs = date.getTime() - now;
+  const diffSeconds = Math.round(diffMs / 1000);
+  const absSeconds = Math.abs(diffSeconds);
+  const rtf = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
+
+  if (absSeconds < 60) return rtf.format(diffSeconds, 'second');
+  const diffMinutes = Math.round(diffSeconds / 60);
+  if (Math.abs(diffMinutes) < 60) return rtf.format(diffMinutes, 'minute');
+  const diffHours = Math.round(diffMinutes / 60);
+  if (Math.abs(diffHours) < 24) return rtf.format(diffHours, 'hour');
+  const diffDays = Math.round(diffHours / 24);
+  if (Math.abs(diffDays) < 7) return rtf.format(diffDays, 'day');
+  const diffWeeks = Math.round(diffDays / 7);
+  if (Math.abs(diffWeeks) < 5) return rtf.format(diffWeeks, 'week');
+  const diffMonths = Math.round(diffDays / 30);
+  if (Math.abs(diffMonths) < 12) return rtf.format(diffMonths, 'month');
+  const diffYears = Math.round(diffDays / 365);
+  return rtf.format(diffYears, 'year');
+}
+
 export default function AdminPage() {
   const [accessReady, setAccessReady] = useState(false);
   const [profile, setProfile] = useState<ProfileMe | null>(null);
@@ -732,7 +757,12 @@ export default function AdminPage() {
                                 <tr key={user.id}>
                                   <td className="py-2 pr-3">{user.username || "-"}</td>
                                   <td className="py-2 pr-3">{user.email}</td>
-                                  <td className="py-2 pr-3">{new Date(user.lastActiveAt).toLocaleString()}</td>
+                                  <td className="py-2 pr-3">
+                                  <div className="flex flex-col">
+                                    <span>{formatRelativeTime(user.lastActiveAt)}</span>
+                                    <span className="text-[10px] text-muted-foreground">{new Date(user.lastActiveAt).toLocaleString()}</span>
+                                  </div>
+                                </td>
                                   <td className="py-2 pr-3">{statusLabel}</td>
                                   <td className="py-2">{new Date(user.dateJoined).toLocaleString()}</td>
                                 </tr>
