@@ -7,6 +7,7 @@ import { buildAdminDisputeTemplate } from './templates/admin-dispute-email';
 import { buildSellerDisputeWarningTemplate } from './templates/seller-dispute-warning-email';
 import { buildAdminDisputeResolutionTemplate } from './templates/admin-dispute-resolution-email';
 import { buildBuyerAdminReviewTemplate } from './templates/buyer-admin-review';
+import { buildAdminWithdrawalRequestTemplate } from './templates/admin-withdrawal-request';
 
 @Injectable()
 export class EmailService {
@@ -152,6 +153,16 @@ export class EmailService {
   }) {
     const template = buildBuyerAdminReviewTemplate(params);
     await this.sendTemplateEmail(params.buyerEmail, template);
+  }
+
+
+  async sendAdminWithdrawalRequestEmail(params: {
+    username: string | null;
+    email: string;
+    amountKobo: number;
+  }) {
+    const template = buildAdminWithdrawalRequestTemplate(params);
+    await this.sendTemplateEmail(process.env.ADMIN_EMAIL!, template);
   }
 
   async sendAdminDisputeResolutionEmail(params: {

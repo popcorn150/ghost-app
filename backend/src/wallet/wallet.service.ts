@@ -120,23 +120,18 @@ export class WalletService {
     const alreadyCredited = await params.tx.walletTransaction.findFirst({
       where: {
         walletId: wallet.id,
-        type: 'ESCROW_RELEASE_CREDIT',
         reference: params.reference,
+        type: 'ESCROW_RELEASE_CREDIT',
       },
-      select: { id: true },
     });
 
     if (alreadyCredited) {
-      return {
-        netAmount: 0,
-        platformFee: 0,
-        skipped: true,
-      };
+      return { netAmount: 0, platformFee: 0, skipped: true };
     }
 
     const feeBps = this.getPlatformFeeBps();
-    const platformFee = Math.floor((params.grossAmount * feeBps) / 10_000);
-    const netAmount = Math.max(0, params.grossAmount - platformFee);
+    const platformFee = Math.round((params.grossAmount * feeBps) / 10_000);
+    const netAmount = params.grossAmount - platformFee;
 
     const balanceBefore = wallet.availableBalance;
     const balanceAfter = balanceBefore + netAmount;
@@ -156,12 +151,13 @@ export class WalletService {
         balanceBefore,
         balanceAfter,
         reference: params.reference,
-        description: `Escrow release credit (${params.source})`,
+        description: 'Escrow release credit',
         metadata: {
+          profileId: params.sellerProfileId,
           orderId: params.orderId,
           grossAmount: params.grossAmount,
-          feeBps,
           platformFee,
+          feeBps,
           source: params.source,
         },
       },
@@ -174,9 +170,9 @@ export class WalletService {
           amount: platformFee,
           orderId: params.orderId,
           reference: params.reference,
-          description: 'Platform maintenance fee captured from escrow release',
+          description: 'Marketplace fee on escrow release',
           metadata: {
-            sellerProfileId: params.sellerProfileId,
+            profileId: params.sellerProfileId,
             grossAmount: params.grossAmount,
             feeBps,
             source: params.source,
@@ -200,13 +196,13 @@ export class WalletService {
     const minAmount = this.getMinWithdrawalKobo();
     if (amount < minAmount) {
       const minAmountNaira = (minAmount / 100).toFixed(2);
-      throw new BadRequestException(`Minimum withdrawal amount is ₦${minAmountNaira} (${minAmount} kobo).`);
+      throw new BadRequestException(`Minimum withdrawal amount is ₦${minAmountNaira}.`);
     }
 
     await this.profileService.assertPayoutReady(profileId);
 
-    return this.prisma.$transaction(async (tx: any) => {
-      const [wallet, profile] = await Promise.all([
+    const { request, profile } = await this.prisma.$transaction(async (tx: any) => {
+      const [wallet, profileDetails] = await Promise.all([
         this.getOrCreateWallet(profileId, tx),
         tx.profile.findUnique({
           where: { id: profileId },
@@ -215,11 +211,13 @@ export class WalletService {
             payoutBankCode: true,
             payoutAccountNumber: true,
             payoutAccountName: true,
+            username: true,
+            email: true,
           },
         }),
       ]);
 
-      if (!profile) {
+      if (!profileDetails) {
         throw new NotFoundException('Profile not found');
       }
 
@@ -261,15 +259,33 @@ export class WalletService {
           profileId,
           amount,
           reference,
-          bankNameSnapshot: profile.payoutBankName!,
-          bankCodeSnapshot: profile.payoutBankCode!,
-          accountNumberSnapshot: profile.payoutAccountNumber!,
-          accountNameSnapshot: profile.payoutAccountName!,
+          bankNameSnapshot: profileDetails.payoutBankName!,
+          bankCodeSnapshot: profileDetails.payoutBankCode!,
+          accountNumberSnapshot: profileDetails.payoutAccountNumber!,
+          accountNameSnapshot: profileDetails.payoutAccountName!,
         },
       });
 
-      return request;
+      return {
+        request,
+        profile: profileDetails,
+      };
     });
+
+    try {
+      await this.emailService.sendAdminWithdrawalRequestEmail({
+        username: profile.username ?? null,
+        email: profile.email,
+        amountKobo: amount,
+      });
+    } catch (error) {
+      this.logger.error(
+        'Failed to send admin withdrawal request email',
+        error instanceof Error ? error.stack : String(error),
+      );
+    }
+
+    return request;
   }
 
   async listMyWithdrawalRequests(profileId: string, limit = 20) {
@@ -340,7 +356,7 @@ export class WalletService {
 
     return {
       totalFeesCapturedKobo: aggregate._sum.amount ?? 0,
-      totalFeeEntries: aggregate._count._all ?? 0,
+      totalFeeEntries: aggregate._count._all,
       entries,
     };
   }
@@ -349,11 +365,18 @@ export class WalletService {
     withdrawalId: string,
     dto: AdminUpdateWithdrawalStatusDto,
   ) {
-    return this.prisma.$transaction(async (tx: any) => {
+    return this.prisma.$transaction(async (tx) => {
       const request = await tx.withdrawalRequest.findUnique({
         where: { id: withdrawalId },
         include: {
           wallet: true,
+          profile: {
+            select: {
+              id: true,
+              email: true,
+              username: true,
+            },
+          },
         },
       });
 
@@ -361,191 +384,118 @@ export class WalletService {
         throw new NotFoundException('Withdrawal request not found');
       }
 
-      if (request.status === 'SUCCEEDED' || request.status === 'FAILED') {
-        throw new BadRequestException('Withdrawal request is already in terminal status');
+      if (request.status !== 'PENDING') {
+        throw new BadRequestException('Only pending withdrawals can move to processing');
       }
 
       if (dto.status === AdminWithdrawalStatusUpdate.PROCESSING) {
-        if (request.status !== 'PENDING') {
-          throw new BadRequestException('Only pending withdrawals can move to processing');
-        }
-
         return tx.withdrawalRequest.update({
           where: { id: withdrawalId },
           data: {
             status: 'PROCESSING',
+            processedAt: new Date(),
           },
         });
       }
 
       if (dto.status === AdminWithdrawalStatusUpdate.SUCCEEDED) {
-        if (request.wallet.pendingBalance < request.amount) {
+        if (request.amount > request.wallet.pendingBalance) {
           throw new BadRequestException('Invalid pending balance state for this withdrawal');
         }
 
-        await tx.wallet.update({
+        const availableBefore = request.wallet.availableBalance;
+        const pendingBefore = request.wallet.pendingBalance;
+        const pendingAfter = pendingBefore - request.amount;
+
+        const updateWallet = tx.wallet.update({
           where: { id: request.walletId },
           data: {
-            pendingBalance: request.wallet.pendingBalance - request.amount,
+            pendingBalance: pendingAfter,
           },
         });
 
-        await tx.walletTransaction.create({
+        const updateRequest = tx.withdrawalRequest.update({
+          where: { id: withdrawalId },
+          data: {
+            status: 'SUCCEEDED',
+            processedAt: new Date(),
+          },
+        });
+
+        const ledgerEntry = tx.walletTransaction.create({
           data: {
             walletId: request.walletId,
             type: 'WITHDRAWAL_RELEASE',
             amount: request.amount,
-            balanceBefore: request.wallet.availableBalance,
-            balanceAfter: request.wallet.availableBalance,
+            balanceBefore: pendingBefore,
+            balanceAfter: pendingAfter,
             reference: request.reference,
-            description: 'Withdrawal released to payout provider',
+            description: 'Withdrawal release',
             metadata: {
               withdrawalId: request.id,
             },
           },
         });
 
-        return tx.withdrawalRequest.update({
-          where: { id: withdrawalId },
+        await Promise.all([updateWallet, updateRequest, ledgerEntry]);
+
+        return {
+          success: true,
+        };
+      }
+
+      if (dto.status === AdminWithdrawalStatusUpdate.FAILED) {
+        if (request.amount > request.wallet.pendingBalance) {
+          throw new BadRequestException('Invalid pending balance state for this withdrawal');
+        }
+
+        const availableBefore = request.wallet.availableBalance;
+        const pendingBefore = request.wallet.pendingBalance;
+        const availableAfter = availableBefore + request.amount;
+        const pendingAfter = pendingBefore - request.amount;
+
+        const updateWallet = tx.wallet.update({
+          where: { id: request.walletId },
           data: {
-            status: 'SUCCEEDED',
-            processedAt: new Date(),
-            failureReason: null,
+            availableBalance: availableAfter,
+            pendingBalance: pendingAfter,
           },
         });
-      }
 
-      if (request.wallet.pendingBalance < request.amount) {
-        throw new BadRequestException('Invalid pending balance state for this withdrawal');
-      }
-
-      await tx.wallet.update({
-        where: { id: request.walletId },
-        data: {
-          pendingBalance: request.wallet.pendingBalance - request.amount,
-          availableBalance: request.wallet.availableBalance + request.amount,
-        },
-      });
-
-      await tx.walletTransaction.create({
-        data: {
-          walletId: request.walletId,
-          type: 'WITHDRAWAL_FAILED_ROLLBACK',
-          amount: request.amount,
-          balanceBefore: request.wallet.availableBalance,
-          balanceAfter: request.wallet.availableBalance + request.amount,
-          reference: request.reference,
-          description: 'Withdrawal failed and funds returned',
-          metadata: {
-            withdrawalId: request.id,
-            reason: dto.failureReason ?? null,
+        const updateRequest = tx.withdrawalRequest.update({
+          where: { id: withdrawalId },
+          data: {
+            status: 'FAILED',
+            processedAt: new Date(),
           },
-        },
-      });
+        });
 
-      return tx.withdrawalRequest.update({
-        where: { id: withdrawalId },
-        data: {
-          status: 'FAILED',
-          processedAt: new Date(),
-          failureReason: dto.failureReason ?? 'Withdrawal failed during processing',
-        },
-      });
+        const ledgerEntry = tx.walletTransaction.create({
+          data: {
+            walletId: request.walletId,
+            type: 'WITHDRAWAL_RELEASE',
+            amount: request.amount,
+            balanceBefore: pendingBefore,
+            balanceAfter: availableAfter,
+            reference: request.reference,
+            description: 'Withdrawal release',
+            metadata: {
+              withdrawalId: request.id,
+            },
+          },
+        });
+
+        await Promise.all([updateWallet, updateRequest, ledgerEntry]);
+
+        return {
+          success: true,
+        };
+      }
+
+      return { success: true };
     });
   }
 
-  async executeWithdrawalPayout(withdrawalId: string) {
-    const executionState = await this.prisma.$transaction(async (tx: any) => {
-      const existing = await tx.withdrawalRequest.findUnique({
-        where: { id: withdrawalId },
-      });
-
-      if (!existing) {
-        throw new NotFoundException('Withdrawal request not found');
-      }
-
-      if (existing.status === 'SUCCEEDED') {
-        throw new BadRequestException('Withdrawal already completed');
-      }
-
-      if (existing.status === 'FAILED') {
-        throw new BadRequestException('Withdrawal already failed');
-      }
-
-      if (existing.status === 'PROCESSING') {
-        return { request: existing, startedNow: false };
-      }
-
-      const movedToProcessing = await tx.withdrawalRequest.updateMany({
-        where: {
-          id: existing.id,
-          status: 'PENDING',
-        },
-        data: { status: 'PROCESSING' },
-      });
-
-      if (movedToProcessing.count === 0) {
-        throw new BadRequestException('Withdrawal is no longer in executable state');
-      }
-
-      const request = await tx.withdrawalRequest.findUnique({
-        where: { id: existing.id },
-      });
-
-      return { request, startedNow: true };
-    });
-
-    const { request, startedNow } = executionState;
-
-    if (!request) {
-      throw new NotFoundException('Withdrawal request not found');
-    }
-
-    if (!startedNow) {
-      return {
-        withdrawalId: request.id,
-        status: 'PROCESSING',
-        provider: 'PAYSTACK',
-        reference: request.reference,
-        alreadyProcessing: true,
-      };
-    }
-
-    try {
-      const recipientCode = await this.createPaystackRecipient({
-        accountName: request.accountNameSnapshot,
-        accountNumber: request.accountNumberSnapshot,
-        bankCode: request.bankCodeSnapshot,
-      });
-
-      const transfer = await this.initiatePaystackTransfer({
-        amount: request.amount,
-        recipientCode,
-        reference: request.reference,
-        reason: `Ghost payout ${request.reference}`,
-      });
-
-      return {
-        withdrawalId: request.id,
-        status: 'PROCESSING',
-        provider: 'PAYSTACK',
-        reference: request.reference,
-        recipientCode,
-        transferCode: transfer.data?.transfer_code ?? null,
-        providerReference: transfer.data?.reference ?? request.reference,
-        providerStatus: transfer.data?.status ?? null,
-      };
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'Payout execution failed';
-      await this.finalizeWithdrawalFailure(
-        request.reference,
-        message,
-        { event: 'transfer.execution_error' },
-      );
-
-      throw new BadRequestException(message);
-    }
-  }
 
   async handlePaystackTransferWebhook(payload: any) {
     const event = payload?.event as string | undefined;
@@ -679,215 +629,78 @@ export class WalletService {
     };
   }
 
-  private async finalizeWithdrawalSuccess(reference: string, payload: unknown) {
-    const result = await this.prisma.$transaction(async (tx: any) => {
-      const request = await tx.withdrawalRequest.findUnique({
-        where: { reference },
-        include: {
-          wallet: true,
-          profile: {
-            select: {
-              email: true,
-            },
-          },
-        },
-      });
-
-      if (!request) {
-        return { received: true, ignored: true, reason: 'withdrawal_not_found', reference };
-      }
-
-      if (request.status === 'SUCCEEDED') {
-        return { received: true, processed: true, alreadyProcessed: true, reference };
-      }
-
-      if (request.status === 'FAILED') {
-        return { received: true, ignored: true, reason: 'already_failed', reference };
-      }
-
-      if (request.wallet.pendingBalance < request.amount) {
-        return {
-          received: true,
-          ignored: true,
-          reason: 'invalid_pending_balance',
-          reference,
-        };
-      }
-
-      await tx.wallet.update({
-        where: { id: request.walletId },
-        data: {
-          pendingBalance: request.wallet.pendingBalance - request.amount,
-        },
-      });
-
-      await tx.walletTransaction.create({
-        data: {
-          walletId: request.walletId,
-          type: 'WITHDRAWAL_RELEASE',
-          amount: request.amount,
-          balanceBefore: request.wallet.availableBalance,
-          balanceAfter: request.wallet.availableBalance,
-          reference: request.reference,
-          description: 'Withdrawal settled by payout provider',
-          metadata: {
-            withdrawalId: request.id,
-            provider: 'PAYSTACK',
-            event: 'transfer.success',
-            payload: this.toJsonValue(payload),
-          },
-        },
-      });
-
-      await tx.withdrawalRequest.update({
-        where: { id: request.id },
-        data: {
-          status: 'SUCCEEDED',
-          processedAt: new Date(),
-          failureReason: null,
-        },
-      });
-
-      return {
-        received: true,
-        processed: true,
-        reference,
-        profileEmail: request.profile.email,
-        amount: request.amount,
-      };
-    });
-
-    if (result.processed && 'profileEmail' in result && result.profileEmail) {
-      await this.sendWithdrawalStatusEmail(result.profileEmail, {
-        reference,
-        amount: result.amount,
-        status: 'SUCCEEDED',
-      });
-    }
-
-    return result;
-  }
-
-  private async finalizeWithdrawalFailure(
-    reference: string,
-    failureReason: string,
-    payload: unknown,
-  ) {
-    const result = await this.prisma.$transaction(async (tx: any) => {
-      const request = await tx.withdrawalRequest.findUnique({
-        where: { reference },
-        include: {
-          wallet: true,
-          profile: {
-            select: {
-              email: true,
-            },
-          },
-        },
-      });
-
-      if (!request) {
-        return { received: true, ignored: true, reason: 'withdrawal_not_found', reference };
-      }
-
-      if (request.status === 'FAILED') {
-        return { received: true, processed: true, alreadyProcessed: true, reference };
-      }
-
-      if (request.status === 'SUCCEEDED') {
-        return { received: true, ignored: true, reason: 'already_succeeded', reference };
-      }
-
-      if (request.wallet.pendingBalance < request.amount) {
-        return {
-          received: true,
-          ignored: true,
-          reason: 'invalid_pending_balance',
-          reference,
-        };
-      }
-
-      await tx.wallet.update({
-        where: { id: request.walletId },
-        data: {
-          pendingBalance: request.wallet.pendingBalance - request.amount,
-          availableBalance: request.wallet.availableBalance + request.amount,
-        },
-      });
-
-      await tx.walletTransaction.create({
-        data: {
-          walletId: request.walletId,
-          type: 'WITHDRAWAL_FAILED_ROLLBACK',
-          amount: request.amount,
-          balanceBefore: request.wallet.availableBalance,
-          balanceAfter: request.wallet.availableBalance + request.amount,
-          reference: request.reference,
-          description: 'Withdrawal failed at payout provider and was rolled back',
-          metadata: {
-            withdrawalId: request.id,
-            provider: 'PAYSTACK',
-            event: payload && typeof payload === 'object' ? (payload as any).event : null,
-            payload: this.toJsonValue(payload),
-            reason: failureReason,
-          },
-        },
-      });
-
-      await tx.withdrawalRequest.update({
-        where: { id: request.id },
-        data: {
-          status: 'FAILED',
-          processedAt: new Date(),
-          failureReason,
-        },
-      });
-
-      return {
-        received: true,
-        processed: true,
-        reference,
-        profileEmail: request.profile.email,
-        amount: request.amount,
-      };
-    });
-
-    if (result.processed && 'profileEmail' in result && result.profileEmail) {
-      await this.sendWithdrawalStatusEmail(result.profileEmail, {
-        reference,
-        amount: result.amount,
-        status: 'FAILED',
-        reason: failureReason,
-      });
-    }
-
-    return result;
-  }
-
-  private async createPaystackRecipient(params: {
-    accountName: string;
-    accountNumber: string;
-    bankCode: string;
-  }) {
-    const payload = await this.callPaystack<PaystackTransferRecipientResponse>(
-      'https://api.paystack.co/transferrecipient',
-      {
-        method: 'POST',
-        body: {
-          type: 'nuban',
-          name: params.accountName,
-          account_number: params.accountNumber,
-          bank_code: params.bankCode,
-          currency: 'NGN',
-        },
+  private async getOrCreateWithdrawalRecipient(profileId: string) {
+    const profile = await this.prisma.profile.findUnique({
+      where: { id: profileId },
+      select: {
+        id: true,
+        email: true,
+        payoutBankName: true,
+        payoutBankCode: true,
+        payoutAccountNumber: true,
+        payoutAccountName: true,
       },
-    );
+    });
 
-    if (!payload.status || !payload.data?.recipient_code) {
-      throw new BadRequestException(payload.message || 'Failed to create transfer recipient');
+    if (!profile) {
+      throw new NotFoundException('Profile not found');
     }
 
-    return payload.data.recipient_code;
+    const requiredFields = [
+      profile.payoutBankName,
+      profile.payoutBankCode,
+      profile.payoutAccountNumber,
+      profile.payoutAccountName,
+    ];
+
+    if (requiredFields.some((field) => !field)) {
+      throw new BadRequestException('Payout settings are incomplete');
+    }
+
+    const recipientResponse = await this.createPaystackTransferRecipient({
+      bankCode: profile.payoutBankCode!,
+      accountNumber: profile.payoutAccountNumber!,
+      name: profile.payoutAccountName!,
+    });
+
+    if (!recipientResponse.status || !recipientResponse.data?.recipient_code) {
+      throw new BadRequestException('Failed to register payout recipient');
+    }
+
+    return recipientResponse.data.recipient_code;
+  }
+
+  private async createPaystackTransferRecipient(params: {
+    bankCode: string;
+    accountNumber: string;
+    name: string;
+  }) {
+    const paystackSecret = process.env.PAYSTACK_SECRET_KEY;
+
+    if (!paystackSecret) {
+      throw new BadRequestException('PAYSTACK_SECRET_KEY is missing');
+    }
+
+    const response = await fetch('https://api.paystack.co/transferrecipient', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${paystackSecret}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        type: 'nuban',
+        name: params.name,
+        account_number: params.accountNumber,
+        bank_code: params.bankCode,
+        currency: 'NGN',
+      }),
+    });
+
+    if (!response.ok) {
+      throw new BadRequestException('Failed to register payout recipient');
+    }
+
+    return (await response.json()) as PaystackTransferRecipientResponse;
   }
 
   private async initiatePaystackTransfer(params: {
@@ -896,92 +709,367 @@ export class WalletService {
     reference: string;
     reason: string;
   }) {
-    const payload = await this.callPaystack<PaystackInitiateTransferResponse>(
-      'https://api.paystack.co/transfer',
-      {
-        method: 'POST',
-        body: {
-          source: 'balance',
-          amount: params.amount,
-          recipient: params.recipientCode,
-          reason: params.reason,
-          reference: params.reference,
-        },
-      },
-    );
-
-    if (!payload.status) {
-      throw new BadRequestException(payload.message || 'Failed to initiate transfer');
-    }
-
-    return payload;
-  }
-
-  private async verifyPaystackTransfer(reference: string) {
-    return this.callPaystack<{
-      status: boolean;
-      message: string;
-      data?: {
-        status?: string;
-        amount?: number;
-        reference?: string;
-      };
-    }>(`https://api.paystack.co/transfer/verify/${encodeURIComponent(reference)}`, {
-      method: 'GET',
-    });
-  }
-
-  private async callPaystack<T>(
-    url: string,
-    init: { method: 'POST' | 'GET'; body?: JsonObject },
-  ): Promise<T> {
     const paystackSecret = process.env.PAYSTACK_SECRET_KEY;
+
     if (!paystackSecret) {
       throw new BadRequestException('PAYSTACK_SECRET_KEY is missing');
     }
 
-    const response = await fetch(url, {
-      method: init.method,
+    const response = await fetch('https://api.paystack.co/transfer', {
+      method: 'POST',
       headers: {
         Authorization: `Bearer ${paystackSecret}`,
         'Content-Type': 'application/json',
       },
-      body: init.body ? JSON.stringify(init.body) : undefined,
+      body: JSON.stringify({
+        amount: params.amount,
+        recipient: params.recipientCode,
+        reference: params.reference,
+        reason: params.reason,
+      }),
     });
 
     if (!response.ok) {
-      throw new BadRequestException(`Paystack request failed (${response.status})`);
+      throw new BadRequestException('Failed to initiate payout transfer');
     }
 
-    return (await response.json()) as T;
+    return (await response.json()) as PaystackInitiateTransferResponse;
   }
 
   private toJsonValue(data: unknown): Prisma.InputJsonValue {
     return JSON.parse(JSON.stringify(data)) as Prisma.InputJsonValue;
   }
 
-  private async sendWithdrawalStatusEmail(
-    to: string,
-    params: { reference: string; amount: number; status: 'SUCCEEDED' | 'FAILED'; reason?: string },
-  ) {
-    const dashboardUrl = new URL(
-      '/dashboard',
-      process.env.FRONTEND_BASE_URL || 'https://www.ghostplay.store',
-    ).toString();
+  private async verifyPaystackTransfer(reference: string) {
+    const paystackSecret = process.env.PAYSTACK_SECRET_KEY;
 
-    if (params.status === 'SUCCEEDED') {
-      await this.emailService.sendPlainTextEmail(
-        to,
-        `Ghost: Withdrawal completed (${params.reference})`,
-        `Your withdrawal has been completed.\n\nReference: ${params.reference}\nAmount: ${params.amount} kobo\n\nView wallet: ${dashboardUrl}`,
-      );
+    if (!paystackSecret) {
+      throw new BadRequestException('PAYSTACK_SECRET_KEY is missing');
+    }
+
+    const response = await fetch(`https://api.paystack.co/transfer/verify/${reference}`, {
+      headers: {
+        Authorization: `Bearer ${paystackSecret}`,
+      },
+      cache: 'no-store',
+    });
+
+    if (!response.ok) {
+      throw new BadRequestException('Failed to verify payout transfer');
+    }
+
+    return (await response.json()) as {
+      status: boolean;
+      message: string;
+      data: {
+        reference: string;
+        status: string;
+      };
+    };
+  }
+
+  private async finalizeWithdrawalFailure(reference: string, reason: string, payload: any) {
+    return this.prisma.$transaction(async (tx) => {
+      const request = await tx.withdrawalRequest.findUnique({
+        where: { reference },
+        include: {
+          wallet: true,
+          profile: {
+            select: {
+              id: true,
+              email: true,
+              username: true,
+            },
+          },
+        },
+      });
+
+      if (!request) {
+        return { received: true, ignored: true, reason: 'withdrawal_not_found', reference };
+      }
+
+      if (request.status !== 'PROCESSING') {
+        return { received: true, ignored: true, reason: 'withdrawal_not_processing', reference };
+      }
+
+      const availableBefore = request.wallet.availableBalance;
+      const pendingBefore = request.wallet.pendingBalance;
+      const availableAfter = availableBefore + request.amount;
+      const pendingAfter = pendingBefore - request.amount;
+
+      await tx.wallet.update({
+        where: { id: request.walletId },
+        data: {
+          availableBalance: availableAfter,
+          pendingBalance: pendingAfter,
+        },
+      });
+
+      await tx.withdrawalRequest.update({
+        where: { id: request.id },
+        data: {
+          status: 'FAILED',
+          failureReason: reason,
+          processedAt: new Date(),
+        },
+      });
+
+      await tx.walletTransaction.create({
+        data: {
+          walletId: request.walletId,
+          type: 'WITHDRAWAL_RELEASE',
+          amount: request.amount,
+          balanceBefore: pendingBefore,
+          balanceAfter: availableAfter,
+          reference: request.reference,
+          description: 'Withdrawal release',
+          metadata: {
+            withdrawalId: request.id,
+          },
+        },
+      });
+
+      await this.sendWithdrawalFailedEmail({
+        to: request.profile.email,
+        amount: request.amount,
+        reference: request.reference,
+        reason,
+      });
+
+      return { received: true, processed: true };
+    });
+  }
+
+  private async finalizeWithdrawalSuccess(reference: string, payload: any) {
+    return this.prisma.$transaction(async (tx) => {
+      const request = await tx.withdrawalRequest.findUnique({
+        where: { reference },
+        include: {
+          wallet: true,
+          profile: {
+            select: {
+              id: true,
+              email: true,
+              username: true,
+            },
+          },
+        },
+      });
+
+      if (!request) {
+        return { received: true, ignored: true, reason: 'withdrawal_not_found', reference };
+      }
+
+      if (request.status !== 'PROCESSING') {
+        return { received: true, ignored: true, reason: 'withdrawal_not_processing', reference };
+      }
+
+      const pendingBefore = request.wallet.pendingBalance;
+      const pendingAfter = pendingBefore - request.amount;
+
+      await tx.wallet.update({
+        where: { id: request.walletId },
+        data: {
+          pendingBalance: pendingAfter,
+        },
+      });
+
+      await tx.withdrawalRequest.update({
+        where: { id: request.id },
+        data: {
+          status: 'SUCCEEDED',
+          processedAt: new Date(),
+        },
+      });
+
+      await tx.walletTransaction.create({
+        data: {
+          walletId: request.walletId,
+          type: 'WITHDRAWAL_RELEASE',
+          amount: request.amount,
+          balanceBefore: pendingBefore,
+          balanceAfter: pendingAfter,
+          reference: request.reference,
+          description: 'Withdrawal release',
+          metadata: {
+            withdrawalId: request.id,
+          },
+        },
+      });
+
+      await this.sendWithdrawalSucceededEmail({
+        to: request.profile.email,
+        amount: request.amount,
+        reference: request.reference,
+      });
+
+      return { received: true, processed: true };
+    });
+  }
+
+  private async sendWithdrawalSucceededEmail(params: {
+    to: string;
+    amount: number;
+    reference: string;
+  }) {
+    const dashboardUrl = this.appUrl('/dashboard');
+
+    await this.sendEmail(params.to, {
+      subject: 'Withdrawal completed',
+      text: `Your withdrawal has been completed.\n\nReference: ${params.reference}\nAmount: ${params.amount} kobo\n\nView wallet: ${dashboardUrl}`,
+    });
+  }
+
+  private async sendWithdrawalFailedEmail(params: {
+    to: string;
+    amount: number;
+    reference: string;
+    reason?: string;
+  }) {
+    const dashboardUrl = this.appUrl('/dashboard');
+
+    await this.sendEmail(params.to, {
+      subject: 'Withdrawal failed',
+      text: `Your withdrawal could not be completed.\n\nReference: ${params.reference}\nAmount: ${params.amount} kobo\n${params.reason ? `Reason: ${params.reason}\n` : ''}Funds were returned to your available balance.\n\nView wallet: ${dashboardUrl}`,
+    });
+  }
+
+  private async sendEmail(to: string, payload: { subject: string; text: string }) {
+    if (!process.env.RESEND_API_KEY) {
+      this.logger.warn('Resend API key not configured. Skipping email.');
       return;
     }
 
-    await this.emailService.sendPlainTextEmail(
-      to,
-      `Ghost: Withdrawal failed (${params.reference})`,
-      `Your withdrawal could not be completed.\n\nReference: ${params.reference}\nAmount: ${params.amount} kobo\n${params.reason ? `Reason: ${params.reason}\n` : ''}\nFunds were returned to your available balance.\n\nView wallet: ${dashboardUrl}`,
-    );
+    await this.emailService.sendPlainTextEmail(to, payload.subject, payload.text);
   }
+
+  private appUrl(path: string) {
+    const base = (process.env.FRONTEND_BASE_URL || 'https://www.ghostplay.store').replace(
+      /\/+$/,
+      '',
+    );
+    const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+    return `${base}${normalizedPath}`;
+  }
+
+  private toJsonValue(data: unknown): Prisma.InputJsonValue {
+    return JSON.parse(JSON.stringify(data)) as Prisma.InputJsonValue;
+  }
+
+
+  async executeWithdrawalPayout(withdrawalId: string) {
+    const { request, profile } = await this.prisma.$transaction(async (tx) => {
+      const existing = await tx.withdrawalRequest.findUnique({
+        where: { id: withdrawalId },
+        include: {
+          profile: {
+            select: {
+              id: true,
+              email: true,
+              username: true,
+            },
+          },
+        },
+      });
+
+      if (!existing) {
+        throw new NotFoundException('Withdrawal request not found');
+      }
+
+      if (existing.status !== 'PENDING') {
+        throw new BadRequestException('Withdrawal already processed or in progress');
+      }
+
+      const movedToProcessing = await tx.withdrawalRequest.updateMany({
+        where: {
+          id: withdrawalId,
+          status: 'PENDING',
+        },
+        data: {
+          status: 'PROCESSING',
+          processedAt: new Date(),
+          failureReason: null,
+        },
+      });
+
+      if (movedToProcessing.count === 0) {
+        throw new BadRequestException('Withdrawal already processed');
+      }
+
+      const request = await tx.withdrawalRequest.findUnique({
+        where: { id: withdrawalId },
+        include: {
+          profile: {
+            select: {
+              id: true,
+              email: true,
+              username: true,
+            },
+          },
+        },
+      });
+
+      if (!request) {
+        throw new NotFoundException('Withdrawal request not found');
+      }
+
+      return { request, profile: request.profile };
+    });
+
+    let transfer;
+    let recipientCode: string | null = null;
+    try {
+      recipientCode = await this.getOrCreateWithdrawalRecipient(request.profileId);
+      transfer = await this.initiatePaystackTransfer({
+        amount: request.amount,
+        recipientCode,
+        reference: request.reference,
+        reason: `Ghost payout ${request.reference}`,
+      });
+
+      if (!transfer.status) {
+        throw new BadRequestException(transfer.message || 'Paystack transfer failed');
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Paystack transfer failed';
+      await this.prisma.withdrawalRequest.update({
+        where: { id: request.id },
+        data: {
+          status: 'PENDING',
+          processedAt: null,
+          failureReason: message,
+        },
+      });
+      throw error;
+    }
+
+    await this.prisma.adminAuditLog.create({
+      data: {
+        action: 'WITHDRAWAL_EXECUTED',
+        details: {
+          withdrawalId: request.id,
+          profileId: request.profileId,
+          email: profile.email,
+          username: profile.username ?? null,
+          amountKobo: request.amount,
+          reference: request.reference,
+          provider: 'PAYSTACK',
+          providerReference: transfer.data?.reference ?? null,
+          transferCode: transfer.data?.transfer_code ?? null,
+        },
+      },
+    });
+
+    return {
+      withdrawalId: request.id,
+      status: 'PROCESSING',
+      provider: 'PAYSTACK',
+      reference: request.reference,
+      recipientCode,
+      transferCode: transfer.data?.transfer_code ?? null,
+      providerReference: transfer.data?.reference ?? request.reference,
+      providerStatus: transfer.data?.status ?? null,
+    };
+  }
+
 }
