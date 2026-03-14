@@ -77,6 +77,28 @@ type ListingDraftMap = Record<
   }
 >;
 
+function sanitizeNairaInput(value: string) {
+  const cleaned = value.replace(/[^\d.]/g, "");
+  const parts = cleaned.split(".");
+  const whole = parts[0] ?? "";
+  const fraction = parts.slice(1).join("");
+  const trimmedFraction = fraction.slice(0, 2);
+  return trimmedFraction.length > 0 ? `${whole}.${trimmedFraction}` : whole;
+}
+
+function formatNairaInput(value: string) {
+  if (!value) return "";
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric)) return value;
+  return numeric.toFixed(2);
+}
+
+function parseNairaInput(value: string) {
+  const numeric = Number(value.replace(/,/g, "").trim());
+  return Number.isFinite(numeric) ? numeric : NaN;
+}
+
+
 export default function DashboardPage() {
   const [activeTab, setActiveTab] = useState<DashboardTab>("overview");
   const [profile, setProfile] = useState<ProfileMe | null>(null);
@@ -726,10 +748,12 @@ const manageableAccounts = sellerAccounts.filter((item) => item.status !== "SOLD
     setWithdrawalActionSuccess(null);
 
     try {
-      const amount = Number(withdrawalAmountDraft.trim());
-      if (!Number.isInteger(amount) || amount <= 0) {
-        throw new Error("Enter a valid withdrawal amount in kobo.");
+      const amountNaira = parseNairaInput(withdrawalAmountDraft);
+      if (!Number.isFinite(amountNaira) || amountNaira <= 0) {
+        throw new Error("Enter a valid withdrawal amount in naira.");
       }
+
+      const amount = Math.round(amountNaira * 100);
 
       const supabase = getSupabaseClient();
       const {
@@ -1254,16 +1278,20 @@ const manageableAccounts = sellerAccounts.filter((item) => item.status !== "SOLD
             <article className="space-y-3 rounded-xl border border-white/10 bg-white/5 p-4">
               <h3 className="text-sm font-medium text-foreground">Request Withdrawal</h3>
               <p className="text-xs text-muted-foreground">
-                Enter amount in kobo. Minimum withdrawal is ₦500.00. Funds move from available balance to pending until admin processes payout.
+                Enter amount in naira. Minimum withdrawal is ₦500.00. Funds move from available balance to pending until admin processes payout.
               </p>
 
               <div className="flex flex-wrap items-center gap-2">
                 <input
                   value={withdrawalAmountDraft}
                   onChange={(event) =>
-                    setWithdrawalAmountDraft(event.target.value.replace(/\D/g, ""))
+                    setWithdrawalAmountDraft(sanitizeNairaInput(event.target.value))
                   }
-                  placeholder="e.g. 50000"
+                  onBlur={() =>
+                    setWithdrawalAmountDraft((prev) => formatNairaInput(prev))
+                  }
+                  inputMode="decimal"
+                  placeholder="e.g. 700.00"
                   className="w-40 rounded-xl border border-white/15 bg-background/60 px-3 py-2 text-sm text-foreground outline-none focus:border-blue-300/50"
                 />
                 <button
