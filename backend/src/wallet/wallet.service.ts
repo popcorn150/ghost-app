@@ -199,7 +199,8 @@ export class WalletService {
 
     const minAmount = this.getMinWithdrawalKobo();
     if (amount < minAmount) {
-      throw new BadRequestException(`Minimum withdrawal amount is ${minAmount} kobo`);
+      const minAmountNaira = (minAmount / 100).toFixed(2);
+      throw new BadRequestException(`Minimum withdrawal amount is ₦${minAmountNaira} (${minAmount} kobo).`);
     }
 
     await this.profileService.assertPayoutReady(profileId);
