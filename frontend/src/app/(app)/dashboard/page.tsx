@@ -1254,7 +1254,7 @@ const manageableAccounts = sellerAccounts.filter((item) => item.status !== "SOLD
             <article className="space-y-3 rounded-xl border border-white/10 bg-white/5 p-4">
               <h3 className="text-sm font-medium text-foreground">Request Withdrawal</h3>
               <p className="text-xs text-muted-foreground">
-                Enter amount in kobo. Funds move from available balance to pending until admin processes payout.
+                Enter amount in kobo. Minimum withdrawal is ₦500.00. Funds move from available balance to pending until admin processes payout.
               </p>
 
               <div className="flex flex-wrap items-center gap-2">
