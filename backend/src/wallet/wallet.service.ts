@@ -952,11 +952,6 @@ export class WalletService {
     return `${base}${normalizedPath}`;
   }
 
-  private toJsonValue(data: unknown): Prisma.InputJsonValue {
-    return JSON.parse(JSON.stringify(data)) as Prisma.InputJsonValue;
-  }
-
-
   async executeWithdrawalPayout(withdrawalId: string) {
     const { request, profile } = await this.prisma.$transaction(async (tx) => {
       const existing = await tx.withdrawalRequest.findUnique({
