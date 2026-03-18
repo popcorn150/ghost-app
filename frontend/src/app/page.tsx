@@ -74,7 +74,7 @@ const protectionItems: ProtectionItem[] = [
     icon: FaClock,
     description:
       "Once credentials are revealed, a security timer begins. Buyers must secure the account within this window before funds are released.",
-    image: "https://i.pinimg.com/736x/17/53/6d/17536d2ad52831a7be5d5e63b1717aa8.jpg",
+    image: "https://i.pinimg.com/1200x/fa/6f/18/fa6f180289807e64f17d155809af4c89.jpg",
     alt: "Countdown timer on digital dashboard",
   },
   {
