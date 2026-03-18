@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FaCheckCircle, FaShieldAlt, FaSteam } from "react-icons/fa";
 import { GoogleLoginModal } from "@/features/auth/google-login-modal";
@@ -94,7 +96,36 @@ export default function Home() {
   };
 
   return (
-    <main className="mx-auto min-h-screen w-full max-w-350 px-3 py-12 sm:px-10">
+    <main className="mx-auto min-h-screen w-full max-w-350 px-3 py-8 sm:px-10">
+      <nav className="mb-10 flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
+        <Link href="/" className="inline-flex items-center gap-3">
+          <Image
+            src="/GHOST.png"
+            alt="Ghostplay logo"
+            width={42}
+            height={42}
+            className="h-10 w-10 rounded-lg object-cover"
+            priority
+          />
+          <span className="text-lg font-semibold tracking-wide text-foreground">GHOSTPLAY</span>
+        </Link>
+
+        <div className="ml-auto flex items-center gap-4 text-xs font-medium text-foreground sm:text-sm">
+          <Link href="/marketplace" className="hover:text-cyan-300">
+            STORE
+          </Link>
+          <Link href="/bible" className="hover:text-cyan-300">
+            BIBLE
+          </Link>
+          <Link
+            href="/?login=1"
+            className="rounded-lg bg-primary px-3 py-1.5 text-primary-foreground hover:brightness-110 sm:px-4 sm:py-2"
+          >
+            LOGIN
+          </Link>
+        </div>
+      </nav>
+
       <section className="space-y-12">
         <header className="space-y-6">
           <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs tracking-wide text-foreground/90 uppercase">
@@ -238,6 +269,41 @@ export default function Home() {
           </div>
         </section>
       </section>
+
+      <footer className="mt-14 border-t border-white/10 pt-8 pb-4">
+        <div className="flex flex-col items-start justify-between gap-6 sm:flex-row sm:items-center">
+          <Link href="/" aria-label="Ghostplay home" className="inline-flex">
+            <Image
+              src="/GHOST.png"
+              alt="Ghostplay logo"
+              width={44}
+              height={44}
+              className="h-11 w-11 rounded-lg object-cover"
+            />
+          </Link>
+
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-foreground/85">
+            <Link href="/terms" className="hover:text-cyan-300">
+              Terms of Service
+            </Link>
+            <Link href="/privacy" className="hover:text-cyan-300">
+              Privacy Policy
+            </Link>
+            <Link href="/refund-policy" className="hover:text-cyan-300">
+              Refund Policy
+            </Link>
+            <a href="mailto:support@ghostplay.store" className="hover:text-cyan-300">
+              support@ghostplay.store
+            </a>
+          </div>
+        </div>
+
+        <div className="mt-6 flex flex-col gap-2 border-t border-white/10 pt-4 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+          <p>Secure escrow marketplace for buying and selling gaming accounts.</p>
+          <p>All rights reserved. GhostPlay {new Date().getFullYear()}.</p>
+        </div>
+      </footer>
+
       <GoogleLoginModal open={loginOpen} nextPath={loginNextPath} onClose={handleCloseModal} />
     </main>
   );
