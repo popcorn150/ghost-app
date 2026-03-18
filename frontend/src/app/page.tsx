@@ -4,7 +4,21 @@ import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FaCheckCircle, FaShieldAlt, FaSteam } from "react-icons/fa";
+import {
+  FaBalanceScale,
+  FaBan,
+  FaBars,
+  FaClock,
+  FaComments,
+  FaLightbulb,
+  FaLock,
+  FaMoneyBillWave,
+  FaShieldAlt,
+  FaTimes,
+  FaUserCheck,
+  FaUserShield,
+} from "react-icons/fa";
+import type { IconType } from "react-icons";
 import { GoogleLoginModal } from "@/features/auth/google-login-modal";
 import { getSupabaseClient } from "@/lib/supabase/client";
 
@@ -38,34 +52,80 @@ const gameVisuals = [
   },
 ];
 
-const trustRows = [
+type ProtectionItem = {
+  title: string;
+  icon: IconType;
+  description: string;
+  image: string;
+  alt: string;
+};
+
+const protectionItems: ProtectionItem[] = [
   {
-    text: "Millions of accounts are traded every year.",
-    image:
-      "https://i.pinimg.com/736x/91/28/8e/91288e3ba0ffb462c073557e4db39c2d.jpg",
-    alt: "Multiple gaming monitors representing high trading volume",
-    imageOnRight: true,
+    title: "Secure Credential Handling",
+    icon: FaLock,
+    description:
+      "Account credentials are securely stored and only revealed after payment is confirmed. No early access. No guesswork. No manipulation.",
+    image: "https://images.unsplash.com/photo-1563986768609-322da13575f3?auto=format&fit=crop&w=1200&q=80",
+    alt: "Cyber security lock interface",
   },
   {
-    text: "Most platforms solve disputes after things go wrong.",
-    image:
-      "https://i.pinimg.com/736x/05/7f/13/057f13f2db527b735abda049d9d8229e.jpg",
-    alt: "Warning and code screen representing reactive dispute handling",
-    imageOnRight: false,
+    title: "Timed Security Window",
+    icon: FaClock,
+    description:
+      "Once credentials are revealed, a security timer begins. Buyers must secure the account within this window before funds are released.",
+    image: "https://images.unsplash.com/photo-1501139083538-0139583c060f?auto=format&fit=crop&w=1200&q=80",
+    alt: "Countdown timer on digital dashboard",
   },
   {
-    text: "Ghost prevents them before they happen.",
-    image:
-      "https://i.pinimg.com/1200x/44/50/a5/4450a55190179cdec4d3da6c5ece356e.jpg",
-    alt: "Security lock visual representing proactive protection",
-    imageOnRight: true,
+    title: "Automated Escrow System",
+    icon: FaMoneyBillWave,
+    description:
+      "Payments are held securely and released only when conditions are met: buyer confirms or timer expires. No delays. No human bias. No uncertainty.",
+    image: "https://images.unsplash.com/photo-1554224155-6726b3ff858f?auto=format&fit=crop&w=1200&q=80",
+    alt: "Digital payment and escrow concept",
   },
+  {
+    title: "Transaction-Locked Messaging",
+    icon: FaComments,
+    description:
+      "Communication is only enabled within active transactions. This prevents off-platform scams and keeps everything accountable.",
+    image: "https://images.unsplash.com/photo-1611746872915-64382b5c76da?auto=format&fit=crop&w=1200&q=80",
+    alt: "Secure in-app chat interface",
+  },
+  {
+    title: "Limited Dispute Protection",
+    icon: FaBalanceScale,
+    description:
+      "If something goes wrong, buyers can raise a dispute before the timer expires. Ghost reviews evidence and takes action where necessary.",
+    image: "https://images.unsplash.com/photo-1589578527966-fdac0f44566c?auto=format&fit=crop&w=1200&q=80",
+    alt: "Justice scale with legal documents",
+  },
+];
+
+const nonInterventionPoints = [
+  "We do not own or verify listed accounts.",
+  "We do not guarantee account history or origin.",
+  "We do not intervene after transactions are completed.",
+  "We do not reverse automated outcomes outside valid disputes.",
+];
+
+const buyerPoints = [
+  "Secure the account immediately after access.",
+  "Verify all details within the timer.",
+  "Raise disputes early if needed.",
+];
+
+const sellerPoints = [
+  "Provide accurate and valid credentials.",
+  "Do not attempt to recover accounts after sale.",
 ];
 
 export default function Home() {
   const [isCarouselPaused, setIsCarouselPaused] = useState(false);
   const [manualLoginOpen, setManualLoginOpen] = useState(false);
   const [manualNextPath, setManualNextPath] = useState<string>("/dashboard");
+  const [isNavOpen, setIsNavOpen] = useState(false);
   const router = useRouter();
   const searchParams = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
   const loopedVisuals = [...gameVisuals, ...gameVisuals];
@@ -97,32 +157,85 @@ export default function Home() {
 
   return (
     <main className="mx-auto min-h-screen w-full max-w-350 px-3 py-8 sm:px-10">
-      <nav className="mb-10 flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
-        <Link href="/" className="inline-flex items-center gap-3">
-          <Image
-            src="/GHOST.png"
-            alt="Ghostplay logo"
-            width={42}
-            height={42}
-            className="h-10 w-10 rounded-lg object-cover"
-            priority
-          />
-          <span className="text-lg font-semibold tracking-wide text-foreground">GHOSTPLAY</span>
-        </Link>
+      <nav className="relative mb-10 rounded-xl border border-white/10 bg-black/20 px-3 py-3">
+        <div className="flex items-center justify-between gap-3">
+          <Link href="/" className="inline-flex items-center gap-3">
+            <Image
+              src="/GHOST.png"
+              alt="Ghostplay logo"
+              width={42}
+              height={42}
+              className="h-10 w-10 rounded-lg object-cover"
+              priority
+            />
+            <span className="text-lg font-semibold tracking-wide text-foreground">GHOSTPLAY</span>
+          </Link>
 
-        <div className="ml-auto flex items-center gap-4 text-xs font-medium text-foreground sm:text-sm">
-          <Link href="/marketplace" className="hover:text-cyan-300">
-            STORE
-          </Link>
-          <Link href="/bible" className="hover:text-cyan-300">
-            BIBLE
-          </Link>
-          <Link
-            href="/?login=1"
-            className="rounded-lg bg-primary px-3 py-1.5 text-primary-foreground hover:brightness-110 sm:px-4 sm:py-2"
-          >
-            LOGIN
-          </Link>
+          <div className="ml-auto hidden items-center gap-5 text-sm font-medium text-foreground md:flex">
+            <Link href="/gaming-gear" className="hover:text-cyan-300">
+              GAMING GEAR
+            </Link>
+            <Link href="/ghost-academy" className="hover:text-cyan-300">
+              GHOST ACADEMY
+            </Link>
+            <Link href="/ghost-announcements" className="hover:text-cyan-300">
+              GHOST ANNOUNCEMENTS
+            </Link>
+            <Link
+              href="/login"
+              className="rounded-lg bg-primary px-4 py-2 text-primary-foreground hover:brightness-110"
+            >
+              LOGIN
+            </Link>
+          </div>
+
+          <div className="ml-auto flex items-center gap-2 md:hidden">
+            <Link
+              href="/login"
+              className="rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:brightness-110"
+            >
+              LOGIN
+            </Link>
+            <button
+              type="button"
+              aria-label={isNavOpen ? "Close navigation menu" : "Open navigation menu"}
+              aria-expanded={isNavOpen}
+              onClick={() => setIsNavOpen((prev) => !prev)}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 bg-white/5 text-foreground hover:bg-white/10"
+            >
+              {isNavOpen ? <FaTimes /> : <FaBars />}
+            </button>
+          </div>
+        </div>
+
+        <div
+          className={`grid transition-all duration-300 ease-out md:hidden ${
+            isNavOpen ? "mt-3 max-h-60 opacity-100" : "max-h-0 opacity-0 pointer-events-none"
+          }`}
+        >
+          <div className="overflow-hidden rounded-lg border border-white/10 bg-black/30">
+            <Link
+              href="/gaming-gear"
+              onClick={() => setIsNavOpen(false)}
+              className="block border-b border-white/10 px-3 py-2 text-sm text-foreground hover:bg-white/5"
+            >
+              GAMING GEAR
+            </Link>
+            <Link
+              href="/ghost-academy"
+              onClick={() => setIsNavOpen(false)}
+              className="block border-b border-white/10 px-3 py-2 text-sm text-foreground hover:bg-white/5"
+            >
+              GHOST ACADEMY
+            </Link>
+            <Link
+              href="/ghost-announcements"
+              onClick={() => setIsNavOpen(false)}
+              className="block px-3 py-2 text-sm text-foreground hover:bg-white/5"
+            >
+              GHOST ANNOUNCEMENTS
+            </Link>
+          </div>
         </div>
       </nav>
 
@@ -130,14 +243,16 @@ export default function Home() {
         <header className="space-y-6">
           <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs tracking-wide text-foreground/90 uppercase">
             <FaShieldAlt className="text-cyan-300" />
-            ghost trust engine
+            built for prevention
           </div>
 
           <h1 className="max-w-4xl text-3xl leading-tight font-semibold text-foreground sm:text-5xl">
-            Buy and sell game accounts — without getting scammed.
+            Built to prevent scams - not just resolve them.
           </h1>
           <p className="max-w-3xl text-base leading-7 text-muted-foreground sm:text-lg">
-            Ghost automates trust where marketplaces rely on hope.
+            Most platforms step in after things go wrong.
+            <br />
+            Ghost is designed to make sure they don&apos;t.
           </p>
 
           <div className="flex flex-wrap items-center gap-3">
@@ -191,73 +306,96 @@ export default function Home() {
         </section>
 
         <section className="space-y-4">
-          {trustRows.map((row) => (
-            <article
-              key={row.text}
-              className="grid items-center gap-4 rounded-2xl border border-white/10 bg-black/20 p-4 sm:grid-cols-2"
-            >
-              <div className={`${row.imageOnRight ? "sm:order-1" : "sm:order-2"}`}>
-                <p className="text-sm leading-7 text-foreground sm:text-base">{row.text}</p>
-              </div>
-              <div
-                className={`overflow-hidden rounded-xl border border-white/10 ${row.imageOnRight ? "sm:order-2" : "sm:order-1"}`}
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={row.image} alt={row.alt} className="h-36 w-full object-cover sm:h-40" />
-              </div>
-            </article>
-          ))}
+          <h2 className="text-xl font-semibold text-foreground sm:text-2xl">How Ghost Protects You</h2>
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {protectionItems.map((item) => {
+              const Icon = item.icon;
+              return (
+                <article key={item.title} className="rounded-2xl border border-white/10 bg-black/20 p-4">
+                  <div className="inline-flex items-center gap-2 rounded-full border border-cyan-300/30 bg-cyan-300/10 px-3 py-1 text-xs text-cyan-200">
+                    <Icon />
+                    {item.title}
+                  </div>
+                  <p className="mt-3 text-sm leading-7 text-foreground/95">{item.description}</p>
+                  <div className="mt-4 overflow-hidden rounded-xl border border-white/10">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={item.image} alt={item.alt} className="h-36 w-full object-cover" />
+                  </div>
+                </article>
+              );
+            })}
+          </div>
         </section>
 
         <section className="grid gap-4 lg:grid-cols-2">
-          <article className="rounded-2xl border border-white/10 bg-black/15 p-5">
-            <h3 className="text-sm tracking-wide text-muted-foreground uppercase">Other marketplaces</h3>
-            <ul className="mt-3 space-y-2 text-sm text-foreground/90">
-              <li>Manual credential sharing</li>
-              <li>Human dispute resolution</li>
-              <li>Long wait times</li>
-              <li>Inconsistent outcomes</li>
-            </ul>
-          </article>
-          <article className="rounded-2xl border border-cyan-300/30 bg-cyan-300/8 p-5">
-            <h3 className="inline-flex items-center gap-2 text-sm tracking-wide text-cyan-200 uppercase">
-              <FaCheckCircle />
-              Ghost
+          <article className="rounded-2xl border border-white/10 bg-black/20 p-5">
+            <h3 className="inline-flex items-center gap-2 text-sm tracking-wide text-muted-foreground uppercase">
+              <FaBan />
+              What Ghost Does Not Do
             </h3>
-            <ul className="mt-3 space-y-2 text-sm text-foreground">
-              <li>Automated escrow</li>
-              <li>Timed credential security window</li>
-              <li>Transaction-locked messaging</li>
-              <li>Code-enforced fairness</li>
+            <p className="mt-3 text-sm leading-7 text-foreground/90">
+              Ghost is a platform, not a middleman in your deal.
+            </p>
+            <ul className="mt-3 space-y-2 text-sm text-foreground/90">
+              {nonInterventionPoints.map((point) => (
+                <li key={point}>{point}</li>
+              ))}
             </ul>
+            <p className="mt-4 text-sm leading-7 text-muted-foreground">
+              Our system is designed to be clear, predictable, and enforced by code.
+            </p>
+          </article>
+          <article className="rounded-2xl border border-white/10 bg-black/20 p-5">
+            <h3 className="text-sm tracking-wide text-muted-foreground uppercase">Shared Responsibility</h3>
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              <div className="rounded-xl border border-white/10 bg-black/20 p-4">
+                <p className="inline-flex items-center gap-2 text-sm font-semibold text-foreground">
+                  <FaUserCheck className="text-cyan-300" />
+                  For Buyers
+                </p>
+                <ul className="mt-3 space-y-2 text-sm text-foreground/90">
+                  {buyerPoints.map((point) => (
+                    <li key={point}>{point}</li>
+                  ))}
+                </ul>
+              </div>
+              <div className="rounded-xl border border-white/10 bg-black/20 p-4">
+                <p className="inline-flex items-center gap-2 text-sm font-semibold text-foreground">
+                  <FaUserShield className="text-cyan-300" />
+                  For Sellers
+                </p>
+                <ul className="mt-3 space-y-2 text-sm text-foreground/90">
+                  {sellerPoints.map((point) => (
+                    <li key={point}>{point}</li>
+                  ))}
+                </ul>
+              </div>
+            </div>
           </article>
         </section>
 
         <section className="rounded-2xl border border-white/10 bg-black/20 p-5">
-          <h2 className="text-xl font-semibold text-foreground">Works for all games</h2>
-          <p className="mt-3 text-sm leading-7 text-muted-foreground">
-            Works for any game, any platform — PC, mobile, PlayStation, Xbox.
+          <h2 className="inline-flex items-center gap-2 text-xl font-semibold text-foreground">
+            <FaShieldAlt className="text-cyan-300" />
+            Our Approach
+          </h2>
+          <p className="mt-3 text-sm leading-7 text-muted-foreground sm:text-base">
+            Ghost is built on one principle:
             <br />
-            If an account can be secured, Ghost can transfer it safely.
+            Trust should be enforced by systems, not dependent on people.
           </p>
-          <p className="mt-4 inline-flex items-center gap-2 text-xs text-cyan-200">
-            <FaSteam />
-            Mobile-first trading flow for modern gamers.
+          <p className="mt-6 inline-flex items-center gap-2 text-sm text-cyan-200">
+            <FaLightbulb />
+            Thousands of digital accounts are traded every day. Ghost exists to make sure you&apos;re not the one who gets
+            burned.
           </p>
-        </section>
-
-        <section className="rounded-2xl border border-white/10 bg-black/20 p-5">
-          <h2 className="text-xl font-semibold text-foreground">New to selling game accounts?</h2>
-          <p className="mt-3 text-sm leading-7 text-muted-foreground">
-            Ghost provides step-by-step, validated guides so sellers do it right — the first time.
-          </p>
-          <div className="mt-4 flex flex-wrap gap-3">
+          <div className="mt-6 flex flex-wrap gap-3">
             <button
               type="button"
-              onClick={() => handleProtectedNav("/dashboard")}
+              onClick={() => router.push("/ghost-academy")}
               className="rounded-xl bg-primary px-4 py-2 text-xs font-medium text-primary-foreground hover:brightness-110"
             >
-              Create Account
+              Read Guides
             </button>
             <button
               type="button"
@@ -270,7 +408,7 @@ export default function Home() {
         </section>
       </section>
 
-      <footer className="mt-14 border-t border-white/10 pt-8 pb-4">
+      <footer className="mt-14 rounded-xl border border-white/10 bg-black/20 px-4 pt-8 pb-4">
         <div className="flex flex-col items-start justify-between gap-6 sm:flex-row sm:items-center">
           <Link href="/" aria-label="Ghostplay home" className="inline-flex">
             <Image
