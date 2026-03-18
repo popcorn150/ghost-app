@@ -66,7 +66,7 @@ const protectionItems: ProtectionItem[] = [
     icon: FaLock,
     description:
       "Account credentials are securely stored and only revealed after payment is confirmed. No early access. No guesswork. No manipulation.",
-    image: "https://images.unsplash.com/photo-1563986768609-322da13575f3?auto=format&fit=crop&w=1200&q=80",
+    image: "https://i.pinimg.com/1200x/44/50/a5/4450a55190179cdec4d3da6c5ece356e.jpg",
     alt: "Cyber security lock interface",
   },
   {
@@ -74,7 +74,7 @@ const protectionItems: ProtectionItem[] = [
     icon: FaClock,
     description:
       "Once credentials are revealed, a security timer begins. Buyers must secure the account within this window before funds are released.",
-    image: "https://images.unsplash.com/photo-1501139083538-0139583c060f?auto=format&fit=crop&w=1200&q=80",
+    image: "https://i.pinimg.com/736x/17/53/6d/17536d2ad52831a7be5d5e63b1717aa8.jpg",
     alt: "Countdown timer on digital dashboard",
   },
   {
@@ -82,7 +82,7 @@ const protectionItems: ProtectionItem[] = [
     icon: FaMoneyBillWave,
     description:
       "Payments are held securely and released only when conditions are met: buyer confirms or timer expires. No delays. No human bias. No uncertainty.",
-    image: "https://images.unsplash.com/photo-1554224155-6726b3ff858f?auto=format&fit=crop&w=1200&q=80",
+    image: "https://i.pinimg.com/1200x/55/07/7a/55077a0a1d587ae33431dbcac6bfcaf6.jpg",
     alt: "Digital payment and escrow concept",
   },
   {
@@ -90,7 +90,7 @@ const protectionItems: ProtectionItem[] = [
     icon: FaComments,
     description:
       "Communication is only enabled within active transactions. This prevents off-platform scams and keeps everything accountable.",
-    image: "https://images.unsplash.com/photo-1611746872915-64382b5c76da?auto=format&fit=crop&w=1200&q=80",
+    image: "https://i.pinimg.com/1200x/c0/a1/66/c0a166306e2ff7684c171237bd104fce.jpg",
     alt: "Secure in-app chat interface",
   },
   {
@@ -98,7 +98,7 @@ const protectionItems: ProtectionItem[] = [
     icon: FaBalanceScale,
     description:
       "If something goes wrong, buyers can raise a dispute before the timer expires. Ghost reviews evidence and takes action where necessary.",
-    image: "https://images.unsplash.com/photo-1589578527966-fdac0f44566c?auto=format&fit=crop&w=1200&q=80",
+    image: "https://i.pinimg.com/736x/59/55/4a/59554ad098cbf8b2c02af433c3632d55.jpg",
     alt: "Justice scale with legal documents",
   },
 ];
@@ -119,6 +119,14 @@ const buyerPoints = [
 const sellerPoints = [
   "Provide accurate and valid credentials.",
   "Do not attempt to recover accounts after sale.",
+];
+
+const protectionCardClasses = [
+  "md:translate-y-0 xl:col-span-1",
+  "md:-translate-y-4 xl:col-span-1",
+  "md:translate-y-3 xl:col-span-1",
+  "md:-translate-y-2 xl:col-span-2",
+  "md:translate-y-2 xl:col-span-1",
 ];
 
 export default function Home() {
@@ -155,6 +163,12 @@ export default function Home() {
     setManualLoginOpen(true);
   };
 
+  const openLoginModal = () => {
+    setManualNextPath("/dashboard");
+    setManualLoginOpen(true);
+    setIsNavOpen(false);
+  };
+
   return (
     <main className="mx-auto min-h-screen w-full max-w-350 px-3 py-8 sm:px-10">
       <nav className="relative mb-10 rounded-xl border border-white/10 bg-black/20 px-3 py-3">
@@ -181,21 +195,23 @@ export default function Home() {
             <Link href="/ghost-announcements" className="hover:text-cyan-300">
               GHOST ANNOUNCEMENTS
             </Link>
-            <Link
-              href="/login"
+            <button
+              type="button"
+              onClick={openLoginModal}
               className="rounded-lg bg-primary px-4 py-2 text-primary-foreground hover:brightness-110"
             >
               LOGIN
-            </Link>
+            </button>
           </div>
 
           <div className="ml-auto flex items-center gap-2 md:hidden">
-            <Link
-              href="/login"
+            <button
+              type="button"
+              onClick={openLoginModal}
               className="rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:brightness-110"
             >
               LOGIN
-            </Link>
+            </button>
             <button
               type="button"
               aria-label={isNavOpen ? "Close navigation menu" : "Open navigation menu"}
@@ -307,11 +323,14 @@ export default function Home() {
 
         <section className="space-y-4">
           <h2 className="text-xl font-semibold text-foreground sm:text-2xl">How Ghost Protects You</h2>
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {protectionItems.map((item) => {
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 xl:auto-rows-fr">
+            {protectionItems.map((item, idx) => {
               const Icon = item.icon;
               return (
-                <article key={item.title} className="rounded-2xl border border-white/10 bg-black/20 p-4">
+                <article
+                  key={item.title}
+                  className={`rounded-2xl border border-white/10 bg-black/20 p-4 transition-transform duration-300 ${protectionCardClasses[idx] || ""}`}
+                >
                   <div className="inline-flex items-center gap-2 rounded-full border border-cyan-300/30 bg-cyan-300/10 px-3 py-1 text-xs text-cyan-200">
                     <Icon />
                     {item.title}

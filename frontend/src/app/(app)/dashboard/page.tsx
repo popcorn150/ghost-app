@@ -7,18 +7,23 @@ import {
   FaCamera,
   FaComments,
   FaCopy,
+  FaDiscord,
   FaHome,
+  FaInstagram,
   FaKey,
   FaPencilAlt,
   FaPlusSquare,
+  FaShoppingCart,
   FaShieldAlt,
   FaSave,
   FaStore,
+  FaTwitch,
   FaTrash,
   FaTrophy,
+  FaTwitter,
   FaUserCog,
-  FaUserEdit,
   FaWallet,
+  FaYoutube,
 } from "react-icons/fa";
 import { toast } from "sonner";
 import { AchievementGrid } from "@/components/shared/achievement-grid";
@@ -76,6 +81,52 @@ type ListingDraftMap = Record<
     price: string;
   }
 >;
+
+type SocialPlatformKey = "youtube" | "instagram" | "twitter" | "twitch" | "discord";
+
+const SUPPORTED_SOCIAL_PLATFORMS: Array<{
+  key: SocialPlatformKey;
+  label: string;
+  matcher: (normalizedUrl: string) => boolean;
+  icon: ReactNode;
+}> = [
+  {
+    key: "youtube",
+    label: "YouTube",
+    matcher: (url) => url.includes("youtube.com") || url.includes("youtu.be"),
+    icon: <FaYoutube className="text-red-300" />,
+  },
+  {
+    key: "instagram",
+    label: "Instagram",
+    matcher: (url) => url.includes("instagram.com"),
+    icon: <FaInstagram className="text-pink-300" />,
+  },
+  {
+    key: "twitter",
+    label: "X / Twitter",
+    matcher: (url) => url.includes("x.com") || url.includes("twitter.com"),
+    icon: <FaTwitter className="text-sky-300" />,
+  },
+  {
+    key: "twitch",
+    label: "Twitch",
+    matcher: (url) => url.includes("twitch.tv"),
+    icon: <FaTwitch className="text-violet-300" />,
+  },
+  {
+    key: "discord",
+    label: "Discord",
+    matcher: (url) => url.includes("discord.gg") || url.includes("discord.com"),
+    icon: <FaDiscord className="text-indigo-300" />,
+  },
+];
+
+function detectSocialPlatform(rawUrl: string) {
+  const normalized = rawUrl.trim().toLowerCase();
+  if (!normalized) return null;
+  return SUPPORTED_SOCIAL_PLATFORMS.find((platform) => platform.matcher(normalized)) || null;
+}
 
 function sanitizeNairaInput(value: string) {
   const cleaned = value.replace(/[^\d.]/g, "");
@@ -434,12 +485,25 @@ const manageableAccounts = sellerAccounts.filter((item) => item.status !== "SOLD
         ? await uploadProfileAvatar(avatarFile, session.user.id)
         : profile?.avatarUrl || undefined;
 
-      const normalizedSocials = socialsDraft
-        .map((item) => ({
-          label: item.label.trim(),
-          url: item.url.trim(),
-        }))
-        .filter((item) => item.label.length > 0 && item.url.length > 0);
+      const rawSocials = socialsDraft
+        .map((item) => item.url.trim())
+        .filter((url) => url.length > 0);
+
+      const invalidSocials = rawSocials.filter((url) => !detectSocialPlatform(url));
+      if (invalidSocials.length > 0) {
+        throw new Error("Only YouTube, Instagram, X/Twitter, Twitch, and Discord links are allowed.");
+      }
+
+      const normalizedSocials = rawSocials
+        .map((url) => {
+          const platform = detectSocialPlatform(url);
+          if (!platform) return null;
+          return {
+            label: platform.label,
+            url,
+          };
+        })
+        .filter((item): item is { label: string; url: string } => Boolean(item));
 
       const updated = await updateMyProfileSettings(session.access_token, {
         bio: bioDraft.trim(),
@@ -870,7 +934,7 @@ const manageableAccounts = sellerAccounts.filter((item) => item.status !== "SOLD
           <TabButton
             active={activeTab === "sold"}
             label="Accounts Sold"
-            icon={<FaUserEdit className="text-[11px]" />}
+            icon={<FaShoppingCart className="text-[11px]" />}
             onClick={() => setActiveTab("sold")}
           />
           {FEATURE_ACHIEVEMENTS ? (
@@ -1483,25 +1547,26 @@ const manageableAccounts = sellerAccounts.filter((item) => item.status !== "SOLD
                 ) : (
                   <div className="space-y-2">
                     {socialsDraft.map((social, index) => (
-                      <div key={`${index}-${social.label}`} className="grid gap-2 sm:grid-cols-[1fr_2fr_auto]">
-                        <input
-                          value={social.label}
-                          onChange={(event) => updateSocialDraft(index, "label", event.target.value)}
-                          placeholder="Platform (e.g. X, Instagram)"
-                          className="rounded-lg border border-white/15 bg-background/60 px-2.5 py-2 text-xs text-foreground outline-none focus:border-blue-300/50"
-                        />
+                      <div
+                        key={`${index}-${social.label}`}
+                        className="grid grid-cols-[auto_1fr_auto] items-center gap-2"
+                      >
+                        <div className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 bg-background/60 text-sm">
+                          {detectSocialPlatform(social.url)?.icon || <FaPlusSquare className="text-muted-foreground" />}
+                        </div>
                         <input
                           value={social.url}
                           onChange={(event) => updateSocialDraft(index, "url", event.target.value)}
-                          placeholder="https://..."
+                          placeholder="Paste YouTube, Instagram, X, Twitch, or Discord link"
                           className="rounded-lg border border-white/15 bg-background/60 px-2.5 py-2 text-xs text-foreground outline-none focus:border-blue-300/50"
                         />
                         <button
                           type="button"
                           onClick={() => removeSocialDraft(index)}
-                          className="rounded-lg border border-white/15 bg-white/5 px-2.5 py-2 text-xs text-foreground hover:bg-white/10"
+                          className="inline-flex h-9 items-center justify-center rounded-lg border border-white/15 bg-white/5 px-2.5 text-xs text-foreground hover:bg-white/10"
                         >
-                          Remove
+                          <FaTrash className="sm:hidden" />
+                          <span className="hidden sm:inline">Remove</span>
                         </button>
                       </div>
                     ))}
