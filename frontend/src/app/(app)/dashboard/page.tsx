@@ -17,6 +17,7 @@ import {
   FaShieldAlt,
   FaSave,
   FaStore,
+  FaTiktok,
   FaTwitch,
   FaTrash,
   FaTrophy,
@@ -28,6 +29,7 @@ import {
 import { toast } from "sonner";
 import { AchievementGrid } from "@/components/shared/achievement-grid";
 import {
+  claimAchievement,
   fetchMyAchievements,
   type AchievementsResponse,
 } from "@/lib/api/achievements";
@@ -82,7 +84,7 @@ type ListingDraftMap = Record<
   }
 >;
 
-type SocialPlatformKey = "youtube" | "instagram" | "twitter" | "twitch" | "discord";
+type SocialPlatformKey = "youtube" | "instagram" | "twitter" | "twitch" | "discord" | "tiktok";
 
 const SUPPORTED_SOCIAL_PLATFORMS: Array<{
   key: SocialPlatformKey;
@@ -119,6 +121,12 @@ const SUPPORTED_SOCIAL_PLATFORMS: Array<{
     label: "Discord",
     matcher: (url) => url.includes("discord.gg") || url.includes("discord.com"),
     icon: <FaDiscord className="text-indigo-300" />,
+  },
+  {
+    key: "tiktok",
+    label: "TikTok",
+    matcher: (url) => url.includes("tiktok.com"),
+    icon: <FaTiktok className="text-foreground" />,
   },
 ];
 
@@ -218,6 +226,23 @@ const router = useRouter();
 const EDIT_WINDOW_MINUTES = 30;
 const soldAccounts = sellerAccounts.filter((item) => item.status === "SOLD");
 const manageableAccounts = sellerAccounts.filter((item) => item.status !== "SOLD");
+const readyToGoStepsCompleted = useMemo(() => {
+  if (!profile) return 0;
+
+  let steps = 0;
+  if (profile.username) steps += 1;
+  if (profile.avatarUrl) steps += 1;
+  if (profile.bio) steps += 1;
+  if (profile.socials && profile.socials.length > 0) steps += 1;
+  if (profile.payoutBankName) steps += 1;
+  if (profile.payoutBankCode) steps += 1;
+  if (profile.payoutAccountNumber) steps += 1;
+  if (profile.payoutAccountName) steps += 1;
+  if (sellerAccounts.length > 0) steps += 1;
+  if (profile.status === "ACTIVE") steps += 1;
+
+  return steps;
+}, [profile, sellerAccounts.length]);
 
   useEffect(() => {
     let mounted = true;
@@ -491,7 +516,7 @@ const manageableAccounts = sellerAccounts.filter((item) => item.status !== "SOLD
 
       const invalidSocials = rawSocials.filter((url) => !detectSocialPlatform(url));
       if (invalidSocials.length > 0) {
-        throw new Error("Only YouTube, Instagram, X/Twitter, Twitch, and Discord links are allowed.");
+        throw new Error("Only YouTube, Instagram, X/Twitter, Twitch, Discord, and TikTok links are allowed.");
       }
 
       const normalizedSocials = rawSocials
@@ -697,6 +722,27 @@ const manageableAccounts = sellerAccounts.filter((item) => item.status !== "SOLD
     setThemePreference(value);
     document.documentElement.dataset.ghostTheme = value;
     window.localStorage.setItem("ghost-theme", value);
+  };
+
+  const handleClaimAchievement = async (id: string) => {
+    const supabase = getSupabaseClient();
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+
+    if (!session?.access_token) {
+      throw new Error("Session expired. Please sign in again.");
+    }
+
+    // UI-MVP mapping until backend keys are expanded to include first-trade/safe-trader.
+    const backendId = id === "first-trade" ? "hustler" : id;
+    if (id === "safe-trader") {
+      return;
+    }
+
+    await claimAchievement(session.access_token, backendId);
+    const refreshed = await fetchMyAchievements(session.access_token);
+    setAchievementSummary(refreshed);
   };
 
   const handleSavePayoutSettings = async () => {
@@ -1287,15 +1333,11 @@ const manageableAccounts = sellerAccounts.filter((item) => item.status !== "SOLD
             </header>
 
             <AchievementGrid
-              unlockedCount={achievementSummary?.unlockedCount ?? profile?.achievementsCount ?? 0}
-              progressById={
-                achievementSummary
-                  ? Object.fromEntries(
-                      achievementSummary.items.map((item) => [item.id, item.progress]),
-                    )
-                  : undefined
-              }
-              showClaimButton
+              achievementItems={achievementSummary?.items}
+              readyToGoStepsCompleted={readyToGoStepsCompleted}
+              soldCount={soldAccounts.length}
+              disputeCount={profile?.disputeCount ?? null}
+              onClaim={handleClaimAchievement}
             />
           </section>
         ) : null}
@@ -1557,7 +1599,7 @@ const manageableAccounts = sellerAccounts.filter((item) => item.status !== "SOLD
                         <input
                           value={social.url}
                           onChange={(event) => updateSocialDraft(index, "url", event.target.value)}
-                          placeholder="Paste YouTube, Instagram, X, Twitch, or Discord link"
+                          placeholder="Paste YouTube, Instagram, X, Twitch, Discord, or TikTok link"
                           className="rounded-lg border border-white/15 bg-background/60 px-2.5 py-2 text-xs text-foreground outline-none focus:border-blue-300/50"
                         />
                         <button

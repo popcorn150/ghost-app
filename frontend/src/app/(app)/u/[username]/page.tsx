@@ -3,7 +3,18 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { FaTrophy, FaUpload, FaUserCircle } from "react-icons/fa";
+import {
+  FaDiscord,
+  FaInstagram,
+  FaLink,
+  FaTiktok,
+  FaTrophy,
+  FaTwitch,
+  FaTwitter,
+  FaUpload,
+  FaUserCircle,
+  FaYoutube,
+} from "react-icons/fa";
 import { AchievementGrid } from "@/components/shared/achievement-grid";
 import { RiskBadge } from "@/components/shared/risk-badge";
 import {
@@ -15,6 +26,31 @@ import { formatListingPrice } from "@/lib/api/listings";
 import { fetchPublicProfileByUsername, type PublicProfile } from "@/lib/api/public-profile";
 import { buildLoginRedirect } from "@/features/auth/login-redirect";
 import { getSupabaseClient } from "@/lib/supabase/client";
+
+function getSocialIcon(url: string) {
+  const normalized = url.trim().toLowerCase();
+
+  if (normalized.includes("youtube.com") || normalized.includes("youtu.be")) {
+    return <FaYoutube className="text-red-300" />;
+  }
+  if (normalized.includes("instagram.com")) {
+    return <FaInstagram className="text-pink-300" />;
+  }
+  if (normalized.includes("x.com") || normalized.includes("twitter.com")) {
+    return <FaTwitter className="text-sky-300" />;
+  }
+  if (normalized.includes("twitch.tv")) {
+    return <FaTwitch className="text-violet-300" />;
+  }
+  if (normalized.includes("discord.gg") || normalized.includes("discord.com")) {
+    return <FaDiscord className="text-indigo-300" />;
+  }
+  if (normalized.includes("tiktok.com")) {
+    return <FaTiktok className="text-foreground" />;
+  }
+
+  return <FaLink className="text-muted-foreground" />;
+}
 
 export default function PublicUserProfilePage() {
   const params = useParams<{ username: string }>();
@@ -159,9 +195,11 @@ export default function PublicUserProfilePage() {
                       href={social.url}
                       target="_blank"
                       rel="noreferrer noopener"
-                      className="rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs text-foreground hover:bg-white/10"
+                      aria-label={social.label || "Social link"}
+                      title={social.label || social.url}
+                      className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-white/5 text-sm text-foreground hover:bg-white/10"
                     >
-                      {social.label}
+                      {getSocialIcon(social.url)}
                     </a>
                   ))}
                 </div>
@@ -179,14 +217,8 @@ export default function PublicUserProfilePage() {
                   </p>
                 </header>
                 <AchievementGrid
-                  unlockedCount={achievementSummary?.unlockedCount ?? profile.achievementsCount}
-                  progressById={
-                    achievementSummary
-                      ? Object.fromEntries(
-                          achievementSummary.items.map((item) => [item.id, item.progress]),
-                        )
-                      : undefined
-                  }
+                  achievementItems={achievementSummary?.items}
+                  soldCount={profile.stats.sold}
                 />
               </section>
             ) : null}
