@@ -2,7 +2,6 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AchievementsService } from '../achievements/achievements.service';
-import { isAchievementsEnabled } from '../common/feature-flags';
 import { UpdatePayoutSettingsDto } from './dto/update-payout-settings.dto';
 import { UpdateProfileSettingsDto } from './dto/update-profile-settings.dto';
 
@@ -168,14 +167,12 @@ export class ProfileService {
       throw new NotFoundException('Profile not found');
     }
 
-    const unlockedCount = isAchievementsEnabled()
-      ? await this.prisma.profileAchievement.count({
-          where: {
-            profileId,
-            unlockedAt: { not: null },
-          },
-        })
-      : 0;
+    const unlockedCount = await this.prisma.profileAchievement.count({
+      where: {
+        profileId,
+        unlockedAt: { not: null },
+      },
+    });
 
     return {
       ...profile,
@@ -359,14 +356,12 @@ export class ProfileService {
       throw new NotFoundException('Public profile not found');
     }
 
-    const achievementsCountPromise = isAchievementsEnabled()
-      ? this.prisma.profileAchievement.count({
-          where: {
-            profileId: profile.id,
-            unlockedAt: { not: null },
-          },
-        })
-      : Promise.resolve(0);
+    const achievementsCountPromise = this.prisma.profileAchievement.count({
+      where: {
+        profileId: profile.id,
+        unlockedAt: { not: null },
+      },
+    });
 
     const [uploads, soldCount, boughtCount, achievementsCount] = await Promise.all([
       this.prisma.account.findMany({

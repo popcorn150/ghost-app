@@ -1,6 +1,4 @@
 
-import { parseBoolean } from '../common/feature-flags';
-
 const REQUIRED_IN_PROD = [
   'DATABASE_URL',
   'DIRECT_URL',
@@ -80,11 +78,6 @@ export function validateEnv(config: Record<string, unknown>) {
     5,
     60,
   );
-  const featureAchievementsEnabled = parseBoolean(
-    env.FEATURE_ACHIEVEMENTS,
-    false,
-  );
-
   return {
     ...env,
     NODE_ENV: nodeEnv,
@@ -94,6 +87,5 @@ export function validateEnv(config: Record<string, unknown>) {
     WALLET_PLATFORM_FEE_BPS: String(walletPlatformFeeBps),
     WALLET_MIN_WITHDRAWAL_KOBO: String(walletMinWithdrawalKobo),
     WALLET_PAYOUT_RECONCILE_DELAY_MINUTES: String(walletPayoutReconcileDelayMinutes),
-    FEATURE_ACHIEVEMENTS: String(featureAchievementsEnabled),
   };
 }

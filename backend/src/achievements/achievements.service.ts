@@ -1,7 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { AchievementKey, Prisma, SellerRiskLevel } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-import { isAchievementsEnabled } from '../common/feature-flags';
 
 type AchievementDefinition = {
   key: AchievementKey;
@@ -30,10 +29,6 @@ type AchievementsClient = Prisma.TransactionClient | PrismaService;
 @Injectable()
 export class AchievementsService {
   constructor(private readonly prisma: PrismaService) {}
-
-  private enabled() {
-    return isAchievementsEnabled();
-  }
 
   private client(tx?: AchievementsClient) {
     return tx ?? this.prisma;
@@ -126,9 +121,6 @@ export class AchievementsService {
   }
 
   async getForProfile(profileId: string) {
-    if (!this.enabled()) {
-      return { unlockedCount: 0, items: [] };
-    }
     const items = await this.prisma.profileAchievement.findMany({
       where: { profileId },
       orderBy: { createdAt: 'asc' },
@@ -153,9 +145,6 @@ export class AchievementsService {
   }
 
   async getForUsername(username: string) {
-    if (!this.enabled()) {
-      return { unlockedCount: 0, items: [] };
-    }
     const profile = await this.prisma.profile.findUnique({
       where: { username: username.trim() },
     });
@@ -168,9 +157,6 @@ export class AchievementsService {
   }
 
   async claim(profileId: string, id: string) {
-    if (!this.enabled()) {
-      return { status: 'DISABLED' };
-    }
     const definition = ACHIEVEMENT_BY_ID.get(id);
     if (!definition) {
       throw new BadRequestException('Unknown achievement key');
@@ -202,7 +188,6 @@ export class AchievementsService {
   }
 
   async refreshEntrepreneur(profileId: string, tx?: AchievementsClient) {
-    if (!this.enabled()) return;
     const client = this.client(tx);
     const total = await client.account.count({
       where: { ownerId: profileId },
@@ -212,7 +197,6 @@ export class AchievementsService {
   }
 
   async refreshHustler(profileId: string, tx?: AchievementsClient) {
-    if (!this.enabled()) return;
     const client = this.client(tx);
     const total = await client.order.count({
       where: { sellerProfileId: profileId, status: 'COMPLETED' },
@@ -222,7 +206,6 @@ export class AchievementsService {
   }
 
   async refreshReadyToGo(profileId: string, tx?: AchievementsClient) {
-    if (!this.enabled()) return;
     const client = this.client(tx);
     const profile = await client.profile.findUnique({
       where: { id: profileId },
@@ -274,7 +257,6 @@ export class AchievementsService {
     orderCreatedAt: Date;
     accountCreatedAt: Date;
   }, tx?: AchievementsClient) {
-    if (!this.enabled()) return;
     const client = this.client(tx);
 
     await this.refreshHustler(params.sellerProfileId, tx);
