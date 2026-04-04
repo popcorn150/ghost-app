@@ -33,7 +33,6 @@ import {
   fetchMyAchievements,
   type AchievementsResponse,
 } from "@/lib/api/achievements";
-import { FEATURE_ACHIEVEMENTS } from "@/lib/feature-flags";
 import {
   deleteAccount,
   fetchMyAccounts,
@@ -261,9 +260,7 @@ const readyToGoStepsCompleted = useMemo(() => {
           return;
         }
 
-        const achievementsPromise = FEATURE_ACHIEVEMENTS
-          ? fetchMyAchievements(session.access_token)
-          : Promise.resolve(null);
+        const achievementsPromise = fetchMyAchievements(session.access_token);
 
         const [me, owned, mine, notificationSummary, readiness, wallet, achievements] =
           await Promise.all([
@@ -983,14 +980,12 @@ const readyToGoStepsCompleted = useMemo(() => {
             icon={<FaShoppingCart className="text-[11px]" />}
             onClick={() => setActiveTab("sold")}
           />
-          {FEATURE_ACHIEVEMENTS ? (
-            <TabButton
-              active={activeTab === "achievements"}
-              label="Achievements"
-              icon={<FaTrophy className="text-[11px]" />}
-              onClick={() => setActiveTab("achievements")}
-            />
-          ) : null}
+          <TabButton
+            active={activeTab === "achievements"}
+            label="Achievements"
+            icon={<FaTrophy className="text-[11px]" />}
+            onClick={() => setActiveTab("achievements")}
+          />
           <TabButton
             active={activeTab === "wallet"}
             label="Wallet"
@@ -1038,14 +1033,12 @@ const readyToGoStepsCompleted = useMemo(() => {
                   <p className="text-xs text-muted-foreground">Sold Accounts</p>
                   <p className="mt-1 text-xl font-semibold text-foreground">{soldAccounts.length}</p>
                 </article>
-                {FEATURE_ACHIEVEMENTS ? (
-                  <article className="rounded-xl border border-white/10 bg-white/5 p-4">
-                    <p className="text-xs text-muted-foreground">Achievements</p>
-                    <p className="mt-1 text-xl font-semibold text-foreground">
-                      {achievementSummary?.unlockedCount ?? profile?.achievementsCount ?? 0}
-                    </p>
-                  </article>
-                ) : null}
+                <article className="rounded-xl border border-white/10 bg-white/5 p-4">
+                  <p className="text-xs text-muted-foreground">Achievements</p>
+                  <p className="mt-1 text-xl font-semibold text-foreground">
+                    {achievementSummary?.unlockedCount ?? profile?.achievementsCount ?? 0}
+                  </p>
+                </article>
               </div>
             ) : null}
 
@@ -1321,7 +1314,7 @@ const readyToGoStepsCompleted = useMemo(() => {
           </section>
         ) : null}
 
-        {FEATURE_ACHIEVEMENTS && activeTab === "achievements" ? (
+        {activeTab === "achievements" ? (
           <section className="space-y-4 rounded-2xl border border-white/10 bg-background/55 p-5">
             <header>
               <h2 className="inline-flex items-center gap-2 text-lg font-medium text-foreground">

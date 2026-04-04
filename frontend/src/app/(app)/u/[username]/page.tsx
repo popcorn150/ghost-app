@@ -21,7 +21,6 @@ import {
   fetchPublicAchievements,
   type AchievementsResponse,
 } from "@/lib/api/achievements";
-import { FEATURE_ACHIEVEMENTS } from "@/lib/feature-flags";
 import { formatListingPrice } from "@/lib/api/listings";
 import { fetchPublicProfileByUsername, type PublicProfile } from "@/lib/api/public-profile";
 import { buildLoginRedirect } from "@/features/auth/login-redirect";
@@ -78,9 +77,7 @@ export default function PublicUserProfilePage() {
           return;
         }
 
-        const achievementsPromise = FEATURE_ACHIEVEMENTS
-          ? fetchPublicAchievements(username, session.access_token)
-          : Promise.resolve(null);
+        const achievementsPromise = fetchPublicAchievements(username, session.access_token);
 
         const [nextProfile, achievements] = await Promise.all([
           fetchPublicProfileByUsername(username, session.access_token),
@@ -175,16 +172,14 @@ export default function PublicUserProfilePage() {
                   <p className="text-xs text-muted-foreground">Bought</p>
                   <p className="mt-1 text-lg font-semibold text-foreground">{profile.stats.bought}</p>
                 </article>
-                {FEATURE_ACHIEVEMENTS ? (
-                  <article className="rounded-xl border border-white/10 bg-white/5 p-3">
-                    <p className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-                      <FaTrophy className="text-[10px]" /> Achievements
-                    </p>
-                    <p className="mt-1 text-lg font-semibold text-foreground">
-                      {achievementSummary?.unlockedCount ?? profile.achievementsCount}
-                    </p>
-                  </article>
-                ) : null}
+                <article className="rounded-xl border border-white/10 bg-white/5 p-3">
+                  <p className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                    <FaTrophy className="text-[10px]" /> Achievements
+                  </p>
+                  <p className="mt-1 text-lg font-semibold text-foreground">
+                    {achievementSummary?.unlockedCount ?? profile.achievementsCount}
+                  </p>
+                </article>
               </div>
 
               {profile.socials.length > 0 ? (
@@ -206,22 +201,20 @@ export default function PublicUserProfilePage() {
               ) : null}
             </header>
 
-            {FEATURE_ACHIEVEMENTS ? (
-              <section className="space-y-3 rounded-2xl border border-white/10 bg-background/50 p-5">
-                <header>
-                  <h2 className="inline-flex items-center gap-2 text-base font-medium text-foreground">
-                    <FaTrophy className="text-sm text-cyan-300" /> Achievements
-                  </h2>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    Public milestones earned by this seller.
-                  </p>
-                </header>
-                <AchievementGrid
-                  achievementItems={achievementSummary?.items}
-                  soldCount={profile.stats.sold}
-                />
-              </section>
-            ) : null}
+            <section className="space-y-3 rounded-2xl border border-white/10 bg-background/50 p-5">
+              <header>
+                <h2 className="inline-flex items-center gap-2 text-base font-medium text-foreground">
+                  <FaTrophy className="text-sm text-cyan-300" /> Achievements
+                </h2>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Public milestones earned by this seller.
+                </p>
+              </header>
+              <AchievementGrid
+                achievementItems={achievementSummary?.items}
+                soldCount={profile.stats.sold}
+              />
+            </section>
 
             <section className="space-y-3 rounded-2xl border border-white/10 bg-background/50 p-5">
               <header>
