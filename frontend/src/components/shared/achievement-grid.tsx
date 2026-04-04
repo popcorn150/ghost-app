@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useMemo, useState } from "react";
-import { FaCheckCircle, FaInfoCircle, FaLock, FaPlus, FaTimes } from "react-icons/fa";
+import { FaCheckCircle, FaInfoCircle, FaPlus, FaTimes } from "react-icons/fa";
 import type { AchievementProgress } from "@/lib/api/achievements";
 import { cn } from "@/lib/utils";
 
@@ -20,7 +20,6 @@ type AchievementItem = {
   id: "ready-to-go" | "first-trade" | "safe-trader";
   title: string;
   subtitle: string;
-  shortCode: string;
   iconPath: string;
   isProgressType: boolean;
 };
@@ -30,7 +29,6 @@ const MVP_ACHIEVEMENTS: AchievementItem[] = [
     id: "ready-to-go",
     title: "Ready To Go",
     subtitle: "Ghost profile fully set up.",
-    shortCode: "RG",
     iconPath: "/achievements/ready-to-go.png",
     isProgressType: true,
   },
@@ -38,7 +36,6 @@ const MVP_ACHIEVEMENTS: AchievementItem[] = [
     id: "first-trade",
     title: "First Trade",
     subtitle: "First successful sold account (as a seller).",
-    shortCode: "FT",
     iconPath: "/achievements/first-trade.png",
     isProgressType: false,
   },
@@ -46,7 +43,6 @@ const MVP_ACHIEVEMENTS: AchievementItem[] = [
     id: "safe-trader",
     title: "Safe Trader",
     subtitle: "First sold account without disputes or admin involvement.",
-    shortCode: "ST",
     iconPath: "/achievements/safe-trader.png",
     isProgressType: false,
   },
@@ -58,38 +54,6 @@ type ComputedAchievement = {
   target: number;
   claimed: boolean;
 };
-
-function HexBadge({ item, active }: { item: AchievementItem; active: boolean }) {
-  return (
-    <div
-      className="relative inline-flex h-24 w-22 items-center justify-center text-xs font-black tracking-wide"
-      style={{ clipPath: "polygon(25% 6%, 75% 6%, 100% 50%, 75% 94%, 25% 94%, 0 50%)" }}
-    >
-      <div className={cn("absolute inset-0", active ? "bg-white/90" : "bg-white/65")} />
-      <div className="relative z-10 flex h-13 w-13 items-center justify-center overflow-hidden rounded-md border border-black/10 bg-black/5">
-        <Image
-          src={item.iconPath}
-          alt={`${item.title} achievement icon`}
-          width={48}
-          height={48}
-          className="h-full w-full object-cover"
-          unoptimized
-        />
-      </div>
-      <span
-        className={cn(
-          "absolute bottom-1 left-1 rounded px-1 text-[10px] font-semibold",
-          active ? "text-black" : "text-black/70",
-        )}
-      >
-        {item.shortCode}
-      </span>
-      <span className="absolute -bottom-0.5 -right-0.5 z-20 inline-flex h-5 w-5 items-center justify-center rounded-full border border-black/20 bg-white text-[8px] text-black">
-        {active ? <FaCheckCircle /> : <FaLock />}
-      </span>
-    </div>
-  );
-}
 
 export function AchievementGrid({
   achievementItems,
@@ -194,17 +158,22 @@ export function AchievementGrid({
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         {computedAchievements.map((entry) => {
-          const completed = entry.progress >= entry.target;
-
           return (
-            <article key={entry.item.id} className="space-y-2 rounded-xl border border-white/10 bg-white/5 p-3 text-center">
+            <article key={entry.item.id} className="space-y-2 p-1 text-center">
               <button
                 type="button"
                 onClick={() => setSelected(entry)}
                 className="flex w-full justify-center"
                 aria-label={`Open achievement ${entry.item.title}`}
               >
-                <HexBadge item={entry.item} active={entry.claimed || completed} />
+                <Image
+                  src={entry.item.iconPath}
+                  alt={`${entry.item.title} achievement icon`}
+                  width={112}
+                  height={112}
+                  className="h-28 w-28 object-contain sm:h-32 sm:w-32"
+                  unoptimized
+                />
               </button>
               <p className="text-sm font-semibold text-foreground">{entry.item.title}</p>
               {entry.item.id === "ready-to-go" ? (
@@ -272,7 +241,14 @@ export function AchievementGrid({
             </div>
 
             <div className="mt-2 flex justify-center">
-              <HexBadge item={selected.item} active={selected.claimed || selected.progress >= selected.target} />
+              <Image
+                src={selected.item.iconPath}
+                alt={`${selected.item.title} achievement icon`}
+                width={144}
+                height={144}
+                className="h-36 w-36 object-contain"
+                unoptimized
+              />
             </div>
             <h3 className="mt-3 text-lg font-semibold text-foreground">{selected.item.title}</h3>
             <p className="mt-2 text-sm leading-6 text-muted-foreground">{selected.item.subtitle}</p>
