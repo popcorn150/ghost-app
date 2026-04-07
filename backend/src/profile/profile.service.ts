@@ -413,10 +413,10 @@ export class ProfileService {
   }
 
   async deleteAccount(profileId: string, reason: string) {
-    return this.prisma.$transaction(async (tx) => {
+    const deleted = await this.prisma.$transaction(async (tx) => {
       const profile = await tx.profile.findUnique({
         where: { id: profileId },
-        select: { id: true, email: true, username: true },
+        select: { id: true, email: true, username: true, supabaseId: true },
       });
 
       if (!profile) {
@@ -510,8 +510,54 @@ export class ProfileService {
 
       await tx.profile.delete({ where: { id: profileId } });
 
-      return { success: true };
+      return { success: true, supabaseId: profile.supabaseId };
     });
+
+    // Finalize deletion by removing the auth identity as well.
+    // This ensures the same email can sign up again as a brand-new user.
+    await this.deleteSupabaseAuthUser(deleted.supabaseId);
+
+    return { success: true };
+  }
+
+  private async deleteSupabaseAuthUser(supabaseId: string) {
+    const supabaseUrl = process.env.SUPABASE_URL;
+    const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+    if (!supabaseUrl || !serviceRoleKey) {
+      throw new BadRequestException(
+        'SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY is missing for account deletion.',
+      );
+    }
+
+    const endpoint = `${supabaseUrl.replace(/\/$/, '')}/auth/v1/admin/users/${encodeURIComponent(supabaseId)}`;
+    const response = await fetch(endpoint, {
+      method: 'DELETE',
+      headers: {
+        Authorization: `Bearer ${serviceRoleKey}`,
+        apikey: serviceRoleKey,
+      },
+    });
+
+    // User may already be removed in Supabase Auth; treat as success.
+    if (response.status === 404) {
+      return;
+    }
+
+    if (!response.ok) {
+      let detail = '';
+      try {
+        const payload = (await response.json()) as { msg?: string; message?: string; error_description?: string };
+        detail = payload.message ?? payload.msg ?? payload.error_description ?? '';
+      } catch {
+        // ignore parse failure and throw fallback message below
+      }
+      throw new BadRequestException(
+        detail
+          ? `Failed to delete auth user: ${detail}`
+          : `Failed to delete auth user (${response.status})`,
+      );
+    }
   }
 
   private parsePublicSocials(payload: Prisma.JsonValue | null): PublicSocial[] {
