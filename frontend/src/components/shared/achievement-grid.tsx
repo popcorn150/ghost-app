@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import confetti from "canvas-confetti";
 import { FaCheckCircle, FaGift, FaInfoCircle, FaTimes } from "react-icons/fa";
 import type { AchievementProgress } from "@/lib/api/achievements";
@@ -15,6 +15,12 @@ type AchievementGridProps = {
   disputeCount?: number | null;
   onClaim?: (id: string) => Promise<void>;
   className?: string;
+  claimedOnly?: boolean;
+  showClaimedSection?: boolean;
+  onReadyToClaimChange?: (payload: {
+    count: number;
+    items: Array<{ id: string; title: string }>;
+  }) => void;
 };
 
 type AchievementItem = {
@@ -88,6 +94,7 @@ type ComputedAchievement = {
   progress: number;
   target: number;
   claimed: boolean;
+  claimedAt: string | null;
 };
 
 export function AchievementGrid({
@@ -98,10 +105,13 @@ export function AchievementGrid({
   disputeCount,
   onClaim,
   className,
+  claimedOnly = false,
+  showClaimedSection = true,
+  onReadyToClaimChange,
 }: AchievementGridProps) {
   const [selected, setSelected] = useState<ComputedAchievement | null>(null);
   const [claimingId, setClaimingId] = useState<string | null>(null);
-  const [localClaimed, setLocalClaimed] = useState<Record<string, boolean>>({});
+  const [localClaimedAt, setLocalClaimedAt] = useState<Record<string, string>>({});
 
   const backendMap = useMemo(() => {
     const map = new Map<string, AchievementProgress>();
@@ -118,24 +128,33 @@ export function AchievementGrid({
         ? Math.max(0, Math.min(readyToGoStepsCompleted, readyToGoStepsTotal))
         : Math.min(readyToGoFromBackend?.progress ?? 0, readyToGoStepsTotal);
 
-    const readyClaimed = Boolean(readyToGoFromBackend?.claimedAt) || localClaimed["ready-to-go"];
+    const readyClaimedAt = readyToGoFromBackend?.claimedAt ?? localClaimedAt["ready-to-go"] ?? null;
+    const readyClaimed = Boolean(readyClaimedAt);
 
     const firstTradeProgress = Math.min(
       soldCount ?? (backendMap.get("first-trade")?.progress ?? backendMap.get("hustler")?.progress ?? 0),
       1,
     );
-    const firstTradeClaimed = Boolean(backendMap.get("first-trade")?.claimedAt) || localClaimed["first-trade"];
+    const firstTradeClaimedAt =
+      backendMap.get("first-trade")?.claimedAt ??
+      backendMap.get("hustler")?.claimedAt ??
+      localClaimedAt["first-trade"] ??
+      null;
+    const firstTradeClaimed = Boolean(firstTradeClaimedAt);
 
     const safeTraderProgress =
       soldCount && soldCount > 0 && typeof disputeCount === "number" && disputeCount === 0 ? 1 : 0;
-    const safeTraderClaimed = Boolean(backendMap.get("safe-trader")?.claimedAt) || localClaimed["safe-trader"];
+    const safeTraderClaimedAt = backendMap.get("safe-trader")?.claimedAt ?? localClaimedAt["safe-trader"] ?? null;
+    const safeTraderClaimed = Boolean(safeTraderClaimedAt);
     const entrepreneurProgress = Math.min(backendMap.get("entrepreneur")?.progress ?? 0, 20);
-    const entrepreneurClaimed =
-      Boolean(backendMap.get("entrepreneur")?.claimedAt) || localClaimed["entrepreneur"];
+    const entrepreneurClaimedAt = backendMap.get("entrepreneur")?.claimedAt ?? localClaimedAt["entrepreneur"] ?? null;
+    const entrepreneurClaimed = Boolean(entrepreneurClaimedAt);
     const moneyFlexProgress = Math.min(backendMap.get("money-flex")?.progress ?? 0, 5);
-    const moneyFlexClaimed = Boolean(backendMap.get("money-flex")?.claimedAt) || localClaimed["money-flex"];
+    const moneyFlexClaimedAt = backendMap.get("money-flex")?.claimedAt ?? localClaimedAt["money-flex"] ?? null;
+    const moneyFlexClaimed = Boolean(moneyFlexClaimedAt);
     const mrCautiousProgress = Math.min(backendMap.get("mr-cautious")?.progress ?? 0, 3);
-    const mrCautiousClaimed = Boolean(backendMap.get("mr-cautious")?.claimedAt) || localClaimed["mr-cautious"];
+    const mrCautiousClaimedAt = backendMap.get("mr-cautious")?.claimedAt ?? localClaimedAt["mr-cautious"] ?? null;
+    const mrCautiousClaimed = Boolean(mrCautiousClaimedAt);
 
     return MVP_ACHIEVEMENTS.map((item) => {
       if (item.id === "ready-to-go") {
@@ -144,6 +163,7 @@ export function AchievementGrid({
           progress: readyProgress,
           target: readyToGoStepsTotal,
           claimed: readyClaimed,
+          claimedAt: readyClaimedAt,
         };
       }
       if (item.id === "first-trade") {
@@ -152,6 +172,7 @@ export function AchievementGrid({
           progress: firstTradeProgress,
           target: 1,
           claimed: firstTradeClaimed,
+          claimedAt: firstTradeClaimedAt,
         };
       }
       if (item.id === "entrepreneur") {
@@ -160,6 +181,7 @@ export function AchievementGrid({
           progress: entrepreneurProgress,
           target: 20,
           claimed: entrepreneurClaimed,
+          claimedAt: entrepreneurClaimedAt,
         };
       }
       if (item.id === "money-flex") {
@@ -168,6 +190,7 @@ export function AchievementGrid({
           progress: moneyFlexProgress,
           target: 5,
           claimed: moneyFlexClaimed,
+          claimedAt: moneyFlexClaimedAt,
         };
       }
       if (item.id === "mr-cautious") {
@@ -176,6 +199,7 @@ export function AchievementGrid({
           progress: mrCautiousProgress,
           target: 3,
           claimed: mrCautiousClaimed,
+          claimedAt: mrCautiousClaimedAt,
         };
       }
       return {
@@ -183,6 +207,7 @@ export function AchievementGrid({
         progress: safeTraderProgress,
         target: 1,
         claimed: safeTraderClaimed,
+        claimedAt: safeTraderClaimedAt,
       };
     });
   }, [
@@ -191,10 +216,23 @@ export function AchievementGrid({
     readyToGoStepsTotal,
     soldCount,
     disputeCount,
-    localClaimed,
+    localClaimedAt,
   ]);
 
   const claimedAchievements = computedAchievements.filter((entry) => entry.claimed);
+  const readyToClaimAchievements = computedAchievements.filter(
+    (entry) => entry.progress >= entry.target && !entry.claimed,
+  );
+
+  useEffect(() => {
+    onReadyToClaimChange?.({
+      count: readyToClaimAchievements.length,
+      items: readyToClaimAchievements.map((entry) => ({
+        id: entry.item.id,
+        title: entry.item.title,
+      })),
+    });
+  }, [onReadyToClaimChange, readyToClaimAchievements]);
 
   const handleClaim = async (entry: ComputedAchievement) => {
     if (!onClaim || entry.progress < entry.target || entry.claimed) return;
@@ -202,7 +240,8 @@ export function AchievementGrid({
     setClaimingId(entry.item.id);
     try {
       await onClaim(entry.item.id);
-      setLocalClaimed((prev) => ({ ...prev, [entry.item.id]: true }));
+      const claimedAt = new Date().toISOString();
+      setLocalClaimedAt((prev) => ({ ...prev, [entry.item.id]: claimedAt }));
       void confetti({
         particleCount: 100,
         spread: 70,
@@ -216,7 +255,7 @@ export function AchievementGrid({
           origin: { y: 0.6 },
         });
       }, 180);
-      setSelected((prev) => (prev ? { ...prev, claimed: true } : prev));
+      setSelected((prev) => (prev ? { ...prev, claimed: true, claimedAt } : prev));
     } finally {
       setClaimingId(null);
     }
@@ -224,64 +263,78 @@ export function AchievementGrid({
 
   return (
     <section className={cn("space-y-5", className)}>
-      <div className="flex items-center justify-between">
-        <p className="text-base font-semibold text-foreground">Your achievements</p>
-        <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-          <FaInfoCircle className="text-[10px]" />
-          {claimedAchievements.length}/{MVP_ACHIEVEMENTS.length}
-        </span>
-      </div>
-
-      <div className="grid grid-cols-3 gap-3 lg:grid-cols-4">
-        {computedAchievements.map((entry) => {
-          return (
-            <article key={entry.item.id} className="space-y-2 p-1 text-center">
-              <button
-                type="button"
-                onClick={() => setSelected(entry)}
-                className="flex w-full justify-center"
-                aria-label={`Open achievement ${entry.item.title}`}
-              >
-                <Image
-                  src={entry.claimed ? entry.item.coloredIconPath : entry.item.iconPath}
-                  alt={`${entry.item.title} achievement icon`}
-                  width={112}
-                  height={112}
-                  className="h-20 w-20 object-contain sm:h-24 sm:w-24 lg:h-28 lg:w-28"
-                  unoptimized
-                />
-              </button>
-              <p className="text-sm font-semibold text-foreground">{entry.item.title}</p>
-              {entry.item.isProgressType ? (
-                <p className="text-xs text-muted-foreground">
-                  {entry.progress}/{entry.target}
-                </p>
-              ) : (
-                <p className="text-xs text-muted-foreground">{entry.claimed ? "Claimed" : "Not claimed"}</p>
-              )}
-            </article>
-          );
-        })}
-      </div>
-
-      <div className="space-y-2 rounded-xl border border-white/10 bg-white/5 p-4">
-        <h3 className="text-sm font-semibold text-foreground">Claimed achievements</h3>
-        {claimedAchievements.length === 0 ? (
-          <p className="text-xs text-muted-foreground">No claimed achievements yet.</p>
-        ) : (
-          <div className="flex flex-wrap gap-2">
-            {claimedAchievements.map((entry) => (
-              <div
-                key={`claimed-${entry.item.id}`}
-                className="inline-flex items-center gap-2 rounded-full border border-emerald-300/30 bg-emerald-400/10 px-3 py-1 text-xs text-emerald-300"
-              >
-                <FaCheckCircle className="text-[10px]" />
-                {entry.item.title}
-              </div>
-            ))}
+      {!claimedOnly ? (
+        <>
+          <div className="flex items-center justify-between">
+            <p className="text-base font-semibold text-foreground">Your achievements</p>
+            <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+              <FaInfoCircle className="text-[10px]" />
+              {claimedAchievements.length}/{MVP_ACHIEVEMENTS.length}
+            </span>
           </div>
-        )}
-      </div>
+
+          <div className="grid grid-cols-3 gap-3 lg:grid-cols-4">
+            {computedAchievements.map((entry) => {
+              const isReadyToClaim = entry.progress >= entry.target && !entry.claimed;
+
+              return (
+                <article key={entry.item.id} className="space-y-2 p-1 text-center">
+                  <button
+                    type="button"
+                    onClick={() => setSelected(entry)}
+                    className="relative flex w-full justify-center"
+                    aria-label={`Open achievement ${entry.item.title}`}
+                  >
+                    <Image
+                      src={entry.claimed ? entry.item.coloredIconPath : entry.item.iconPath}
+                      alt={`${entry.item.title} achievement icon`}
+                      width={112}
+                      height={112}
+                      className="h-20 w-20 object-contain sm:h-24 sm:w-24 lg:h-28 lg:w-28"
+                      unoptimized
+                    />
+                    {isReadyToClaim ? (
+                      <span
+                        aria-hidden
+                        className="absolute top-0 right-2 inline-flex h-3 w-3 rounded-full bg-red-500 shadow-[0_0_0_4px_rgba(239,68,68,0.25)] animate-pulse"
+                      />
+                    ) : null}
+                  </button>
+                  <p className="text-sm font-semibold text-foreground">{entry.item.title}</p>
+                  {entry.item.isProgressType && !entry.claimed ? (
+                    <p className="text-xs text-muted-foreground">
+                      {entry.progress}/{entry.target}
+                    </p>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">{entry.claimed ? "Claimed" : "Not claimed"}</p>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        </>
+      ) : null}
+
+      {showClaimedSection ? (
+        <div className="space-y-2 rounded-xl border border-white/10 bg-white/5 p-4">
+          <h3 className="text-sm font-semibold text-foreground">Claimed achievements</h3>
+          {claimedAchievements.length === 0 ? (
+            <p className="text-xs text-muted-foreground">No claimed achievements yet.</p>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              {claimedAchievements.map((entry) => (
+                <div
+                  key={`claimed-${entry.item.id}`}
+                  className="inline-flex items-center gap-2 rounded-full border border-emerald-300/30 bg-emerald-400/10 px-3 py-1 text-xs text-emerald-300"
+                >
+                  <FaCheckCircle className="text-[10px]" />
+                  {entry.item.title}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      ) : null}
 
       {selected ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4" onClick={() => setSelected(null)}>
@@ -314,7 +367,7 @@ export function AchievementGrid({
             <h3 className="mt-3 text-lg font-semibold text-foreground">{selected.item.title}</h3>
             <p className="mt-2 text-sm leading-6 text-muted-foreground">{selected.item.subtitle}</p>
 
-            {selected.item.isProgressType ? (
+            {selected.item.isProgressType && !selected.claimed ? (
               <div className="mt-4 space-y-2">
                 <div className="h-2 w-full overflow-hidden rounded-full bg-white/10">
                   <div
@@ -326,6 +379,12 @@ export function AchievementGrid({
                   {selected.progress}/{selected.target}
                 </p>
               </div>
+            ) : null}
+
+            {selected.claimed && selected.claimedAt ? (
+              <p className="mt-3 text-xs text-muted-foreground">
+                Claimed on {new Date(selected.claimedAt).toLocaleDateString()}
+              </p>
             ) : null}
 
             {onClaim ? (

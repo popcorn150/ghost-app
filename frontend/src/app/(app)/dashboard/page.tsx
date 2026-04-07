@@ -188,6 +188,7 @@ export default function DashboardPage() {
   const [isCreatingWithdrawal, setIsCreatingWithdrawal] = useState(false);
   const [withdrawalActionError, setWithdrawalActionError] = useState<string | null>(null);
   const [withdrawalActionSuccess, setWithdrawalActionSuccess] = useState<string | null>(null);
+  const [readyAchievementItems, setReadyAchievementItems] = useState<Array<{ id: string; title: string }>>([]);
 
   const [bioDraft, setBioDraft] = useState("");
   const [socialsDraft, setSocialsDraft] = useState<Array<{ label: string; url: string }>>([]);
@@ -853,6 +854,42 @@ const readyToGoStepsCompleted = useMemo(() => {
     };
   }, [handleResolveAccount, lastResolvedKey, payoutAccountNumber, payoutBankCode]);
 
+  useEffect(() => {
+    if (!profile?.id || readyAchievementItems.length === 0) {
+      return;
+    }
+
+    const storageKey = `ghost-achievement-ready-notified:${profile.id}`;
+    const seen = new Set<string>();
+    const raw = window.localStorage.getItem(storageKey);
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw) as string[];
+        parsed.forEach((id) => seen.add(id));
+      } catch {
+        // ignore parse error and overwrite below
+      }
+    }
+
+    const newlyReady = readyAchievementItems.filter((item) => !seen.has(item.id));
+    if (newlyReady.length === 0) {
+      return;
+    }
+
+    if (newlyReady.length === 1) {
+      toast("Achievement ready to claim", {
+        description: `${newlyReady[0].title} is ready. Open Achievements to claim it.`,
+      });
+    } else {
+      toast("Achievements ready to claim", {
+        description: `${newlyReady.length} achievements are ready. Open Achievements to claim them.`,
+      });
+    }
+
+    newlyReady.forEach((item) => seen.add(item.id));
+    window.localStorage.setItem(storageKey, JSON.stringify(Array.from(seen)));
+  }, [profile?.id, readyAchievementItems]);
+
   const handleCreateWithdrawal = async () => {
     setWithdrawalActionError(null);
     setWithdrawalActionSuccess(null);
@@ -988,6 +1025,7 @@ const readyToGoStepsCompleted = useMemo(() => {
             label="Achievements"
             icon={<FaTrophy className="text-[11px]" />}
             onClick={() => setActiveTab("achievements")}
+            showAlertDot={readyAchievementItems.length > 0}
           />
           <TabButton
             active={activeTab === "wallet"}
@@ -1334,6 +1372,8 @@ const readyToGoStepsCompleted = useMemo(() => {
               soldCount={soldAccounts.length}
               disputeCount={profile?.disputeCount ?? null}
               onClaim={handleClaimAchievement}
+              showClaimedSection={false}
+              onReadyToClaimChange={(payload) => setReadyAchievementItems(payload.items)}
             />
           </section>
         ) : null}
@@ -1800,22 +1840,30 @@ function TabButton({
   label,
   icon,
   onClick,
+  showAlertDot = false,
 }: {
   active: boolean;
   label: string;
   icon?: ReactNode;
   onClick: () => void;
+  showAlertDot?: boolean;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className={`inline-flex shrink-0 snap-start items-center gap-2 rounded-xl px-3 py-2 text-xs sm:px-4 sm:text-sm ${
+      className={`relative inline-flex shrink-0 snap-start items-center gap-2 rounded-xl px-3 py-2 text-xs sm:px-4 sm:text-sm ${
         active
           ? "bg-primary font-medium text-primary-foreground"
           : "border border-white/15 bg-white/5 text-foreground hover:bg-white/10"
       }`}
     >
+      {showAlertDot ? (
+        <span
+          aria-hidden
+          className="absolute -top-1 -right-1 inline-flex h-2.5 w-2.5 rounded-full bg-red-500 shadow-[0_0_0_4px_rgba(239,68,68,0.25)] animate-pulse"
+        />
+      ) : null}
       {icon}
       {label}
     </button>

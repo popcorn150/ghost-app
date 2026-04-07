@@ -9,6 +9,8 @@ export const viewport = {
 };
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://ghostplay.store"),
+  applicationName: "GhostPlay",
   title: "Ghost",
   description: "Ghost is a secure marketplace to buy and sell gaming accounts with escrow protection.",
   icons: {
@@ -23,18 +25,21 @@ export const metadata: Metadata = {
   },
   manifest: "/site.webmanifest",
   alternates: {
-    canonical: "https://www.ghostplay.store",
+    canonical: "https://ghostplay.store",
   },
   openGraph: {
     title: "Ghost — Buy & Sell Game Accounts Safely",
     description: "Secure marketplace for buying and selling game accounts with escrow protection.",
     type: "website",
+    siteName: "GhostPlay",
+    url: "https://ghostplay.store",
     images: [
       {
-        url: "/og-thumbnail.png",
+        url: "https://ghostplay.store/og-thumbnail.png",
         width: 1200,
         height: 630,
-        alt: "Ghost Marketplace",
+        type: "image/png",
+        alt: "GhostPlay Marketplace",
       },
     ],
   },
@@ -42,7 +47,11 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Ghost — Buy & Sell Game Accounts Safely",
     description: "Buy & sell game accounts securely with escrow.",
-    images: ["/og-thumbnail.png"],
+    images: ["https://ghostplay.store/og-thumbnail.png"],
+  },
+  robots: {
+    index: true,
+    follow: true,
   },
 };
 

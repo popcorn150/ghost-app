@@ -17,7 +17,7 @@ const usernameSchema = z.object({
     .trim()
     .min(3, "Username must be at least 3 characters")
     .max(24, "Username must not exceed 24 characters")
-    .regex(/^[a-zA-Z0-9_]+$/, "Use letters, numbers, and underscores only"),
+    .regex(/^[^\s/]+$/, 'Special characters allowed, but no spaces or "/"'),
 });
 
 type UsernameForm = z.infer<typeof usernameSchema>;
@@ -111,7 +111,7 @@ export default function OnboardingPage() {
           Choose your Ghost username
         </h1>
         <p className="mt-3 max-w-xl text-sm leading-7 text-muted-foreground sm:text-base">
-          This is required once. You can use letters, numbers, and underscores.
+          This is required once. Special characters are allowed, but no spaces or "/".
         </p>
 
         {isLoadingProfile ? (
@@ -125,7 +125,7 @@ export default function OnboardingPage() {
               <input
                 id="username"
                 type="text"
-                placeholder="ghost_player"
+                placeholder="ghost.player+pro"
                 autoComplete="username"
                 className="w-full rounded-xl border border-white/15 bg-background/55 px-4 py-3 text-sm text-foreground outline-none focus:border-blue-300/50"
                 {...form.register("username")}

@@ -204,15 +204,16 @@ export default function PublicUserProfilePage() {
             <section className="space-y-3 rounded-2xl border border-white/10 bg-background/50 p-5">
               <header>
                 <h2 className="inline-flex items-center gap-2 text-base font-medium text-foreground">
-                  <FaTrophy className="text-sm text-cyan-300" /> Achievements
+                  <FaTrophy className="text-sm text-cyan-300" /> Claimed Achievements
                 </h2>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Public milestones earned by this seller.
+                  Public milestones earned by {profile.username}
                 </p>
               </header>
               <AchievementGrid
                 achievementItems={achievementSummary?.items}
                 soldCount={profile.stats.sold}
+                claimedOnly
               />
             </section>
 
