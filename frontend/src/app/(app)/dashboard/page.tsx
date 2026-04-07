@@ -260,18 +260,9 @@ const readyToGoStepsCompleted = useMemo(() => {
           return;
         }
 
-        const achievementsPromise = fetchMyAchievements(session.access_token);
-
-        const [me, owned, mine, notificationSummary, readiness, wallet, achievements] =
-          await Promise.all([
-            fetchMyProfile(session.access_token),
-            fetchOwnedAccounts(session.access_token),
-            fetchMyAccounts(session.access_token),
-            fetchUnreadNotificationCount(session.access_token),
-            fetchPayoutReadiness(session.access_token),
-            fetchMyWallet(session.access_token),
-            achievementsPromise,
-          ]);
+        // Load profile first so INCOMPLETE users are routed to onboarding
+        // before calling ACTIVE-only endpoints (which can 403 and mask redirect).
+        const me = await fetchMyProfile(session.access_token);
 
         if (!mounted) {
           return;
@@ -281,6 +272,18 @@ const readyToGoStepsCompleted = useMemo(() => {
           router.replace("/onboarding");
           return;
         }
+
+        const achievementsPromise = fetchMyAchievements(session.access_token);
+
+        const [owned, mine, notificationSummary, readiness, wallet, achievements] =
+          await Promise.all([
+            fetchOwnedAccounts(session.access_token),
+            fetchMyAccounts(session.access_token),
+            fetchUnreadNotificationCount(session.access_token),
+            fetchPayoutReadiness(session.access_token),
+            fetchMyWallet(session.access_token),
+            achievementsPromise,
+          ]);
 
         setProfile(me);
         setBioDraft(me.bio || "");

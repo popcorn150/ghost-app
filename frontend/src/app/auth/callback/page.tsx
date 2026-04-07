@@ -56,7 +56,9 @@ export default function AuthCallbackPage() {
   useEffect(() => {
     const finishAuth = async () => {
       const nextPath = new URLSearchParams(window.location.search).get("next");
-      const fallbackPath = nextPath && nextPath.startsWith("/") ? nextPath : "/dashboard";
+      // Safer fallback: onboarding can route ACTIVE users to dashboard,
+      // while still handling brand-new users correctly.
+      const fallbackPath = nextPath && nextPath.startsWith("/") ? nextPath : "/onboarding";
 
       const accessToken = await waitForSession(SESSION_WAIT_TIMEOUT_MS);
       if (!accessToken) {
@@ -77,7 +79,7 @@ export default function AuthCallbackPage() {
     };
 
     finishAuth().catch(() => {
-      window.location.replace(buildLoginRedirect("/dashboard"));
+      window.location.replace(buildLoginRedirect("/onboarding"));
     });
   }, []);
 
