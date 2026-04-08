@@ -66,7 +66,7 @@ const protectionItems: ProtectionItem[] = [
     icon: FaLock,
     description:
       "Account credentials are securely stored and only revealed after payment is confirmed. No early access. No guesswork. No manipulation.",
-    image: "https://i.pinimg.com/1200x/44/50/a5/4450a55190179cdec4d3da6c5ece356e.jpg",
+    image: "/landingpage/credHandling.png",
     alt: "Cyber security lock interface",
   },
   {
@@ -74,7 +74,7 @@ const protectionItems: ProtectionItem[] = [
     icon: FaClock,
     description:
       "Once credentials are revealed, a security timer begins. Buyers must secure the account within this window before funds are released.",
-    image: "https://i.pinimg.com/1200x/fa/6f/18/fa6f180289807e64f17d155809af4c89.jpg",
+    image: "/landingpage/timeWindow.png",
     alt: "Countdown timer on digital dashboard",
   },
   {
@@ -82,7 +82,7 @@ const protectionItems: ProtectionItem[] = [
     icon: FaMoneyBillWave,
     description:
       "Payments are held securely and released only when conditions are met: buyer confirms or timer expires. No delays. No human bias. No uncertainty.",
-    image: "https://i.pinimg.com/1200x/55/07/7a/55077a0a1d587ae33431dbcac6bfcaf6.jpg",
+    image: "/landingpage/escrowSystem.png",
     alt: "Digital payment and escrow concept",
   },
   {
@@ -90,7 +90,7 @@ const protectionItems: ProtectionItem[] = [
     icon: FaComments,
     description:
       "Communication is only enabled within active transactions. This prevents off-platform scams and keeps everything accountable.",
-    image: "https://i.pinimg.com/1200x/c0/a1/66/c0a166306e2ff7684c171237bd104fce.jpg",
+    image: "/landingpage/lockedMessaging.png",
     alt: "Secure in-app chat interface",
   },
   {
@@ -98,7 +98,7 @@ const protectionItems: ProtectionItem[] = [
     icon: FaBalanceScale,
     description:
       "If something goes wrong, buyers can raise a dispute before the timer expires. Ghost reviews evidence and takes action where necessary.",
-    image: "https://i.pinimg.com/736x/59/55/4a/59554ad098cbf8b2c02af433c3632d55.jpg",
+    image: "/landingpage/dispute.png",
     alt: "Justice scale with legal documents",
   },
 ];

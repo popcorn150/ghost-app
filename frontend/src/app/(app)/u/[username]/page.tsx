@@ -214,6 +214,7 @@ export default function PublicUserProfilePage() {
                 achievementItems={achievementSummary?.items}
                 soldCount={profile.stats.sold}
                 claimedOnly
+                showClaimedSection={false}
               />
             </section>
 

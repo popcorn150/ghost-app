@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useEffect, useMemo, useState } from "react";
 import confetti from "canvas-confetti";
-import { FaCheckCircle, FaGift, FaInfoCircle, FaTimes } from "react-icons/fa";
+import { FaCheckCircle, FaGift, FaInfoCircle, FaShareAlt, FaTimes } from "react-icons/fa";
 import type { AchievementProgress } from "@/lib/api/achievements";
 import { cn } from "@/lib/utils";
 
@@ -261,6 +261,32 @@ export function AchievementGrid({
     }
   };
 
+  const handleShareClaimedAchievement = async (entry: ComputedAchievement) => {
+    const shareText = `I just claimed the "${entry.item.title}" achievement!`;
+    const shareUrl = typeof window !== "undefined" ? window.location.origin : "";
+
+    if (typeof navigator !== "undefined" && navigator.share) {
+      try {
+        await navigator.share({
+          title: "GhostPlay Achievement",
+          text: shareText,
+          url: shareUrl,
+        });
+        return;
+      } catch {
+        // fallback to clipboard below
+      }
+    }
+
+    if (typeof navigator !== "undefined" && navigator.clipboard) {
+      try {
+        await navigator.clipboard.writeText(`${shareText} ${shareUrl}`.trim());
+      } catch {
+        // ignore
+      }
+    }
+  };
+
   return (
     <section className={cn("space-y-5", className)}>
       {!claimedOnly ? (
@@ -313,7 +339,29 @@ export function AchievementGrid({
             })}
           </div>
         </>
-      ) : null}
+      ) : (
+        <div className="grid grid-cols-3 gap-3 lg:grid-cols-4">
+          {claimedAchievements.map((entry) => (
+            <article key={entry.item.id} className="p-1 text-center">
+              <button
+                type="button"
+                onClick={() => setSelected(entry)}
+                className="relative flex w-full justify-center"
+                aria-label={`Open achievement ${entry.item.title}`}
+              >
+                <Image
+                  src={entry.item.coloredIconPath}
+                  alt={`${entry.item.title} achievement icon`}
+                  width={112}
+                  height={112}
+                  className="h-20 w-20 object-contain sm:h-24 sm:w-24 lg:h-28 lg:w-28"
+                  unoptimized
+                />
+              </button>
+            </article>
+          ))}
+        </div>
+      )}
 
       {showClaimedSection ? (
         <div className="space-y-2 rounded-xl border border-white/10 bg-white/5 p-4">
@@ -382,9 +430,20 @@ export function AchievementGrid({
             ) : null}
 
             {selected.claimed && selected.claimedAt ? (
-              <p className="mt-3 text-xs text-muted-foreground">
-                Claimed on {new Date(selected.claimedAt).toLocaleDateString()}
-              </p>
+              <div className="mt-3 space-y-2">
+                <p className="text-xs text-muted-foreground">
+                  Claimed on {new Date(selected.claimedAt).toLocaleDateString()}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => handleShareClaimedAchievement(selected)}
+                  className="mx-auto inline-flex items-center gap-1 rounded-md border border-white/15 bg-white/5 px-2 py-1 text-[11px] text-foreground hover:bg-white/10"
+                  aria-label={`Share ${selected.item.title} achievement`}
+                >
+                  <FaShareAlt className="text-[10px]" />
+                  Share
+                </button>
+              </div>
             ) : null}
 
             {onClaim ? (
