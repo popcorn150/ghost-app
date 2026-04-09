@@ -293,6 +293,13 @@ const readyToGoStepsCompleted = useMemo(() => {
         setPayoutBankCode(me.payoutBankCode || "");
         setPayoutAccountNumber(me.payoutAccountNumber || "");
         setPayoutAccountName(me.payoutAccountName || "");
+        // Prevent auto-resolving (and success alert) on initial dashboard load
+        // when payout details are already saved.
+        if (me.payoutBankCode && me.payoutAccountNumber) {
+          setLastResolvedKey(`${me.payoutBankCode}:${me.payoutAccountNumber}`);
+        } else {
+          setLastResolvedKey(null);
+        }
         setPayoutReadiness(readiness);
         setPayoutReadinessError(null);
         setWalletSnapshot(wallet);
@@ -1374,6 +1381,7 @@ const readyToGoStepsCompleted = useMemo(() => {
               onClaim={handleClaimAchievement}
               showClaimedSection={false}
               onReadyToClaimChange={(payload) => setReadyAchievementItems(payload.items)}
+              shareUsername={profile?.username}
             />
           </section>
         ) : null}

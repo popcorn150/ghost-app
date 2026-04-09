@@ -215,6 +215,7 @@ export default function PublicUserProfilePage() {
                 soldCount={profile.stats.sold}
                 claimedOnly
                 showClaimedSection={false}
+                shareUsername={profile.username}
               />
             </section>
 

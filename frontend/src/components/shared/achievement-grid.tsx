@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useEffect, useMemo, useState } from "react";
 import confetti from "canvas-confetti";
 import { FaCheckCircle, FaGift, FaInfoCircle, FaShareAlt, FaTimes } from "react-icons/fa";
+import { toast } from "sonner";
 import type { AchievementProgress } from "@/lib/api/achievements";
 import { cn } from "@/lib/utils";
 
@@ -21,6 +22,7 @@ type AchievementGridProps = {
     count: number;
     items: Array<{ id: string; title: string }>;
   }) => void;
+  shareUsername?: string | null;
 };
 
 type AchievementItem = {
@@ -30,7 +32,13 @@ type AchievementItem = {
     | "safe-trader"
     | "entrepreneur"
     | "money-flex"
-    | "mr-cautious";
+    | "mr-cautious"
+    | "big-spender"
+    | "hawk-eye"
+    | "tight-rope"
+    | "well-close"
+    | "richii-vibez"
+    | "hustler";
   title: string;
   subtitle: string;
   iconPath: string;
@@ -87,6 +95,54 @@ const MVP_ACHIEVEMENTS: AchievementItem[] = [
     coloredIconPath: "/achievements/mr-cautious-colord.png",
     isProgressType: true,
   },
+  {
+    id: "big-spender",
+    title: "Big Spender",
+    subtitle: "Complete one purchase between ₦100,000 and ₦500,000.",
+    iconPath: "/achievements/big-spender.png",
+    coloredIconPath: "/achievements/big-spender-colord.png",
+    isProgressType: true,
+  },
+  {
+    id: "hawk-eye",
+    title: "Hawk Eye",
+    subtitle: "Buy an account within 1 hour of the listing being posted.",
+    iconPath: "/achievements/hawk-eye.png",
+    coloredIconPath: "/achievements/hawk-eye-colord.png",
+    isProgressType: true,
+  },
+  {
+    id: "tight-rope",
+    title: "Tight Rope",
+    subtitle: "Complete one yellow-risk purchase with no dispute.",
+    iconPath: "/achievements/tight-rope.png",
+    coloredIconPath: "/achievements/tight-rope-colord.png",
+    isProgressType: true,
+  },
+  {
+    id: "well-close",
+    title: "Well That Was Close",
+    subtitle: "Complete one red-risk purchase with no dispute.",
+    iconPath: "/achievements/twas-close.png",
+    coloredIconPath: "/achievements/twas-close-colord.png",
+    isProgressType: true,
+  },
+  {
+    id: "richii-vibez",
+    title: "Richii Vibez",
+    subtitle: "Complete 5 purchases between ₦100,000 and ₦500,000.",
+    iconPath: "/achievements/richii-vibez.png",
+    coloredIconPath: "/achievements/richii-vibez-colord.png",
+    isProgressType: true,
+  },
+  {
+    id: "hustler",
+    title: "Hustler",
+    subtitle: "Reach 20 completed sales as a seller.",
+    iconPath: "/achievements/hustler.png",
+    coloredIconPath: "/achievements/hustler-colord.png",
+    isProgressType: true,
+  },
 ];
 
 type ComputedAchievement = {
@@ -108,6 +164,7 @@ export function AchievementGrid({
   claimedOnly = false,
   showClaimedSection = true,
   onReadyToClaimChange,
+  shareUsername,
 }: AchievementGridProps) {
   const [selected, setSelected] = useState<ComputedAchievement | null>(null);
   const [claimingId, setClaimingId] = useState<string | null>(null);
@@ -155,6 +212,24 @@ export function AchievementGrid({
     const mrCautiousProgress = Math.min(backendMap.get("mr-cautious")?.progress ?? 0, 3);
     const mrCautiousClaimedAt = backendMap.get("mr-cautious")?.claimedAt ?? localClaimedAt["mr-cautious"] ?? null;
     const mrCautiousClaimed = Boolean(mrCautiousClaimedAt);
+    const bigSpenderProgress = Math.min(backendMap.get("big-spender")?.progress ?? 0, 1);
+    const bigSpenderClaimedAt = backendMap.get("big-spender")?.claimedAt ?? localClaimedAt["big-spender"] ?? null;
+    const bigSpenderClaimed = Boolean(bigSpenderClaimedAt);
+    const hawkEyeProgress = Math.min(backendMap.get("hawk-eye")?.progress ?? 0, 1);
+    const hawkEyeClaimedAt = backendMap.get("hawk-eye")?.claimedAt ?? localClaimedAt["hawk-eye"] ?? null;
+    const hawkEyeClaimed = Boolean(hawkEyeClaimedAt);
+    const tightRopeProgress = Math.min(backendMap.get("tight-rope")?.progress ?? 0, 1);
+    const tightRopeClaimedAt = backendMap.get("tight-rope")?.claimedAt ?? localClaimedAt["tight-rope"] ?? null;
+    const tightRopeClaimed = Boolean(tightRopeClaimedAt);
+    const wellCloseProgress = Math.min(backendMap.get("well-close")?.progress ?? 0, 1);
+    const wellCloseClaimedAt = backendMap.get("well-close")?.claimedAt ?? localClaimedAt["well-close"] ?? null;
+    const wellCloseClaimed = Boolean(wellCloseClaimedAt);
+    const richiiVibezProgress = Math.min(backendMap.get("richii-vibez")?.progress ?? 0, 5);
+    const richiiVibezClaimedAt = backendMap.get("richii-vibez")?.claimedAt ?? localClaimedAt["richii-vibez"] ?? null;
+    const richiiVibezClaimed = Boolean(richiiVibezClaimedAt);
+    const hustlerProgress = Math.min(backendMap.get("hustler")?.progress ?? 0, 20);
+    const hustlerClaimedAt = backendMap.get("hustler")?.claimedAt ?? localClaimedAt["hustler"] ?? null;
+    const hustlerClaimed = Boolean(hustlerClaimedAt);
 
     return MVP_ACHIEVEMENTS.map((item) => {
       if (item.id === "ready-to-go") {
@@ -200,6 +275,60 @@ export function AchievementGrid({
           target: 3,
           claimed: mrCautiousClaimed,
           claimedAt: mrCautiousClaimedAt,
+        };
+      }
+      if (item.id === "big-spender") {
+        return {
+          item,
+          progress: bigSpenderProgress,
+          target: 1,
+          claimed: bigSpenderClaimed,
+          claimedAt: bigSpenderClaimedAt,
+        };
+      }
+      if (item.id === "hawk-eye") {
+        return {
+          item,
+          progress: hawkEyeProgress,
+          target: 1,
+          claimed: hawkEyeClaimed,
+          claimedAt: hawkEyeClaimedAt,
+        };
+      }
+      if (item.id === "tight-rope") {
+        return {
+          item,
+          progress: tightRopeProgress,
+          target: 1,
+          claimed: tightRopeClaimed,
+          claimedAt: tightRopeClaimedAt,
+        };
+      }
+      if (item.id === "well-close") {
+        return {
+          item,
+          progress: wellCloseProgress,
+          target: 1,
+          claimed: wellCloseClaimed,
+          claimedAt: wellCloseClaimedAt,
+        };
+      }
+      if (item.id === "richii-vibez") {
+        return {
+          item,
+          progress: richiiVibezProgress,
+          target: 5,
+          claimed: richiiVibezClaimed,
+          claimedAt: richiiVibezClaimedAt,
+        };
+      }
+      if (item.id === "hustler") {
+        return {
+          item,
+          progress: hustlerProgress,
+          target: 20,
+          claimed: hustlerClaimed,
+          claimedAt: hustlerClaimedAt,
         };
       }
       return {
@@ -262,8 +391,14 @@ export function AchievementGrid({
   };
 
   const handleShareClaimedAchievement = async (entry: ComputedAchievement) => {
-    const shareText = `I just claimed the "${entry.item.title}" achievement!`;
-    const shareUrl = typeof window !== "undefined" ? window.location.origin : "";
+    const actor = shareUsername ? `@${shareUsername}` : "I";
+    const shareText = `${actor} just claimed the "${entry.item.title}" achievement on GhostPlay!`;
+    const shareUrl =
+      typeof window !== "undefined"
+        ? `${window.location.origin}/share/achievement/${entry.item.id}${
+            shareUsername ? `?u=${encodeURIComponent(shareUsername)}` : ""
+          }`
+        : "";
 
     if (typeof navigator !== "undefined" && navigator.share) {
       try {
@@ -272,6 +407,7 @@ export function AchievementGrid({
           text: shareText,
           url: shareUrl,
         });
+        toast.success("Achievement shared.");
         return;
       } catch {
         // fallback to clipboard below
@@ -281,8 +417,9 @@ export function AchievementGrid({
     if (typeof navigator !== "undefined" && navigator.clipboard) {
       try {
         await navigator.clipboard.writeText(`${shareText} ${shareUrl}`.trim());
+        toast.success("Share text copied to clipboard.");
       } catch {
-        // ignore
+        toast.error("Unable to copy share text.");
       }
     }
   };
