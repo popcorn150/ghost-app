@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -141,8 +142,14 @@ export default function PublicUserProfilePage() {
               <div className="flex flex-wrap items-center gap-4">
                 <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-full border border-white/15 bg-background/60">
                   {profile.profilePicUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={profile.profilePicUrl} alt={profile.username} className="h-full w-full object-cover" />
+                    <Image
+                      src={profile.profilePicUrl}
+                      alt={profile.username}
+                      width={80}
+                      height={80}
+                      className="h-full w-full object-cover"
+                      unoptimized
+                    />
                   ) : (
                     <FaUserCircle className="text-5xl text-foreground/65" />
                   )}
@@ -240,8 +247,14 @@ export default function PublicUserProfilePage() {
                       <article key={upload.id} className="overflow-hidden rounded-xl border border-white/10 bg-card/65">
                         <div className="h-36 w-full bg-linear-to-br from-blue-500/20 via-cyan-300/10 to-transparent">
                           {cover ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img src={cover} alt={upload.title} className="h-full w-full object-cover opacity-80" />
+                            <Image
+                              src={cover}
+                              alt={upload.title}
+                              width={600}
+                              height={144}
+                              className="h-full w-full object-cover opacity-80"
+                              unoptimized
+                            />
                           ) : null}
                         </div>
 

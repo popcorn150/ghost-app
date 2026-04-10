@@ -51,96 +51,96 @@ const MVP_ACHIEVEMENTS: AchievementItem[] = [
     id: "ready-to-go",
     title: "Ready To Go",
     subtitle: "Ghost profile fully set up.",
-    iconPath: "/achievements/ready-to-go.png",
-    coloredIconPath: "/achievements/ready-to-go-colord.png",
+    iconPath: "/achievements/ready-to-go.webp",
+    coloredIconPath: "/achievements/ready-to-go-colord.webp",
     isProgressType: true,
   },
   {
     id: "first-trade",
     title: "First Trade",
     subtitle: "First successful sold account (as a seller).",
-    iconPath: "/achievements/first-trade.png",
-    coloredIconPath: "/achievements/first-trade-colord.png",
+    iconPath: "/achievements/first-trade.webp",
+    coloredIconPath: "/achievements/first-trade-colord.webp",
     isProgressType: false,
   },
   {
     id: "safe-trader",
     title: "Safe Trader",
     subtitle: "First sold account without disputes or admin involvement.",
-    iconPath: "/achievements/safe-trader.png",
-    coloredIconPath: "/achievements/safe-trader-colord.png",
+    iconPath: "/achievements/safe-trader.webp",
+    coloredIconPath: "/achievements/safe-trader-colord.webp",
     isProgressType: false,
   },
   {
     id: "entrepreneur",
     title: "Entrepreneur",
     subtitle: "Upload 20 accounts as a seller.",
-    iconPath: "/achievements/enterpreneur.png",
-    coloredIconPath: "/achievements/enterpreneur-colord.png",
+    iconPath: "/achievements/enterpreneur.webp",
+    coloredIconPath: "/achievements/enterpreneur-colord.webp",
     isProgressType: true,
   },
   {
     id: "money-flex",
     title: "Money Flex",
     subtitle: "Complete 5 purchases in one day.",
-    iconPath: "/achievements/money-flex.png",
-    coloredIconPath: "/achievements/money-flex-colord.png",
+    iconPath: "/achievements/money-flex.webp",
+    coloredIconPath: "/achievements/money-flex-colord.webp",
     isProgressType: true,
   },
   {
     id: "mr-cautious",
     title: "Mr Cautious",
     subtitle: "Complete 3 purchases from low-risk sellers.",
-    iconPath: "/achievements/mr-cautious.png",
-    coloredIconPath: "/achievements/mr-cautious-colord.png",
+    iconPath: "/achievements/mr-cautious.webp",
+    coloredIconPath: "/achievements/mr-cautious-colord.webp",
     isProgressType: true,
   },
   {
     id: "big-spender",
     title: "Big Spender",
     subtitle: "Complete one purchase between ₦100,000 and ₦500,000.",
-    iconPath: "/achievements/big-spender.png",
-    coloredIconPath: "/achievements/big-spender-colord.png",
+    iconPath: "/achievements/big-spender.webp",
+    coloredIconPath: "/achievements/big-spender-colord.webp",
     isProgressType: true,
   },
   {
     id: "hawk-eye",
     title: "Hawk Eye",
     subtitle: "Buy an account within 1 hour of the listing being posted.",
-    iconPath: "/achievements/hawk-eye.png",
-    coloredIconPath: "/achievements/hawk-eye-colord.png",
+    iconPath: "/achievements/hawk-eye.webp",
+    coloredIconPath: "/achievements/hawk-eye-colord.webp",
     isProgressType: true,
   },
   {
     id: "tight-rope",
     title: "Tight Rope",
     subtitle: "Complete one yellow-risk purchase with no dispute.",
-    iconPath: "/achievements/tight-rope.png",
-    coloredIconPath: "/achievements/tight-rope-colord.png",
+    iconPath: "/achievements/tight-rope.webp",
+    coloredIconPath: "/achievements/tight-rope-colord.webp",
     isProgressType: true,
   },
   {
     id: "well-close",
     title: "Well That Was Close",
     subtitle: "Complete one red-risk purchase with no dispute.",
-    iconPath: "/achievements/twas-close.png",
-    coloredIconPath: "/achievements/twas-close-colord.png",
+    iconPath: "/achievements/twas-close.webp",
+    coloredIconPath: "/achievements/twas-close-colord.webp",
     isProgressType: true,
   },
   {
     id: "richii-vibez",
     title: "Richii Vibez",
     subtitle: "Complete 5 purchases between ₦100,000 and ₦500,000.",
-    iconPath: "/achievements/richii-vibez.png",
-    coloredIconPath: "/achievements/richii-vibez-colord.png",
+    iconPath: "/achievements/richii-vibez.webp",
+    coloredIconPath: "/achievements/richii-vibez-colord.webp",
     isProgressType: true,
   },
   {
     id: "hustler",
     title: "Hustler",
     subtitle: "Reach 20 completed sales as a seller.",
-    iconPath: "/achievements/hustler.png",
-    coloredIconPath: "/achievements/hustler-colord.png",
+    iconPath: "/achievements/hustler.webp",
+    coloredIconPath: "/achievements/hustler-colord.webp",
     isProgressType: true,
   },
 ];
@@ -189,18 +189,20 @@ export function AchievementGrid({
     const readyClaimed = Boolean(readyClaimedAt);
 
     const firstTradeProgress = Math.min(
-      soldCount ?? (backendMap.get("first-trade")?.progress ?? backendMap.get("hustler")?.progress ?? 0),
+      soldCount ?? (backendMap.get("first-trade")?.progress ?? 0),
       1,
     );
     const firstTradeClaimedAt =
       backendMap.get("first-trade")?.claimedAt ??
-      backendMap.get("hustler")?.claimedAt ??
       localClaimedAt["first-trade"] ??
       null;
     const firstTradeClaimed = Boolean(firstTradeClaimedAt);
 
-    const safeTraderProgress =
-      soldCount && soldCount > 0 && typeof disputeCount === "number" && disputeCount === 0 ? 1 : 0;
+    const safeTraderProgress = Math.min(
+      backendMap.get("safe-trader")?.progress ??
+        (soldCount && soldCount > 0 && typeof disputeCount === "number" && disputeCount === 0 ? 1 : 0),
+      1,
+    );
     const safeTraderClaimedAt = backendMap.get("safe-trader")?.claimedAt ?? localClaimedAt["safe-trader"] ?? null;
     const safeTraderClaimed = Boolean(safeTraderClaimedAt);
     const entrepreneurProgress = Math.min(backendMap.get("entrepreneur")?.progress ?? 0, 20);
@@ -571,15 +573,17 @@ export function AchievementGrid({
                 <p className="text-xs text-muted-foreground">
                   Claimed on {new Date(selected.claimedAt).toLocaleDateString()}
                 </p>
-                <button
-                  type="button"
-                  onClick={() => handleShareClaimedAchievement(selected)}
-                  className="mx-auto inline-flex items-center gap-1 rounded-md border border-white/15 bg-white/5 px-2 py-1 text-[11px] text-foreground hover:bg-white/10"
-                  aria-label={`Share ${selected.item.title} achievement`}
-                >
-                  <FaShareAlt className="text-[10px]" />
-                  Share
-                </button>
+                {onClaim ? (
+                  <button
+                    type="button"
+                    onClick={() => handleShareClaimedAchievement(selected)}
+                    className="mx-auto inline-flex items-center gap-1 rounded-md border border-white/15 bg-white/5 px-2 py-1 text-[11px] text-foreground hover:bg-white/10"
+                    aria-label={`Share ${selected.item.title} achievement`}
+                  >
+                    <FaShareAlt className="text-[10px]" />
+                    Share
+                  </button>
+                ) : null}
               </div>
             ) : null}
 

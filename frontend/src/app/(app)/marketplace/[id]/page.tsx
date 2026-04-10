@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -151,11 +152,13 @@ export default function ListingDetailsPage() {
             <div className="space-y-4">
               <div className="steam-panel overflow-hidden rounded-xl">
                 {listing.screenshots[0] ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
+                  <Image
                     src={listing.screenshots[0]}
                     alt={listing.title}
+                    width={1400}
+                    height={320}
                     className="h-[320px] w-full object-cover"
+                    unoptimized
                   />
                 ) : (
                   <div className="flex h-[320px] items-center justify-center text-sm text-muted-foreground">
@@ -168,8 +171,14 @@ export default function ListingDetailsPage() {
                 <div className="grid grid-cols-3 gap-3">
                   {listing.screenshots.slice(1, 4).map((shot, index) => (
                     <div key={`${shot}-${index}`} className="steam-panel overflow-hidden rounded-lg">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={shot} alt={`${listing.title} screenshot ${index + 2}`} className="h-24 w-full object-cover" />
+                      <Image
+                        src={shot}
+                        alt={`${listing.title} screenshot ${index + 2}`}
+                        width={400}
+                        height={96}
+                        className="h-24 w-full object-cover"
+                        unoptimized
+                      />
                     </div>
                   ))}
                 </div>

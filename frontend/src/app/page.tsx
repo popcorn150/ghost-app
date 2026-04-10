@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -15,10 +15,12 @@ import {
   FaMoneyBillWave,
   FaShieldAlt,
   FaTimes,
+  FaTwitter,
   FaUserCheck,
   FaUserShield,
 } from "react-icons/fa";
 import type { IconType } from "react-icons";
+import { toast } from "sonner";
 import { GoogleLoginModal } from "@/features/auth/google-login-modal";
 import { getSupabaseClient } from "@/lib/supabase/client";
 
@@ -66,7 +68,7 @@ const protectionItems: ProtectionItem[] = [
     icon: FaLock,
     description:
       "Account credentials are securely stored and only revealed after payment is confirmed. No early access. No guesswork. No manipulation.",
-    image: "/landingpage/credHandling.png",
+    image: "/landingpage/credHandling.webp",
     alt: "Cyber security lock interface",
   },
   {
@@ -74,7 +76,7 @@ const protectionItems: ProtectionItem[] = [
     icon: FaClock,
     description:
       "Once credentials are revealed, a security timer begins. Buyers must secure the account within this window before funds are released.",
-    image: "/landingpage/timeWindow.png",
+    image: "/landingpage/timeWindow.webp",
     alt: "Countdown timer on digital dashboard",
   },
   {
@@ -82,7 +84,7 @@ const protectionItems: ProtectionItem[] = [
     icon: FaMoneyBillWave,
     description:
       "Payments are held securely and released only when conditions are met: buyer confirms or timer expires. No delays. No human bias. No uncertainty.",
-    image: "/landingpage/escrowSystem.png",
+    image: "/landingpage/escrowSystem.webp",
     alt: "Digital payment and escrow concept",
   },
   {
@@ -90,7 +92,7 @@ const protectionItems: ProtectionItem[] = [
     icon: FaComments,
     description:
       "Communication is only enabled within active transactions. This prevents off-platform scams and keeps everything accountable.",
-    image: "/landingpage/lockedMessaging.png",
+    image: "/landingpage/lockedMessaging.webp",
     alt: "Secure in-app chat interface",
   },
   {
@@ -98,7 +100,7 @@ const protectionItems: ProtectionItem[] = [
     icon: FaBalanceScale,
     description:
       "If something goes wrong, buyers can raise a dispute before the timer expires. Ghost reviews evidence and takes action where necessary.",
-    image: "/landingpage/dispute.png",
+    image: "/landingpage/dispute.webp",
     alt: "Justice scale with legal documents",
   },
 ];
@@ -134,6 +136,11 @@ export default function Home() {
   const [manualLoginOpen, setManualLoginOpen] = useState(false);
   const [manualNextPath, setManualNextPath] = useState<string>("/dashboard");
   const [isNavOpen, setIsNavOpen] = useState(false);
+  const [isContactOpen, setIsContactOpen] = useState(false);
+  const [contactFullName, setContactFullName] = useState("");
+  const [contactEmail, setContactEmail] = useState("");
+  const [contactMessage, setContactMessage] = useState("");
+  const [isContactSubmitting, setIsContactSubmitting] = useState(false);
   const router = useRouter();
   const searchParams = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
   const loopedVisuals = [...gameVisuals, ...gameVisuals];
@@ -167,6 +174,44 @@ export default function Home() {
     setManualNextPath("/dashboard");
     setManualLoginOpen(true);
     setIsNavOpen(false);
+  };
+
+  const handleContactSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
+    if (!baseUrl) {
+      toast.error("Contact form is temporarily unavailable.");
+      return;
+    }
+
+    try {
+      setIsContactSubmitting(true);
+      const response = await fetch(`${baseUrl}/contact`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          fullName: contactFullName.trim(),
+          email: contactEmail.trim(),
+          message: contactMessage.trim(),
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error("Failed to send contact message.");
+      }
+
+      toast.success("Message sent. We will get back to you shortly.");
+      setIsContactOpen(false);
+      setContactFullName("");
+      setContactEmail("");
+      setContactMessage("");
+    } catch {
+      toast.error("Unable to send message right now. Please try again.");
+    } finally {
+      setIsContactSubmitting(false);
+    }
   };
 
   return (
@@ -336,9 +381,14 @@ export default function Home() {
                     {item.title}
                   </div>
                   <p className="mt-3 text-sm leading-7 text-foreground/95">{item.description}</p>
-                  <div className="mt-4 overflow-hidden rounded-xl border border-white/10">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={item.image} alt={item.alt} className="h-36 w-full object-cover" />
+                  <div className="relative mt-4 h-36 overflow-hidden rounded-xl border border-white/10">
+                    <Image
+                      src={item.image}
+                      alt={item.alt}
+                      fill
+                      sizes="(max-width: 768px) 100vw, 33vw"
+                      className="object-cover"
+                    />
                   </div>
                 </article>
               );
@@ -449,8 +499,17 @@ export default function Home() {
             <Link href="/refund-policy" className="hover:text-cyan-300">
               Refund Policy
             </Link>
-            <a href="mailto:support@ghostplay.store" className="hover:text-cyan-300">
-              support@ghostplay.store
+            <button type="button" onClick={() => setIsContactOpen(true)} className="hover:text-cyan-300">
+              Contact Us
+            </button>
+            <a
+              href="https://x.com/ghostplaybot"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Follow GhostPlay on X"
+              className="inline-flex items-center hover:text-cyan-300"
+            >
+              <FaTwitter />
             </a>
           </div>
         </div>
@@ -462,6 +521,60 @@ export default function Home() {
       </footer>
 
       <GoogleLoginModal open={loginOpen} nextPath={loginNextPath} onClose={handleCloseModal} />
+      {isContactOpen ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4" onClick={() => setIsContactOpen(false)}>
+          <div
+            className="w-full max-w-md rounded-2xl border border-white/10 bg-background p-5"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-base font-semibold text-foreground">Contact Us</h2>
+              <button
+                type="button"
+                onClick={() => setIsContactOpen(false)}
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/15 bg-white/5 text-foreground hover:bg-white/10"
+                aria-label="Close contact form"
+              >
+                <FaTimes />
+              </button>
+            </div>
+
+            <form className="space-y-3" onSubmit={handleContactSubmit}>
+              <input
+                type="text"
+                required
+                placeholder="Full name"
+                value={contactFullName}
+                onChange={(event) => setContactFullName(event.target.value)}
+                className="w-full rounded-xl border border-white/15 bg-background/55 px-3 py-2 text-sm text-foreground outline-none focus:border-cyan-300/50"
+              />
+              <input
+                type="email"
+                required
+                placeholder="Email"
+                value={contactEmail}
+                onChange={(event) => setContactEmail(event.target.value)}
+                className="w-full rounded-xl border border-white/15 bg-background/55 px-3 py-2 text-sm text-foreground outline-none focus:border-cyan-300/50"
+              />
+              <textarea
+                required
+                rows={5}
+                placeholder="Message"
+                value={contactMessage}
+                onChange={(event) => setContactMessage(event.target.value)}
+                className="w-full rounded-xl border border-white/15 bg-background/55 px-3 py-2 text-sm text-foreground outline-none focus:border-cyan-300/50"
+              />
+              <button
+                type="submit"
+                disabled={isContactSubmitting}
+                className="inline-flex w-full items-center justify-center rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:brightness-110"
+              >
+                {isContactSubmitting ? "Sending..." : "Send Message"}
+              </button>
+            </form>
+          </div>
+        </div>
+      ) : null}
     </main>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -742,13 +743,7 @@ const readyToGoStepsCompleted = useMemo(() => {
       throw new Error("Session expired. Please sign in again.");
     }
 
-    // UI-MVP mapping until backend keys are expanded to include first-trade/safe-trader.
-    const backendId = id === "first-trade" ? "hustler" : id;
-    if (id === "safe-trader") {
-      return;
-    }
-
-    await claimAchievement(session.access_token, backendId);
+    await claimAchievement(session.access_token, id);
     const refreshed = await fetchMyAchievements(session.access_token);
     setAchievementSummary(refreshed);
   };
@@ -955,8 +950,14 @@ const readyToGoStepsCompleted = useMemo(() => {
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={avatarPreviewUrl || ""} alt="Preview" className="h-full w-full object-cover" />
               ) : profile?.avatarUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={profile.avatarUrl} alt="Profile avatar" className="h-full w-full object-cover" />
+                <Image
+                  src={profile.avatarUrl}
+                  alt="Profile avatar"
+                  width={64}
+                  height={64}
+                  className="h-full w-full object-cover"
+                  unoptimized
+                />
               ) : (
                 <div className="flex h-full items-center justify-center text-[10px] text-muted-foreground">
                   No avatar

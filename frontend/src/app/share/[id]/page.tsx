@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { RiskBadge } from "@/components/shared/risk-badge";
@@ -81,8 +82,14 @@ export default async function ShareListingPage({ params }: ShareListingPageProps
         <article className="grid gap-6 lg:grid-cols-[1.25fr_1fr]">
           <div className="overflow-hidden rounded-2xl border border-white/10 bg-background/40">
             {listing.screenshots[0] ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={listing.screenshots[0]} alt={listing.title} className="h-[320px] w-full object-cover" />
+              <Image
+                src={listing.screenshots[0]}
+                alt={listing.title}
+                width={1400}
+                height={320}
+                className="h-[320px] w-full object-cover"
+                unoptimized
+              />
             ) : (
               <div className="flex h-[320px] items-center justify-center text-sm text-muted-foreground">
                 No screenshot available
