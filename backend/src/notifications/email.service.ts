@@ -165,6 +165,25 @@ export class EmailService {
     await this.sendTemplateEmail(process.env.ADMIN_EMAIL!, template);
   }
 
+  async sendAdminContactFormEmail(params: {
+    fullName: string;
+    email: string;
+    message: string;
+  }) {
+    const subject = `New Contact Form Message - ${params.fullName}`;
+    const text = [
+      'A new contact form message was submitted on GhostPlay.',
+      '',
+      `Full Name: ${params.fullName}`,
+      `Email: ${params.email}`,
+      '',
+      'Message:',
+      params.message,
+    ].join('\n');
+
+    await this.sendTemplateEmail(process.env.ADMIN_EMAIL!, { subject, text });
+  }
+
   async sendAdminDisputeResolutionEmail(params: {
     buyerEmail: string;
     sellerEmail: string;
