@@ -16,6 +16,8 @@ const ACHIEVEMENTS: AchievementDefinition[] = [
   { key: AchievementKey.READY_TO_GO, id: 'ready-to-go', target: 1 },
   { key: AchievementKey.HAWK_EYE, id: 'hawk-eye', target: 1 },
   { key: AchievementKey.HUSTLER, id: 'hustler', target: 20 },
+  { key: AchievementKey.FIRST_TRADE, id: 'first-trade', target: 1 },
+  { key: AchievementKey.SAFE_TRADER, id: 'safe-trader', target: 1 },
   { key: AchievementKey.MR_CAUTIOUS, id: 'mr-cautious', target: 3 },
   { key: AchievementKey.TIGHT_ROPE, id: 'tight-rope', target: 1 },
   { key: AchievementKey.WELL_THAT_WAS_CLOSE, id: 'well-close', target: 1 },
@@ -205,6 +207,28 @@ export class AchievementsService {
     await this.upsertProgress(profileId, AchievementKey.HUSTLER, total, tx);
   }
 
+  async refreshFirstTrade(profileId: string, tx?: AchievementsClient) {
+    const client = this.client(tx);
+    const total = await client.order.count({
+      where: { sellerProfileId: profileId, status: 'COMPLETED' },
+    });
+
+    await this.upsertProgress(profileId, AchievementKey.FIRST_TRADE, total, tx);
+  }
+
+  async refreshSafeTrader(profileId: string, tx?: AchievementsClient) {
+    const client = this.client(tx);
+    const total = await client.order.count({
+      where: {
+        sellerProfileId: profileId,
+        status: 'COMPLETED',
+        disputes: { none: {} },
+      },
+    });
+
+    await this.upsertProgress(profileId, AchievementKey.SAFE_TRADER, total, tx);
+  }
+
   async refreshReadyToGo(profileId: string, tx?: AchievementsClient) {
     const client = this.client(tx);
     const profile = await client.profile.findUnique({
@@ -260,6 +284,8 @@ export class AchievementsService {
     const client = this.client(tx);
 
     await this.refreshHustler(params.sellerProfileId, tx);
+    await this.refreshFirstTrade(params.sellerProfileId, tx);
+    await this.refreshSafeTrader(params.sellerProfileId, tx);
 
     const today = new Date();
     const dayStart = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()));
