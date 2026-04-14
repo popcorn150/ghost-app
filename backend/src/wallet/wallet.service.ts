@@ -16,6 +16,7 @@ import {
 
 const DEFAULT_PLATFORM_FEE_BPS = 2000;
 const DEFAULT_MIN_WITHDRAWAL_KOBO = 50_000;
+const DEFAULT_WITHDRAWAL_DELAY_MINUTES = 0;
 
 type Tx = any;
 type JsonObject = Record<string, unknown>;
@@ -65,6 +66,7 @@ export class WalletService {
       platformFeeBps: feeBps,
       platformFeePercent: feeBps / 100,
       minWithdrawalKobo: this.getMinWithdrawalKobo(),
+      withdrawalDelayMinutes: this.getWithdrawalDelayMinutes(),
     };
   }
 
@@ -77,6 +79,34 @@ export class WalletService {
     }
 
     return parsed;
+  }
+
+  getWithdrawalDelayMinutes() {
+    const raw = process.env.WALLET_WITHDRAWAL_DELAY_MINUTES;
+    const parsed = Number(raw);
+
+    if (!Number.isInteger(parsed) || parsed < 0) {
+      return DEFAULT_WITHDRAWAL_DELAY_MINUTES;
+    }
+
+    return parsed;
+  }
+
+  private formatDurationMs(ms: number) {
+    const clampedMs = Math.max(ms, 0);
+    const totalMinutes = Math.ceil(clampedMs / 60_000);
+    const hours = Math.floor(totalMinutes / 60);
+    const minutes = totalMinutes % 60;
+
+    if (hours <= 0) {
+      return `${totalMinutes} minute${totalMinutes === 1 ? '' : 's'}`;
+    }
+
+    if (minutes === 0) {
+      return `${hours} hour${hours === 1 ? '' : 's'}`;
+    }
+
+    return `${hours} hour${hours === 1 ? '' : 's'} ${minutes} minute${minutes === 1 ? '' : 's'}`;
   }
 
   private get withdrawalRequestDelegate() {
@@ -221,6 +251,46 @@ export class WalletService {
         throw new NotFoundException('Profile not found');
       }
 
+      const existingRequest = await tx.withdrawalRequest.findFirst({
+        where: {
+          profileId,
+          status: { in: ['PENDING', 'PROCESSING'] },
+        },
+        select: { id: true, status: true },
+      });
+      if (existingRequest) {
+        throw new BadRequestException(
+          'You already have a withdrawal in progress. Please wait for it to complete.',
+        );
+      }
+
+      const withdrawalDelayMinutes = this.getWithdrawalDelayMinutes();
+      if (withdrawalDelayMinutes > 0) {
+        const lastEscrowReleaseCredit = await tx.walletTransaction.findFirst({
+          where: {
+            walletId: wallet.id,
+            type: 'ESCROW_RELEASE_CREDIT',
+          },
+          orderBy: { createdAt: 'desc' },
+          select: { createdAt: true },
+        });
+
+        if (lastEscrowReleaseCredit) {
+          const unlockAt = new Date(
+            lastEscrowReleaseCredit.createdAt.getTime() + withdrawalDelayMinutes * 60_000,
+          );
+          const now = new Date();
+
+          if (now < unlockAt) {
+            const remainingMs = unlockAt.getTime() - now.getTime();
+            const waitFor = this.formatDurationMs(remainingMs);
+            throw new BadRequestException(
+              `Withdrawals are available ${withdrawalDelayMinutes} minute${withdrawalDelayMinutes === 1 ? '' : 's'} after a sale. Please wait ${waitFor}.`,
+            );
+          }
+        }
+      }
+
       if (wallet.availableBalance < amount) {
         throw new BadRequestException('Insufficient available balance');
       }
@@ -263,6 +333,24 @@ export class WalletService {
           bankCodeSnapshot: profileDetails.payoutBankCode!,
           accountNumberSnapshot: profileDetails.payoutAccountNumber!,
           accountNameSnapshot: profileDetails.payoutAccountName!,
+        },
+      });
+
+      await tx.adminAuditLog.create({
+        data: {
+          action: 'WITHDRAWAL_REQUEST_CREATED',
+          details: {
+            withdrawalId: request.id,
+            profileId,
+            email: profileDetails.email,
+            username: profileDetails.username ?? null,
+            amountKobo: amount,
+            reference,
+            walletId: wallet.id,
+            availableBalanceBefore: availableBefore,
+            availableBalanceAfter: availableAfter,
+            pendingBalanceAfter: pendingAfter,
+          },
         },
       });
 
@@ -389,13 +477,28 @@ export class WalletService {
       }
 
       if (dto.status === AdminWithdrawalStatusUpdate.PROCESSING) {
-        return tx.withdrawalRequest.update({
+        const updated = await tx.withdrawalRequest.update({
           where: { id: withdrawalId },
           data: {
             status: 'PROCESSING',
             processedAt: new Date(),
           },
         });
+
+        await tx.adminAuditLog.create({
+          data: {
+            action: 'WITHDRAWAL_STATUS_UPDATED',
+            details: {
+              withdrawalId: request.id,
+              profileId: request.profileId,
+              status: 'PROCESSING',
+              amountKobo: request.amount,
+              reference: request.reference,
+            },
+          },
+        });
+
+        return updated;
       }
 
       if (dto.status === AdminWithdrawalStatusUpdate.SUCCEEDED) {
@@ -439,6 +542,19 @@ export class WalletService {
 
         await Promise.all([updateWallet, updateRequest, ledgerEntry]);
 
+        await tx.adminAuditLog.create({
+          data: {
+            action: 'WITHDRAWAL_STATUS_UPDATED',
+            details: {
+              withdrawalId: request.id,
+              profileId: request.profileId,
+              status: 'SUCCEEDED',
+              amountKobo: request.amount,
+              reference: request.reference,
+            },
+          },
+        });
+
         return {
           success: true,
         };
@@ -473,19 +589,34 @@ export class WalletService {
         const ledgerEntry = tx.walletTransaction.create({
           data: {
             walletId: request.walletId,
-            type: 'WITHDRAWAL_RELEASE',
+            type: 'WITHDRAWAL_FAILED_ROLLBACK',
             amount: request.amount,
             balanceBefore: pendingBefore,
-            balanceAfter: availableAfter,
+            balanceAfter: pendingAfter,
             reference: request.reference,
-            description: 'Withdrawal release',
+            description: 'Withdrawal failed rollback',
             metadata: {
               withdrawalId: request.id,
+              availableBalanceBefore: availableBefore,
+              availableBalanceAfter: availableAfter,
             },
           },
         });
 
         await Promise.all([updateWallet, updateRequest, ledgerEntry]);
+
+        await tx.adminAuditLog.create({
+          data: {
+            action: 'WITHDRAWAL_STATUS_UPDATED',
+            details: {
+              withdrawalId: request.id,
+              profileId: request.profileId,
+              status: 'FAILED',
+              amountKobo: request.amount,
+              reference: request.reference,
+            },
+          },
+        });
 
         return {
           success: true,
@@ -817,14 +948,32 @@ export class WalletService {
       await tx.walletTransaction.create({
         data: {
           walletId: request.walletId,
-          type: 'WITHDRAWAL_RELEASE',
+          type: 'WITHDRAWAL_FAILED_ROLLBACK',
           amount: request.amount,
           balanceBefore: pendingBefore,
-          balanceAfter: availableAfter,
+          balanceAfter: pendingAfter,
           reference: request.reference,
-          description: 'Withdrawal release',
+          description: 'Withdrawal failed rollback',
           metadata: {
             withdrawalId: request.id,
+            availableBalanceBefore: availableBefore,
+            availableBalanceAfter: availableAfter,
+            reason,
+          },
+        },
+      });
+
+      await tx.adminAuditLog.create({
+        data: {
+          action: 'WITHDRAWAL_FAILED',
+          details: {
+            withdrawalId: request.id,
+            profileId: request.profileId,
+            email: request.profile.email,
+            username: request.profile.username ?? null,
+            amountKobo: request.amount,
+            reference: request.reference,
+            reason,
           },
         },
       });
@@ -893,6 +1042,20 @@ export class WalletService {
           description: 'Withdrawal release',
           metadata: {
             withdrawalId: request.id,
+          },
+        },
+      });
+
+      await tx.adminAuditLog.create({
+        data: {
+          action: 'WITHDRAWAL_SETTLED',
+          details: {
+            withdrawalId: request.id,
+            profileId: request.profileId,
+            email: request.profile.email,
+            username: request.profile.username ?? null,
+            amountKobo: request.amount,
+            reference: request.reference,
           },
         },
       });
@@ -1033,6 +1196,22 @@ export class WalletService {
           status: 'PENDING',
           processedAt: null,
           failureReason: message,
+        },
+      });
+      await this.prisma.adminAuditLog.create({
+        data: {
+          action: 'WITHDRAWAL_EXECUTION_FAILED',
+          details: {
+            withdrawalId: request.id,
+            profileId: request.profileId,
+            email: profile.email,
+            username: profile.username ?? null,
+            amountKobo: request.amount,
+            reference: request.reference,
+            reason: message,
+            provider: 'PAYSTACK',
+            recipientCode,
+          },
         },
       });
       throw error;

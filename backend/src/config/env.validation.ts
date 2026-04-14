@@ -38,6 +38,23 @@ function requireIntegerMax(
   return parsed;
 }
 
+function requireIntegerRange(
+  name: string,
+  value: string | undefined,
+  fallback: number,
+  min: number,
+  max: number,
+) {
+  if (value === undefined || value === '') return fallback;
+
+  const parsed = Number(value);
+  if (!Number.isInteger(parsed) || parsed < min || parsed > max) {
+    throw new Error(`${name} must be an integer between ${min} and ${max}`);
+  }
+
+  return parsed;
+}
+
 export function validateEnv(config: Record<string, unknown>) {
   const env = config as Record<string, string | undefined>;
 
@@ -79,6 +96,13 @@ export function validateEnv(config: Record<string, unknown>) {
     5,
     60,
   );
+  const walletWithdrawalDelayMinutes = requireIntegerRange(
+    'WALLET_WITHDRAWAL_DELAY_MINUTES',
+    env.WALLET_WITHDRAWAL_DELAY_MINUTES,
+    0,
+    0,
+    10_080,
+  );
   return {
     ...env,
     NODE_ENV: nodeEnv,
@@ -88,5 +112,6 @@ export function validateEnv(config: Record<string, unknown>) {
     WALLET_PLATFORM_FEE_BPS: String(walletPlatformFeeBps),
     WALLET_MIN_WITHDRAWAL_KOBO: String(walletMinWithdrawalKobo),
     WALLET_PAYOUT_RECONCILE_DELAY_MINUTES: String(walletPayoutReconcileDelayMinutes),
+    WALLET_WITHDRAWAL_DELAY_MINUTES: String(walletWithdrawalDelayMinutes),
   };
 }
