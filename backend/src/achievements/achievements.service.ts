@@ -164,6 +164,9 @@ export class AchievementsService {
       throw new BadRequestException('Unknown achievement key');
     }
 
+    // Ensure progress is up to date before claiming.
+    await this.refreshAchievementProgress(profileId, definition.key);
+
     const record = await this.prisma.profileAchievement.findUnique({
       where: {
         profileId_key: {
@@ -227,6 +230,153 @@ export class AchievementsService {
     });
 
     await this.upsertProgress(profileId, AchievementKey.SAFE_TRADER, total, tx);
+  }
+
+  private async refreshMoneyFlex(profileId: string) {
+    const today = new Date();
+    const dayStart = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()));
+    const dayEnd = new Date(dayStart.getTime() + 24 * 60 * 60 * 1000);
+
+    const count = await this.prisma.order.count({
+      where: {
+        buyerProfileId: profileId,
+        status: 'COMPLETED',
+        updatedAt: {
+          gte: dayStart,
+          lt: dayEnd,
+        },
+      },
+    });
+
+    await this.upsertProgress(profileId, AchievementKey.MONEY_FLEX, count);
+  }
+
+  private async refreshBigSpender(profileId: string) {
+    const count = await this.prisma.order.count({
+      where: {
+        buyerProfileId: profileId,
+        status: 'COMPLETED',
+        amount: { gte: 100_000, lte: 500_000 },
+      },
+    });
+
+    await this.upsertProgress(profileId, AchievementKey.BIG_SPENDER, count);
+  }
+
+  private async refreshRichiiVibez(profileId: string) {
+    const count = await this.prisma.order.count({
+      where: {
+        buyerProfileId: profileId,
+        status: 'COMPLETED',
+        amount: { gte: 100_000, lte: 500_000 },
+      },
+    });
+
+    await this.upsertProgress(profileId, AchievementKey.RICHII_VIBEZ, count);
+  }
+
+  private async refreshHawkEye(profileId: string) {
+    const orders = await this.prisma.order.findMany({
+      where: {
+        buyerProfileId: profileId,
+        status: 'COMPLETED',
+      },
+      select: {
+        createdAt: true,
+        account: {
+          select: { createdAt: true },
+        },
+      },
+    });
+
+    const count = orders.filter((order) => {
+      const accountCreated = order.account?.createdAt;
+      if (!accountCreated) return false;
+      return order.createdAt.getTime() - accountCreated.getTime() <= 60 * 60 * 1000;
+    }).length;
+
+    await this.upsertProgress(profileId, AchievementKey.HAWK_EYE, count);
+  }
+
+  private async refreshMrCautious(profileId: string) {
+    const count = await this.prisma.order.count({
+      where: {
+        buyerProfileId: profileId,
+        status: 'COMPLETED',
+        sellerProfile: { riskLevel: SellerRiskLevel.NONE },
+      },
+    });
+
+    await this.upsertProgress(profileId, AchievementKey.MR_CAUTIOUS, count);
+  }
+
+  private async refreshTightRope(profileId: string) {
+    const count = await this.prisma.order.count({
+      where: {
+        buyerProfileId: profileId,
+        status: 'COMPLETED',
+        sellerProfile: { riskLevel: SellerRiskLevel.YELLOW },
+        disputes: { none: {} },
+      },
+    });
+
+    await this.upsertProgress(profileId, AchievementKey.TIGHT_ROPE, count);
+  }
+
+  private async refreshWellThatWasClose(profileId: string) {
+    const count = await this.prisma.order.count({
+      where: {
+        buyerProfileId: profileId,
+        status: 'COMPLETED',
+        sellerProfile: { riskLevel: SellerRiskLevel.RED },
+        disputes: { none: {} },
+      },
+    });
+
+    await this.upsertProgress(profileId, AchievementKey.WELL_THAT_WAS_CLOSE, count);
+  }
+
+  private async refreshAchievementProgress(profileId: string, key: AchievementKey) {
+    switch (key) {
+      case AchievementKey.READY_TO_GO:
+        await this.refreshReadyToGo(profileId);
+        break;
+      case AchievementKey.ENTERPRENEUR:
+        await this.refreshEntrepreneur(profileId);
+        break;
+      case AchievementKey.HUSTLER:
+        await this.refreshHustler(profileId);
+        break;
+      case AchievementKey.FIRST_TRADE:
+        await this.refreshFirstTrade(profileId);
+        break;
+      case AchievementKey.SAFE_TRADER:
+        await this.refreshSafeTrader(profileId);
+        break;
+      case AchievementKey.MONEY_FLEX:
+        await this.refreshMoneyFlex(profileId);
+        break;
+      case AchievementKey.BIG_SPENDER:
+        await this.refreshBigSpender(profileId);
+        break;
+      case AchievementKey.RICHII_VIBEZ:
+        await this.refreshRichiiVibez(profileId);
+        break;
+      case AchievementKey.HAWK_EYE:
+        await this.refreshHawkEye(profileId);
+        break;
+      case AchievementKey.MR_CAUTIOUS:
+        await this.refreshMrCautious(profileId);
+        break;
+      case AchievementKey.TIGHT_ROPE:
+        await this.refreshTightRope(profileId);
+        break;
+      case AchievementKey.WELL_THAT_WAS_CLOSE:
+        await this.refreshWellThatWasClose(profileId);
+        break;
+      default:
+        break;
+    }
   }
 
   async refreshReadyToGo(profileId: string, tx?: AchievementsClient) {
