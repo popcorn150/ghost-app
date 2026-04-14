@@ -35,6 +35,7 @@ export type WalletConfig = {
   platformFeeBps: number;
   platformFeePercent: number;
   minWithdrawalKobo: number;
+  withdrawalDelayMinutes: number;
 };
 
 function apiBaseUrl() {
@@ -103,7 +104,14 @@ export async function createWithdrawalRequest(accessToken: string, amount: numbe
         message = payload.message;
       }
     } catch {
-      // keep fallback
+      try {
+        const text = await response.text();
+        if (text) {
+          message = text;
+        }
+      } catch {
+        // keep fallback
+      }
     }
     throw new Error(message);
   }

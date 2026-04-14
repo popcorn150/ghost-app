@@ -394,10 +394,18 @@ const readyToGoStepsCompleted = useMemo(() => {
     if (resolveSuccess) toast.success(resolveSuccess);
   }, [resolveSuccess]);
   useEffect(() => {
-    if (withdrawalActionError) toast.error(withdrawalActionError);
+    if (withdrawalActionError) {
+      toast.error("Withdrawal request failed", {
+        description: withdrawalActionError,
+      });
+    }
   }, [withdrawalActionError]);
   useEffect(() => {
-    if (withdrawalActionSuccess) toast.success(withdrawalActionSuccess);
+    if (withdrawalActionSuccess) {
+      toast.success("Withdrawal request submitted", {
+        description: withdrawalActionSuccess,
+      });
+    }
   }, [withdrawalActionSuccess]);
 
   const reloadBanks = async () => {

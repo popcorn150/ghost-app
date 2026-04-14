@@ -49,6 +49,33 @@ function formatRelativeTime(input: string) {
   return rtf.format(diffYears, 'year');
 }
 
+function formatKoboAmount(amountKobo: number | null) {
+  if (!Number.isFinite(amountKobo)) return "-";
+  return `₦${((amountKobo ?? 0) / 100).toLocaleString()}`;
+}
+
+function withdrawalLogTitle(log: AdminAuditLogItem) {
+  const details = (log.details ?? {}) as Record<string, unknown>;
+  const status = typeof details.status === "string" ? details.status : null;
+
+  switch (log.action) {
+    case "WITHDRAWAL_REQUEST_CREATED":
+      return "Withdrawal requested";
+    case "WITHDRAWAL_EXECUTED":
+      return "Payout execution started";
+    case "WITHDRAWAL_EXECUTION_FAILED":
+      return "Payout execution failed";
+    case "WITHDRAWAL_SETTLED":
+      return "Payout settled";
+    case "WITHDRAWAL_FAILED":
+      return "Payout failed";
+    case "WITHDRAWAL_STATUS_UPDATED":
+      return status ? `Status updated: ${status}` : "Status updated";
+    default:
+      return log.action;
+  }
+}
+
 export default function AdminPage() {
   const [accessReady, setAccessReady] = useState(false);
   const [profile, setProfile] = useState<ProfileMe | null>(null);
@@ -83,6 +110,7 @@ export default function AdminPage() {
   const [error, setError] = useState<string | null>(null);
   const [actionNote, setActionNote] = useState<Record<string, string>>({});
   const [withdrawalsView, setWithdrawalsView] = useState<"active" | "history">("active");
+  const [withdrawalActivityFilter, setWithdrawalActivityFilter] = useState<"all" | "failed">("all");
 
   useEffect(() => {
     let mounted = true;
@@ -141,7 +169,7 @@ export default function AdminPage() {
       const [nextDisputes, nextWithdrawals, nextLogs, platformLedger] = await Promise.all([
         fetchAdminDisputes(key),
         fetchAdminWithdrawals(key, { limit: 40 }),
-        fetchAdminAuditLogs(key, { page: 1, limit: 15 }),
+        fetchAdminAuditLogs(key, { page: 1, limit: 40 }),
         fetchAdminPlatformFeeLedger(key, 20),
       ]);
 
@@ -285,6 +313,28 @@ export default function AdminPage() {
     () => withdrawals.filter((item) => item.status === "SUCCEEDED" || item.status === "FAILED"),
     [withdrawals],
   );
+  const withdrawalActivityLogs = useMemo(() => {
+    const allWithdrawalLogs = logs.filter((log) => log.action.startsWith("WITHDRAWAL_"));
+
+    if (withdrawalActivityFilter === "all") {
+      return allWithdrawalLogs.slice(0, 12);
+    }
+
+    return allWithdrawalLogs
+      .filter((log) => {
+        if (log.action === "WITHDRAWAL_FAILED" || log.action === "WITHDRAWAL_EXECUTION_FAILED") {
+          return true;
+        }
+
+        if (log.action !== "WITHDRAWAL_STATUS_UPDATED") {
+          return false;
+        }
+
+        const details = (log.details ?? {}) as Record<string, unknown>;
+        return details.status === "FAILED";
+      })
+      .slice(0, 12);
+  }, [logs, withdrawalActivityFilter]);
 
   const handleExecuteWithdrawal = async (withdrawalId: string) => {
     if (!adminApiKey.trim()) {
@@ -641,6 +691,80 @@ export default function AdminPage() {
                       </article>
                     ))}
                   </div>
+                </section>
+
+                <section className="space-y-2 rounded-2xl border border-white/10 bg-background/50 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="text-sm font-medium text-foreground">Withdrawal Activity</h2>
+                    <div className="-mx-1 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                      <div className="flex w-max snap-x snap-mandatory items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setWithdrawalActivityFilter("all")}
+                          className={`shrink-0 snap-start rounded-lg px-3 py-1.5 text-xs ${
+                            withdrawalActivityFilter === "all"
+                              ? "bg-primary font-medium text-primary-foreground"
+                              : "border border-white/15 bg-white/5 text-foreground hover:bg-white/10"
+                          }`}
+                        >
+                          All
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setWithdrawalActivityFilter("failed")}
+                          className={`shrink-0 snap-start rounded-lg px-3 py-1.5 text-xs ${
+                            withdrawalActivityFilter === "failed"
+                              ? "bg-primary font-medium text-primary-foreground"
+                              : "border border-white/15 bg-white/5 text-foreground hover:bg-white/10"
+                          }`}
+                        >
+                          Failed only
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                  {loadingLogs ? <p className="text-xs text-muted-foreground">Loading withdrawal activity...</p> : null}
+                  {!loadingLogs && withdrawalActivityLogs.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">No withdrawal activity yet.</p>
+                  ) : null}
+                  {withdrawalActivityLogs.map((log) => {
+                    const details = (log.details ?? {}) as Record<string, unknown>;
+                    const username =
+                      typeof details.username === "string" && details.username.trim().length > 0
+                        ? details.username
+                        : null;
+                    const email =
+                      typeof details.email === "string" && details.email.trim().length > 0
+                        ? details.email
+                        : null;
+                    const reference =
+                      typeof details.reference === "string" && details.reference.trim().length > 0
+                        ? details.reference
+                        : "-";
+                    const amountKobo =
+                      typeof details.amountKobo === "number"
+                        ? details.amountKobo
+                        : typeof details.amountKobo === "string"
+                          ? Number(details.amountKobo)
+                          : null;
+                    const reason =
+                      typeof details.reason === "string" && details.reason.trim().length > 0
+                        ? details.reason
+                        : null;
+
+                    return (
+                      <article key={log.id} className="rounded-lg border border-white/10 bg-card/70 p-2.5 text-xs">
+                        <p className="text-foreground">{withdrawalLogTitle(log)}</p>
+                        <p className="text-muted-foreground">
+                          {(username || email || "Unknown user") + " • " + formatKoboAmount(amountKobo)}
+                        </p>
+                        <p className="text-muted-foreground">
+                          Ref: {reference} • {new Date(log.createdAt).toLocaleString()}
+                        </p>
+                        {reason ? <p className="text-red-300">Reason: {reason}</p> : null}
+                      </article>
+                    );
+                  })}
                 </section>
 
                 <section className="space-y-2 rounded-2xl border border-white/10 bg-background/50 p-4">
