@@ -81,6 +81,26 @@ export class AccountsService {
       throw new ForbiddenException('Not allowed');
     }
 
+    if (account.status === 'IN_ESCROW') {
+      throw new ForbiddenException(
+        'You cannot delete this listing while it is in escrow. Complete the order flow first.',
+      );
+    }
+
+    const activeOrder = await this.prisma.order.findFirst({
+      where: {
+        accountId,
+        status: { in: ['PAID', 'DISPUTED'] },
+      },
+      select: { id: true },
+    });
+
+    if (activeOrder) {
+      throw new ForbiddenException(
+        'You cannot delete this listing while there is an active purchase in escrow.',
+      );
+    }
+
     return this.prisma.account.delete({ where: { id: accountId } });
   }
 }
