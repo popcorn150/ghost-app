@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { EmailService } from '../notifications/email.service';
@@ -14,6 +15,8 @@ const DEFAULT_FRONTEND_BASE_URL = 'https://www.ghostplay.store';
 
 @Injectable()
 export class EscrowService {
+  private readonly logger = new Logger(EscrowService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly emailService: EmailService,
@@ -29,7 +32,7 @@ export class EscrowService {
 
   // BUYER confirms everything is good
   async confirmOrder(orderId: string, buyerProfileId: string) {
-    return this.prisma.$transaction(async (tx) => {
+    const completedOrder = await this.prisma.$transaction(async (tx) => {
       const escrow = await tx.escrow.findUnique({
         where: { orderId },
         include: {
@@ -100,31 +103,47 @@ export class EscrowService {
         tx,
       });
 
-      await this.achievementsService.recordOrderCompleted(
-        {
-          buyerProfileId: escrow.order.buyerProfileId,
-          sellerProfileId: escrow.order.sellerProfileId,
-          amount: escrow.order.amount,
-          orderCreatedAt: escrow.order.createdAt,
-          accountCreatedAt: escrow.order.account.createdAt,
-        },
-        tx,
-      );
-
-      // 4️⃣ Email both buyer & seller (Email #3)
-      await this.emailService.sendFundsReleasedEmail({
+      return {
+        buyerProfileId: escrow.order.buyerProfileId,
+        sellerProfileId: escrow.order.sellerProfileId,
+        amount: escrow.order.amount,
+        orderCreatedAt: escrow.order.createdAt,
+        accountCreatedAt: escrow.order.account.createdAt,
         buyerEmail: escrow.order.buyerProfile.email,
         sellerEmail: escrow.order.sellerProfile.email,
         orderId: escrow.order.id,
         listingTitle: escrow.order.account.title,
-        releasedBy: 'BUYER',
-      });
-
-      return {
-        success: true,
-        message: 'Escrow confirmed and funds released',
       };
     });
+
+    // Non-critical side effects: do not block escrow confirmation or wallet release.
+    try {
+      await this.achievementsService.recordOrderCompleted({
+        buyerProfileId: completedOrder.buyerProfileId,
+        sellerProfileId: completedOrder.sellerProfileId,
+        amount: completedOrder.amount,
+        orderCreatedAt: completedOrder.orderCreatedAt,
+        accountCreatedAt: completedOrder.accountCreatedAt,
+      });
+    } catch (error) {
+      this.logger.error(
+        `Failed to update achievements after escrow confirmation for order ${completedOrder.orderId}`,
+        error instanceof Error ? error.stack : String(error),
+      );
+    }
+
+    await this.emailService.sendFundsReleasedEmail({
+      buyerEmail: completedOrder.buyerEmail,
+      sellerEmail: completedOrder.sellerEmail,
+      orderId: completedOrder.orderId,
+      listingTitle: completedOrder.listingTitle,
+      releasedBy: 'BUYER',
+    });
+
+    return {
+      success: true,
+      message: 'Escrow confirmed and funds released',
+    };
   }
 
   async contactAdmin(orderId: string, buyerProfileId: string) {
