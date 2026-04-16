@@ -205,6 +205,8 @@ export default function DashboardPage() {
   const [listingActionError, setListingActionError] = useState<string | null>(null);
   const [listingActionSuccess, setListingActionSuccess] = useState<string | null>(null);
   const [busyListingId, setBusyListingId] = useState<string | null>(null);
+  const [isDeleteListingModalOpen, setIsDeleteListingModalOpen] = useState(false);
+  const [pendingDeleteListingId, setPendingDeleteListingId] = useState<string | null>(null);
 
   const [themePreference, setThemePreference] = useState<ThemePreference>("ghost-dark");
   const [nigerianBanks, setNigerianBanks] = useState<NigerianBank[]>([]);
@@ -640,7 +642,7 @@ const readyToGoStepsCompleted = useMemo(() => {
     }
   };
 
-  const handleDeleteListing = async (accountId: string) => {
+  const handleDeleteListing = (accountId: string) => {
     const listing = sellerAccounts.find((item) => item.id === accountId);
     if (listing?.status === "IN_ESCROW") {
       setListingActionError("You cannot delete this listing while it is in escrow.");
@@ -648,11 +650,28 @@ const readyToGoStepsCompleted = useMemo(() => {
       return;
     }
 
-    const proceed = window.confirm("Delete this listing permanently?");
-    if (!proceed) {
+    if (busyListingId === accountId) {
       return;
     }
 
+    setPendingDeleteListingId(accountId);
+    setIsDeleteListingModalOpen(true);
+  };
+
+  const closeDeleteListingModal = () => {
+    if (pendingDeleteListingId && busyListingId === pendingDeleteListingId) {
+      return;
+    }
+    setIsDeleteListingModalOpen(false);
+    setPendingDeleteListingId(null);
+  };
+
+  const confirmDeleteListing = async () => {
+    if (!pendingDeleteListingId) {
+      return;
+    }
+
+    const accountId = pendingDeleteListingId;
     setBusyListingId(accountId);
     setListingActionError(null);
     setListingActionSuccess(null);
@@ -673,6 +692,7 @@ const readyToGoStepsCompleted = useMemo(() => {
         setEditingListingId(null);
       }
       setListingActionSuccess("Listing deleted.");
+      closeDeleteListingModal();
     } catch (listingError) {
       setListingActionError(
         listingError instanceof Error ? listingError.message : "Failed to delete listing.",
@@ -1852,6 +1872,40 @@ const readyToGoStepsCompleted = useMemo(() => {
                 className="inline-flex flex-1 items-center justify-center rounded-xl bg-red-500/90 px-4 py-2 text-xs font-semibold text-white hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {isDeletingAccount ? "Deleting..." : "Delete Account"}
+              </button>
+            </div>
+          </section>
+        </div>
+      ) : null}
+      {isDeleteListingModalOpen ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4">
+          <button
+            type="button"
+            onClick={closeDeleteListingModal}
+            className="absolute inset-0 h-full w-full cursor-default"
+            aria-label="Close delete listing modal"
+          />
+          <section className="relative w-full max-w-md rounded-2xl border border-white/10 bg-card/95 p-5 shadow-2xl shadow-black/40">
+            <h2 className="text-lg font-semibold text-foreground">Delete this listing?</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              This action is permanent and removes the selected listing from the marketplace.
+            </p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={closeDeleteListingModal}
+                disabled={pendingDeleteListingId ? busyListingId === pendingDeleteListingId : false}
+                className="inline-flex flex-1 items-center justify-center rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-xs text-foreground hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={confirmDeleteListing}
+                disabled={!pendingDeleteListingId || (pendingDeleteListingId ? busyListingId === pendingDeleteListingId : false)}
+                className="inline-flex flex-1 items-center justify-center rounded-xl bg-red-500/90 px-4 py-2 text-xs font-semibold text-white hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {pendingDeleteListingId && busyListingId === pendingDeleteListingId ? "Deleting..." : "Delete Listing"}
               </button>
             </div>
           </section>
