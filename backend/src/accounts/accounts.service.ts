@@ -101,6 +101,72 @@ export class AccountsService {
       );
     }
 
-    return this.prisma.account.delete({ where: { id: accountId } });
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const orders = await tx.order.findMany({
+          where: { accountId },
+          select: { id: true, escrow: { select: { id: true } } },
+        });
+
+        const orderIds = orders.map((order) => order.id);
+        const escrowIds = orders
+          .map((order) => order.escrow?.id ?? null)
+          .filter((value): value is string => Boolean(value));
+
+        if (orderIds.length > 0) {
+          const disputes = await tx.dispute.findMany({
+            where: {
+              OR: [{ orderId: { in: orderIds } }, { escrowId: { in: escrowIds } }],
+            },
+            select: { id: true },
+          });
+
+          const disputeIds = disputes.map((dispute) => dispute.id);
+
+          if (disputeIds.length > 0) {
+            await tx.adminAuditLog.deleteMany({
+              where: { disputeId: { in: disputeIds } },
+            });
+
+            await tx.dispute.deleteMany({
+              where: { id: { in: disputeIds } },
+            });
+          }
+
+          await tx.credentialRequest.deleteMany({
+            where: { orderId: { in: orderIds } },
+          });
+
+          await tx.message.deleteMany({
+            where: { orderId: { in: orderIds } },
+          });
+
+          await tx.paymentWebhookEvent.deleteMany({
+            where: { orderId: { in: orderIds } },
+          });
+
+          await tx.platformLedgerEntry.deleteMany({
+            where: { orderId: { in: orderIds } },
+          });
+
+          await tx.escrow.deleteMany({
+            where: { orderId: { in: orderIds } },
+          });
+
+          await tx.order.deleteMany({
+            where: { id: { in: orderIds } },
+          });
+        }
+
+        return tx.account.delete({ where: { id: accountId } });
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003') {
+        throw new ForbiddenException(
+          'This listing could not be deleted due to linked records.',
+        );
+      }
+      throw error;
+    }
   }
 }
