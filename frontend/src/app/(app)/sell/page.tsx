@@ -410,10 +410,10 @@ export default function SellPage() {
                 <div key={field.id} className="rounded-xl border border-white/10 bg-background/45 p-3">
                   <div className="grid gap-3 sm:grid-cols-2">
                     <label className="space-y-2">
-                      <span className="text-xs text-foreground/80">Label</span>
+                      <span className="text-xs text-foreground/80">Credential Type</span>
                       <input
                         {...form.register(`credentials.${index}.label`)}
-                        placeholder="name"
+                        placeholder="Player_ID/Username..."
                         className="w-full rounded-lg border border-white/15 bg-background/55 px-3 py-2 text-sm text-foreground outline-none focus:border-blue-300/50"
                       />
                       {form.formState.errors.credentials?.[index]?.label ? (
@@ -427,7 +427,7 @@ export default function SellPage() {
                       <span className="text-xs text-foreground/80">Value</span>
                       <input
                         {...form.register(`credentials.${index}.value`)}
-                        placeholder="credential value"
+                        placeholder="Input credentials"
                         className="w-full rounded-lg border border-white/15 bg-background/55 px-3 py-2 text-sm text-foreground outline-none focus:border-blue-300/50"
                       />
                       {form.formState.errors.credentials?.[index]?.value ? (

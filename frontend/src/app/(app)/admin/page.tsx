@@ -2,6 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { FaRedo } from "react-icons/fa";
 import {
   fetchAdminPlatformFeeLedger,
   fetchAdminUsers,
@@ -355,6 +356,25 @@ export default function AdminPage() {
     }
   };
 
+  const handleRefreshWithdrawals = async () => {
+    if (!adminApiKey.trim()) {
+      setError("Admin API key is required.");
+      return;
+    }
+
+    setLoadingWithdrawals(true);
+    setError(null);
+
+    try {
+      const nextWithdrawals = await fetchAdminWithdrawals(adminApiKey.trim(), { limit: 40 });
+      setWithdrawals(nextWithdrawals);
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : "Failed to refresh withdrawals.");
+    } finally {
+      setLoadingWithdrawals(false);
+    }
+  };
+
   if (!accessReady) {
     return (
       <main className="mx-auto flex min-h-screen w-full max-w-350 px-3 py-12 sm:px-10">
@@ -613,8 +633,19 @@ export default function AdminPage() {
                 <section className="space-y-3 rounded-2xl border border-white/10 bg-background/50 p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h2 className="text-sm font-medium text-foreground">Wallet Payouts</h2>
-                    <div className="-mx-1 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                      <div className="flex w-max snap-x snap-mandatory items-center gap-2">
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={handleRefreshWithdrawals}
+                        disabled={loadingWithdrawals}
+                        className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-white/15 bg-white/5 text-foreground hover:bg-white/10 disabled:opacity-60"
+                        aria-label="Refresh wallet payouts"
+                        title="Refresh wallet payouts"
+                      >
+                        <FaRedo className={`text-[11px] ${loadingWithdrawals ? "animate-spin" : ""}`} />
+                      </button>
+                      <div className="-mx-1 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                        <div className="flex w-max snap-x snap-mandatory items-center gap-2">
                         <button
                           type="button"
                           onClick={() => setWithdrawalsView("active")}
@@ -637,6 +668,7 @@ export default function AdminPage() {
                         >
                           History
                         </button>
+                        </div>
                       </div>
                     </div>
                   </div>

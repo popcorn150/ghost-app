@@ -641,6 +641,13 @@ const readyToGoStepsCompleted = useMemo(() => {
   };
 
   const handleDeleteListing = async (accountId: string) => {
+    const listing = sellerAccounts.find((item) => item.id === accountId);
+    if (listing?.status === "IN_ESCROW") {
+      setListingActionError("You cannot delete this listing while it is in escrow.");
+      setListingActionSuccess(null);
+      return;
+    }
+
     const proceed = window.confirm("Delete this listing permanently?");
     if (!proceed) {
       return;
@@ -1162,6 +1169,7 @@ const readyToGoStepsCompleted = useMemo(() => {
                   const draft = listingDrafts[account.id];
                   const isBusy = busyListingId === account.id;
                   const canEdit = isEditWindowOpen(account.createdAt);
+                  const canDelete = account.status !== "IN_ESCROW" && !isBusy;
 
                   return (
                     <article key={account.id} className="rounded-2xl border border-white/10 bg-white/5 p-4">
@@ -1264,11 +1272,12 @@ const readyToGoStepsCompleted = useMemo(() => {
                         <button
                           type="button"
                           onClick={() => handleDeleteListing(account.id)}
-                          disabled={isBusy}
+                          disabled={!canDelete}
                           className="inline-flex items-center gap-2 rounded-xl border border-red-400/30 bg-red-500/10 px-3 py-2 text-xs text-red-200 hover:bg-red-500/20 disabled:cursor-not-allowed disabled:opacity-60"
+                          title={account.status === "IN_ESCROW" ? "Listing in escrow cannot be deleted" : undefined}
                         >
                           <FaTrash className="text-[10px]" />
-                          {isBusy ? "Deleting..." : "Delete"}
+                          {isBusy ? "Deleting..." : account.status === "IN_ESCROW" ? "Locked" : "Delete"}
                         </button>
                       </div>
                     </article>

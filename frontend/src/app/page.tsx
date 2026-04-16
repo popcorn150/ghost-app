@@ -499,7 +499,11 @@ export default function Home() {
             <Link href="/refund-policy" className="hover:text-cyan-300">
               Refund Policy
             </Link>
-            <button type="button" onClick={() => setIsContactOpen(true)} className="hover:text-cyan-300">
+            <button
+              type="button"
+              onClick={() => setIsContactOpen(true)}
+              className="rounded-xl bg-primary px-4 py-2 text-xs font-medium text-primary-foreground hover:brightness-110"
+            >
               Contact Us
             </button>
             <a
