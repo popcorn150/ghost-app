@@ -41,6 +41,11 @@ export class AdminWalletController {
     return this.walletService.finalizeWithdrawalOtp(withdrawalId, dto.otp);
   }
 
+  @Post('withdrawals/:withdrawalId/resend-otp')
+  resendWithdrawalOtp(@Param('withdrawalId') withdrawalId: string) {
+    return this.walletService.resendWithdrawalOtp(withdrawalId);
+  }
+
   @Get('platform-ledger')
   getPlatformLedger(@Query('limit') limit?: string) {
     const parsed = Number(limit);

@@ -60,6 +60,12 @@ type PaystackFinalizeTransferResponse = {
   };
 };
 
+type PaystackResendOtpResponse = {
+  status: boolean;
+  message: string;
+  data?: unknown;
+};
+
 @Injectable()
 export class WalletService {
   private readonly logger = new Logger(WalletService.name);
@@ -403,6 +409,44 @@ export class WalletService {
       orderBy: { createdAt: 'desc' },
       take: Math.min(limit, 100),
     });
+  }
+
+  async deleteWalletTransaction(profileId: string, transactionId: string) {
+    const wallet = await this.getOrCreateWallet(profileId);
+
+    const deleted = await this.prisma.walletTransaction.deleteMany({
+      where: {
+        id: transactionId,
+        walletId: wallet.id,
+      },
+    });
+
+    if (deleted.count === 0) {
+      throw new NotFoundException('Wallet transaction not found');
+    }
+
+    return {
+      deleted: true,
+      id: transactionId,
+    };
+  }
+
+  async clearWalletTransactionHistory(profileId: string) {
+    const wallet = await this.getOrCreateWallet(profileId);
+
+    const result = await this.prisma.walletTransaction.deleteMany({
+      where: {
+        walletId: wallet.id,
+        type: {
+          in: ['WITHDRAWAL_HOLD', 'WITHDRAWAL_RELEASE', 'WITHDRAWAL_FAILED_ROLLBACK'],
+        },
+      },
+    });
+
+    return {
+      deletedCount: result.count,
+      scope: 'withdrawal_only',
+    };
   }
 
   async listAllWithdrawalRequests(query: AdminListWithdrawalsQueryDto) {
@@ -914,6 +958,32 @@ export class WalletService {
     return (await response.json()) as PaystackFinalizeTransferResponse;
   }
 
+  private async resendPaystackTransferOtp(params: { transferCode: string }) {
+    const paystackSecret = process.env.PAYSTACK_SECRET_KEY;
+
+    if (!paystackSecret) {
+      throw new BadRequestException('PAYSTACK_SECRET_KEY is missing');
+    }
+
+    const response = await fetch('https://api.paystack.co/transfer/resend_otp', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${paystackSecret}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        transfer_code: params.transferCode,
+        reason: 'resend_otp',
+      }),
+    });
+
+    if (!response.ok) {
+      throw new BadRequestException('Failed to resend payout transfer OTP');
+    }
+
+    return (await response.json()) as PaystackResendOtpResponse;
+  }
+
   private toJsonValue(data: unknown): Prisma.InputJsonValue {
     return JSON.parse(JSON.stringify(data)) as Prisma.InputJsonValue;
   }
@@ -963,6 +1033,32 @@ export class WalletService {
         return { received: true, ignored: true, reason: 'withdrawal_not_processing', reference };
       }
 
+      const moved = await tx.withdrawalRequest.updateMany({
+        where: { id: request.id, status: 'PROCESSING' },
+        data: {
+          status: 'FAILED',
+          failureReason: reason,
+          processedAt: new Date(),
+        },
+      });
+
+      if (moved.count === 0) {
+        return { received: true, ignored: true, reason: 'withdrawal_not_processing', reference };
+      }
+
+      const existingRollback = await tx.walletTransaction.findFirst({
+        where: {
+          walletId: request.walletId,
+          type: 'WITHDRAWAL_FAILED_ROLLBACK',
+          reference: request.reference,
+        },
+        select: { id: true },
+      });
+
+      if (existingRollback) {
+        return { received: true, ignored: true, reason: 'withdrawal_already_failed', reference };
+      }
+
       const availableBefore = request.wallet.availableBalance;
       const pendingBefore = request.wallet.pendingBalance;
       const availableAfter = availableBefore + request.amount;
@@ -973,15 +1069,6 @@ export class WalletService {
         data: {
           availableBalance: availableAfter,
           pendingBalance: pendingAfter,
-        },
-      });
-
-      await tx.withdrawalRequest.update({
-        where: { id: request.id },
-        data: {
-          status: 'FAILED',
-          failureReason: reason,
-          processedAt: new Date(),
         },
       });
 
@@ -1053,6 +1140,32 @@ export class WalletService {
         return { received: true, ignored: true, reason: 'withdrawal_not_processing', reference };
       }
 
+      const moved = await tx.withdrawalRequest.updateMany({
+        where: { id: request.id, status: 'PROCESSING' },
+        data: {
+          status: 'SUCCEEDED',
+          processedAt: new Date(),
+          failureReason: null,
+        },
+      });
+
+      if (moved.count === 0) {
+        return { received: true, ignored: true, reason: 'withdrawal_not_processing', reference };
+      }
+
+      const existingRelease = await tx.walletTransaction.findFirst({
+        where: {
+          walletId: request.walletId,
+          type: 'WITHDRAWAL_RELEASE',
+          reference: request.reference,
+        },
+        select: { id: true },
+      });
+
+      if (existingRelease) {
+        return { received: true, ignored: true, reason: 'withdrawal_already_settled', reference };
+      }
+
       const pendingBefore = request.wallet.pendingBalance;
       const pendingAfter = pendingBefore - request.amount;
 
@@ -1060,14 +1173,6 @@ export class WalletService {
         where: { id: request.walletId },
         data: {
           pendingBalance: pendingAfter,
-        },
-      });
-
-      await tx.withdrawalRequest.update({
-        where: { id: request.id },
-        data: {
-          status: 'SUCCEEDED',
-          processedAt: new Date(),
         },
       });
 
@@ -1408,6 +1513,96 @@ export class WalletService {
       reference: request.reference,
       providerStatus: statusAfter || finalize.data?.status || 'pending',
       message: 'OTP accepted. Transfer is still being processed by provider.',
+    };
+  }
+
+  async resendWithdrawalOtp(withdrawalId: string) {
+    const request = await this.prisma.withdrawalRequest.findUnique({
+      where: { id: withdrawalId },
+      include: {
+        profile: {
+          select: {
+            id: true,
+            email: true,
+            username: true,
+          },
+        },
+      },
+    });
+
+    if (!request) {
+      throw new NotFoundException('Withdrawal request not found');
+    }
+
+    if (request.status !== 'PROCESSING') {
+      throw new BadRequestException('Withdrawal is not awaiting payout processing');
+    }
+
+    const verifyBefore = await this.verifyPaystackTransfer(request.reference);
+    const statusBefore = verifyBefore.data?.status?.toLowerCase?.() ?? '';
+
+    if (statusBefore === 'success') {
+      await this.finalizeWithdrawalSuccess(request.reference, {
+        source: 'otp_resend_already_success',
+      });
+      return {
+        withdrawalId: request.id,
+        status: 'SUCCEEDED',
+        reference: request.reference,
+        providerStatus: 'success',
+        message: 'Transfer already completed successfully.',
+      };
+    }
+
+    if (statusBefore === 'failed' || statusBefore === 'reversed') {
+      await this.finalizeWithdrawalFailure(
+        request.reference,
+        verifyBefore.data?.reason ?? statusBefore,
+        { source: 'otp_resend_already_failed' },
+      );
+      return {
+        withdrawalId: request.id,
+        status: 'FAILED',
+        reference: request.reference,
+        providerStatus: statusBefore,
+        message: 'Transfer already failed before OTP resend.',
+      };
+    }
+
+    const transferCode = verifyBefore.data?.transfer_code;
+    if (!transferCode) {
+      throw new BadRequestException('Transfer code unavailable for OTP resend');
+    }
+
+    const resent = await this.resendPaystackTransferOtp({ transferCode });
+    if (!resent.status) {
+      throw new BadRequestException(resent.message || 'Failed to resend OTP');
+    }
+
+    await this.prisma.adminAuditLog.create({
+      data: {
+        action: 'WITHDRAWAL_OTP_RESENT',
+        details: {
+          withdrawalId: request.id,
+          profileId: request.profileId,
+          email: request.profile.email,
+          username: request.profile.username ?? null,
+          amountKobo: request.amount,
+          reference: request.reference,
+          provider: 'PAYSTACK',
+          transferCode,
+          providerStatus: statusBefore || null,
+          message: resent.message || null,
+        },
+      },
+    });
+
+    return {
+      withdrawalId: request.id,
+      status: 'PROCESSING',
+      reference: request.reference,
+      providerStatus: statusBefore || 'otp',
+      message: resent.message || 'OTP resent successfully.',
     };
   }
 
