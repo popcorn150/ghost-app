@@ -23,6 +23,10 @@ const ACHIEVEMENTS: AchievementDefinition[] = [
   { key: AchievementKey.WELL_THAT_WAS_CLOSE, id: 'well-close', target: 1 },
 ];
 
+// Order amounts are stored in kobo.
+const BIG_SPENDER_MIN_AMOUNT_KOBO = 10_000_000; // ₦100,000.00
+const BIG_SPENDER_MAX_AMOUNT_KOBO = 50_000_000; // ₦500,000.00
+
 const ACHIEVEMENT_BY_ID = new Map(ACHIEVEMENTS.map((item) => [item.id, item]));
 const ACHIEVEMENT_BY_KEY = new Map(ACHIEVEMENTS.map((item) => [item.key, item]));
 
@@ -256,7 +260,7 @@ export class AchievementsService {
       where: {
         buyerProfileId: profileId,
         status: 'COMPLETED',
-        amount: { gte: 100_000, lte: 500_000 },
+        amount: { gte: BIG_SPENDER_MIN_AMOUNT_KOBO, lte: BIG_SPENDER_MAX_AMOUNT_KOBO },
       },
     });
 
@@ -268,7 +272,7 @@ export class AchievementsService {
       where: {
         buyerProfileId: profileId,
         status: 'COMPLETED',
-        amount: { gte: 100_000, lte: 500_000 },
+        amount: { gte: BIG_SPENDER_MIN_AMOUNT_KOBO, lte: BIG_SPENDER_MAX_AMOUNT_KOBO },
       },
     });
 
@@ -458,7 +462,10 @@ export class AchievementsService {
       tx,
     );
 
-    if (params.amount >= 100_000 && params.amount <= 500_000) {
+    if (
+      params.amount >= BIG_SPENDER_MIN_AMOUNT_KOBO &&
+      params.amount <= BIG_SPENDER_MAX_AMOUNT_KOBO
+    ) {
       await this.bumpProgress(params.buyerProfileId, AchievementKey.BIG_SPENDER, 1, tx);
     }
 
@@ -466,7 +473,7 @@ export class AchievementsService {
       where: {
         buyerProfileId: params.buyerProfileId,
         status: 'COMPLETED',
-        amount: { gte: 100_000, lte: 500_000 },
+        amount: { gte: BIG_SPENDER_MIN_AMOUNT_KOBO, lte: BIG_SPENDER_MAX_AMOUNT_KOBO },
       },
     });
     await this.upsertProgress(
