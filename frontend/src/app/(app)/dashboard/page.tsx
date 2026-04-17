@@ -927,6 +927,40 @@ const readyToGoStepsCompleted = useMemo(() => {
     window.localStorage.setItem(storageKey, JSON.stringify(Array.from(seen)));
   }, [profile?.id, readyAchievementItems]);
 
+  useEffect(() => {
+    if (activeTab !== "achievements") {
+      return;
+    }
+
+    let mounted = true;
+
+    const refreshAchievements = async () => {
+      try {
+        const supabase = getSupabaseClient();
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+
+        if (!session?.access_token) {
+          return;
+        }
+
+        const refreshed = await fetchMyAchievements(session.access_token);
+        if (mounted) {
+          setAchievementSummary(refreshed);
+        }
+      } catch {
+        // keep last loaded summary if refresh fails
+      }
+    };
+
+    refreshAchievements();
+
+    return () => {
+      mounted = false;
+    };
+  }, [activeTab]);
+
   const handleCreateWithdrawal = async () => {
     setWithdrawalActionError(null);
     setWithdrawalActionSuccess(null);
