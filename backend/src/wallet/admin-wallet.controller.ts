@@ -6,6 +6,7 @@ import { AdminApiKeyGuard } from '../admin-disputes/admin-api-key.guard';
 import { WalletService } from './wallet.service';
 import { AdminListWithdrawalsQueryDto } from './dto/admin-list-withdrawals-query.dto';
 import { AdminUpdateWithdrawalStatusDto } from './dto/admin-update-withdrawal-status.dto';
+import { AdminFinalizeWithdrawalOtpDto } from './dto/admin-finalize-withdrawal-otp.dto';
 
 @Public()
 @Controller('admin/wallet')
@@ -30,6 +31,14 @@ export class AdminWalletController {
   @Post('withdrawals/:withdrawalId/execute')
   executeWithdrawal(@Param('withdrawalId') withdrawalId: string) {
     return this.walletService.executeWithdrawalPayout(withdrawalId);
+  }
+
+  @Post('withdrawals/:withdrawalId/finalize-otp')
+  finalizeWithdrawalOtp(
+    @Param('withdrawalId') withdrawalId: string,
+    @Body() dto: AdminFinalizeWithdrawalOtpDto,
+  ) {
+    return this.walletService.finalizeWithdrawalOtp(withdrawalId, dto.otp);
   }
 
   @Get('platform-ledger')

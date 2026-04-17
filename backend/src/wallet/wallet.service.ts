@@ -39,6 +39,27 @@ type PaystackInitiateTransferResponse = {
   };
 };
 
+type PaystackVerifyTransferResponse = {
+  status: boolean;
+  message: string;
+  data: {
+    reference: string;
+    status: string;
+    transfer_code?: string;
+    reason?: string;
+  };
+};
+
+type PaystackFinalizeTransferResponse = {
+  status: boolean;
+  message: string;
+  data?: {
+    reference?: string;
+    status?: string;
+    transfer_code?: string;
+  };
+};
+
 @Injectable()
 export class WalletService {
   private readonly logger = new Logger(WalletService.name);
@@ -867,6 +888,32 @@ export class WalletService {
     return (await response.json()) as PaystackInitiateTransferResponse;
   }
 
+  private async finalizePaystackTransferOtp(params: { transferCode: string; otp: string }) {
+    const paystackSecret = process.env.PAYSTACK_SECRET_KEY;
+
+    if (!paystackSecret) {
+      throw new BadRequestException('PAYSTACK_SECRET_KEY is missing');
+    }
+
+    const response = await fetch('https://api.paystack.co/transfer/finalize_transfer', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${paystackSecret}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        transfer_code: params.transferCode,
+        otp: params.otp.trim(),
+      }),
+    });
+
+    if (!response.ok) {
+      throw new BadRequestException('Failed to finalize payout transfer OTP');
+    }
+
+    return (await response.json()) as PaystackFinalizeTransferResponse;
+  }
+
   private toJsonValue(data: unknown): Prisma.InputJsonValue {
     return JSON.parse(JSON.stringify(data)) as Prisma.InputJsonValue;
   }
@@ -889,14 +936,7 @@ export class WalletService {
       throw new BadRequestException('Failed to verify payout transfer');
     }
 
-    return (await response.json()) as {
-      status: boolean;
-      message: string;
-      data: {
-        reference: string;
-        status: string;
-      };
-    };
+    return (await response.json()) as PaystackVerifyTransferResponse;
   }
 
   private async finalizeWithdrawalFailure(reference: string, reason: string, payload: any) {
@@ -1243,6 +1283,131 @@ export class WalletService {
       transferCode: transfer.data?.transfer_code ?? null,
       providerReference: transfer.data?.reference ?? request.reference,
       providerStatus: transfer.data?.status ?? null,
+    };
+  }
+
+  async finalizeWithdrawalOtp(withdrawalId: string, otp: string) {
+    const sanitizedOtp = otp.trim();
+    if (!sanitizedOtp) {
+      throw new BadRequestException('OTP is required');
+    }
+
+    const request = await this.prisma.withdrawalRequest.findUnique({
+      where: { id: withdrawalId },
+      include: {
+        profile: {
+          select: {
+            id: true,
+            email: true,
+            username: true,
+          },
+        },
+      },
+    });
+
+    if (!request) {
+      throw new NotFoundException('Withdrawal request not found');
+    }
+
+    if (request.status !== 'PROCESSING') {
+      throw new BadRequestException('Withdrawal is not awaiting payout processing');
+    }
+
+    const verifyBefore = await this.verifyPaystackTransfer(request.reference);
+    const statusBefore = verifyBefore.data?.status?.toLowerCase?.() ?? '';
+
+    if (statusBefore === 'success') {
+      await this.finalizeWithdrawalSuccess(request.reference, {
+        source: 'otp_finalize_already_success',
+      });
+      return {
+        withdrawalId: request.id,
+        status: 'SUCCEEDED',
+        reference: request.reference,
+        providerStatus: 'success',
+      };
+    }
+
+    if (statusBefore === 'failed' || statusBefore === 'reversed') {
+      await this.finalizeWithdrawalFailure(
+        request.reference,
+        verifyBefore.data?.reason ?? statusBefore,
+        { source: 'otp_finalize_already_failed' },
+      );
+      return {
+        withdrawalId: request.id,
+        status: 'FAILED',
+        reference: request.reference,
+        providerStatus: statusBefore,
+      };
+    }
+
+    const transferCode = verifyBefore.data?.transfer_code;
+    if (!transferCode) {
+      throw new BadRequestException('Transfer code unavailable for OTP finalization');
+    }
+
+    const finalize = await this.finalizePaystackTransferOtp({
+      transferCode,
+      otp: sanitizedOtp,
+    });
+
+    if (!finalize.status) {
+      throw new BadRequestException(finalize.message || 'OTP finalization failed');
+    }
+
+    await this.prisma.adminAuditLog.create({
+      data: {
+        action: 'WITHDRAWAL_OTP_FINALIZED',
+        details: {
+          withdrawalId: request.id,
+          profileId: request.profileId,
+          email: request.profile.email,
+          username: request.profile.username ?? null,
+          amountKobo: request.amount,
+          reference: request.reference,
+          provider: 'PAYSTACK',
+          transferCode,
+          providerStatus: finalize.data?.status ?? null,
+        },
+      },
+    });
+
+    const verifyAfter = await this.verifyPaystackTransfer(request.reference);
+    const statusAfter = verifyAfter.data?.status?.toLowerCase?.() ?? '';
+
+    if (statusAfter === 'success') {
+      await this.finalizeWithdrawalSuccess(request.reference, {
+        source: 'otp_finalize_success',
+      });
+      return {
+        withdrawalId: request.id,
+        status: 'SUCCEEDED',
+        reference: request.reference,
+        providerStatus: statusAfter,
+      };
+    }
+
+    if (statusAfter === 'failed' || statusAfter === 'reversed') {
+      await this.finalizeWithdrawalFailure(
+        request.reference,
+        verifyAfter.data?.reason ?? statusAfter,
+        { source: 'otp_finalize_failed' },
+      );
+      return {
+        withdrawalId: request.id,
+        status: 'FAILED',
+        reference: request.reference,
+        providerStatus: statusAfter,
+      };
+    }
+
+    return {
+      withdrawalId: request.id,
+      status: 'PROCESSING',
+      reference: request.reference,
+      providerStatus: statusAfter || finalize.data?.status || 'pending',
+      message: 'OTP accepted. Transfer is still being processed by provider.',
     };
   }
 
