@@ -305,6 +305,34 @@ export async function executeAdminWithdrawal(adminApiKey: string, withdrawalId: 
   };
 }
 
+export async function finalizeAdminWithdrawalOtp(
+  adminApiKey: string,
+  withdrawalId: string,
+  otp: string,
+) {
+  const baseUrl = apiBaseUrl();
+  const response = await fetch(`${baseUrl}/admin/wallet/withdrawals/${withdrawalId}/finalize-otp`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...withAdminHeaders(adminApiKey),
+    },
+    body: JSON.stringify({ otp }),
+  });
+
+  if (!response.ok) {
+    throw new Error(await parseError(response, `Failed to finalize payout OTP (${response.status})`));
+  }
+
+  return (await response.json()) as {
+    withdrawalId: string;
+    status: "PROCESSING" | "SUCCEEDED" | "FAILED";
+    reference: string;
+    providerStatus: string | null;
+    message?: string;
+  };
+}
+
 export async function fetchAdminPlatformFeeLedger(adminApiKey: string, limit = 20) {
   const baseUrl = apiBaseUrl();
   const response = await fetch(`${baseUrl}/admin/wallet/platform-ledger?limit=${limit}`, {
