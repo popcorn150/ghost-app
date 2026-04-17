@@ -333,6 +333,26 @@ export async function finalizeAdminWithdrawalOtp(
   };
 }
 
+export async function resendAdminWithdrawalOtp(adminApiKey: string, withdrawalId: string) {
+  const baseUrl = apiBaseUrl();
+  const response = await fetch(`${baseUrl}/admin/wallet/withdrawals/${withdrawalId}/resend-otp`, {
+    method: "POST",
+    headers: withAdminHeaders(adminApiKey),
+  });
+
+  if (!response.ok) {
+    throw new Error(await parseError(response, `Failed to resend payout OTP (${response.status})`));
+  }
+
+  return (await response.json()) as {
+    withdrawalId: string;
+    status: "PROCESSING" | "SUCCEEDED" | "FAILED";
+    reference: string;
+    providerStatus: string | null;
+    message?: string;
+  };
+}
+
 export async function fetchAdminPlatformFeeLedger(adminApiKey: string, limit = 20) {
   const baseUrl = apiBaseUrl();
   const response = await fetch(`${baseUrl}/admin/wallet/platform-ledger?limit=${limit}`, {

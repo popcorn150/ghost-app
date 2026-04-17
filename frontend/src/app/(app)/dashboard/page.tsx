@@ -17,6 +17,7 @@ import {
   FaShoppingCart,
   FaShieldAlt,
   FaSave,
+  FaSyncAlt,
   FaStore,
   FaTiktok,
   FaTwitch,
@@ -44,7 +45,9 @@ import { formatListingPrice } from "@/lib/api/listings";
 import { fetchUnreadNotificationCount } from "@/lib/api/notifications";
 import { fetchOwnedAccounts, type OwnedAccountOrder } from "@/lib/api/orders";
 import {
+  clearWalletTransactions,
   createWithdrawalRequest,
+  deleteWalletTransaction,
   fetchMyWallet,
   type WalletSnapshot,
 } from "@/lib/api/wallet";
@@ -189,6 +192,11 @@ export default function DashboardPage() {
   const [isCreatingWithdrawal, setIsCreatingWithdrawal] = useState(false);
   const [withdrawalActionError, setWithdrawalActionError] = useState<string | null>(null);
   const [withdrawalActionSuccess, setWithdrawalActionSuccess] = useState<string | null>(null);
+  const [isDeletingWalletTransaction, setIsDeletingWalletTransaction] = useState(false);
+  const [isClearingWalletTransactions, setIsClearingWalletTransactions] = useState(false);
+  const [isDeleteWalletTransactionModalOpen, setIsDeleteWalletTransactionModalOpen] = useState(false);
+  const [isClearWalletTransactionsModalOpen, setIsClearWalletTransactionsModalOpen] = useState(false);
+  const [pendingDeleteWalletTransactionId, setPendingDeleteWalletTransactionId] = useState<string | null>(null);
   const [readyAchievementItems, setReadyAchievementItems] = useState<Array<{ id: string; title: string }>>([]);
 
   const [bioDraft, setBioDraft] = useState("");
@@ -961,6 +969,25 @@ const readyToGoStepsCompleted = useMemo(() => {
     };
   }, [activeTab]);
 
+  const reloadWalletSnapshot = useCallback(async (accessToken?: string) => {
+    let resolvedToken = accessToken;
+    if (!resolvedToken) {
+      const supabase = getSupabaseClient();
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      resolvedToken = session?.access_token;
+    }
+
+    if (!resolvedToken) {
+      throw new Error("Session expired. Please sign in again.");
+    }
+
+    const refreshed = await fetchMyWallet(resolvedToken);
+    setWalletSnapshot(refreshed);
+    setWalletError(null);
+  }, []);
+
   const handleCreateWithdrawal = async () => {
     setWithdrawalActionError(null);
     setWithdrawalActionSuccess(null);
@@ -984,8 +1011,7 @@ const readyToGoStepsCompleted = useMemo(() => {
 
       setIsCreatingWithdrawal(true);
       await createWithdrawalRequest(session.access_token, amount);
-      const refreshed = await fetchMyWallet(session.access_token);
-      setWalletSnapshot(refreshed);
+      await reloadWalletSnapshot(session.access_token);
       setWithdrawalAmountDraft("");
       setWithdrawalActionSuccess("Withdrawal request submitted.");
       setWalletError(null);
@@ -995,6 +1021,77 @@ const readyToGoStepsCompleted = useMemo(() => {
       );
     } finally {
       setIsCreatingWithdrawal(false);
+    }
+  };
+
+  const openDeleteWalletTransactionModal = (transactionId: string) => {
+    setPendingDeleteWalletTransactionId(transactionId);
+    setIsDeleteWalletTransactionModalOpen(true);
+  };
+
+  const closeDeleteWalletTransactionModal = () => {
+    if (isDeletingWalletTransaction) return;
+    setIsDeleteWalletTransactionModalOpen(false);
+    setPendingDeleteWalletTransactionId(null);
+  };
+
+  const confirmDeleteWalletTransaction = async () => {
+    if (!pendingDeleteWalletTransactionId) return;
+
+    try {
+      setIsDeletingWalletTransaction(true);
+
+      const supabase = getSupabaseClient();
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
+      if (!session?.access_token) {
+        throw new Error("Session expired. Please sign in again.");
+      }
+
+      await deleteWalletTransaction(session.access_token, pendingDeleteWalletTransactionId);
+      await reloadWalletSnapshot(session.access_token);
+      toast.success("Transaction deleted.");
+      setIsDeleteWalletTransactionModalOpen(false);
+      setPendingDeleteWalletTransactionId(null);
+    } catch (deleteError) {
+      toast.error(deleteError instanceof Error ? deleteError.message : "Failed to delete transaction.");
+    } finally {
+      setIsDeletingWalletTransaction(false);
+    }
+  };
+
+  const openClearWalletTransactionsModal = () => {
+    setIsClearWalletTransactionsModalOpen(true);
+  };
+
+  const closeClearWalletTransactionsModal = () => {
+    if (isClearingWalletTransactions) return;
+    setIsClearWalletTransactionsModalOpen(false);
+  };
+
+  const confirmClearWalletTransactions = async () => {
+    try {
+      setIsClearingWalletTransactions(true);
+
+      const supabase = getSupabaseClient();
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
+      if (!session?.access_token) {
+        throw new Error("Session expired. Please sign in again.");
+      }
+
+      await clearWalletTransactions(session.access_token);
+      await reloadWalletSnapshot(session.access_token);
+      toast.success("Transaction history cleared.");
+      setIsClearWalletTransactionsModalOpen(false);
+    } catch (clearError) {
+      toast.error(clearError instanceof Error ? clearError.message : "Failed to clear history.");
+    } finally {
+      setIsClearingWalletTransactions(false);
     }
   };
 
@@ -1586,7 +1683,40 @@ const readyToGoStepsCompleted = useMemo(() => {
             </article>
 
             <article className="space-y-3 rounded-xl border border-white/10 bg-white/5 p-4">
-              <h3 className="text-sm font-medium text-foreground">Recent Transactions</h3>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-sm font-medium text-foreground">Recent Transactions</h3>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => reloadWalletSnapshot().catch((refreshError) => {
+                      toast.error(
+                        refreshError instanceof Error
+                          ? refreshError.message
+                          : "Failed to refresh transactions.",
+                      );
+                    })}
+                    disabled={isWalletLoading}
+                    className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2 py-1 text-[11px] text-foreground hover:bg-white/10 disabled:opacity-60"
+                  >
+                    <FaSyncAlt className={`${isWalletLoading ? "animate-spin" : ""}`} />
+                    Refresh
+                  </button>
+                  <button
+                    type="button"
+                    onClick={openClearWalletTransactionsModal}
+                    disabled={
+                      isWalletLoading ||
+                      !walletSnapshot ||
+                      walletSnapshot.transactions.length === 0 ||
+                      isClearingWalletTransactions
+                    }
+                    className="inline-flex items-center gap-1 rounded-lg border border-red-400/35 bg-red-500/10 px-2 py-1 text-[11px] text-red-100 hover:bg-red-500/20 disabled:opacity-60"
+                  >
+                    <FaTrash className="text-[10px]" />
+                    Delete all withdrawals
+                  </button>
+                </div>
+              </div>
               {!walletSnapshot || walletSnapshot.transactions.length === 0 ? (
                 <p className="text-sm text-muted-foreground">No wallet transactions yet.</p>
               ) : (
@@ -1602,7 +1732,19 @@ const readyToGoStepsCompleted = useMemo(() => {
                           {tx.description || "Wallet transaction"} • {new Date(tx.createdAt).toLocaleString()}
                         </p>
                       </div>
-                      <p className="text-xs font-semibold text-foreground">{formatListingPrice(tx.amount)}</p>
+                      <div className="flex items-center gap-2">
+                        <p className="text-xs font-semibold text-foreground">{formatListingPrice(tx.amount)}</p>
+                        <button
+                          type="button"
+                          onClick={() => openDeleteWalletTransactionModal(tx.id)}
+                          disabled={isDeletingWalletTransaction || isWalletLoading}
+                          className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-red-400/35 bg-red-500/10 text-red-100 hover:bg-red-500/20 disabled:opacity-60"
+                          aria-label="Delete transaction"
+                          title="Delete transaction"
+                        >
+                          <FaTrash className="text-[11px]" />
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -1940,6 +2082,74 @@ const readyToGoStepsCompleted = useMemo(() => {
                 className="inline-flex flex-1 items-center justify-center rounded-xl bg-red-500/90 px-4 py-2 text-xs font-semibold text-white hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {pendingDeleteListingId && busyListingId === pendingDeleteListingId ? "Deleting..." : "Delete Listing"}
+              </button>
+            </div>
+          </section>
+        </div>
+      ) : null}
+      {isDeleteWalletTransactionModalOpen ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4">
+          <button
+            type="button"
+            onClick={closeDeleteWalletTransactionModal}
+            className="absolute inset-0 h-full w-full cursor-default"
+            aria-label="Close delete transaction modal"
+          />
+          <section className="relative w-full max-w-md rounded-2xl border border-white/10 bg-card/95 p-5 shadow-2xl shadow-black/40">
+            <h2 className="text-lg font-semibold text-foreground">Delete transaction?</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              This removes the selected transaction from your wallet history.
+            </p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={closeDeleteWalletTransactionModal}
+                disabled={isDeletingWalletTransaction}
+                className="inline-flex flex-1 items-center justify-center rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-xs text-foreground hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={confirmDeleteWalletTransaction}
+                disabled={!pendingDeleteWalletTransactionId || isDeletingWalletTransaction}
+                className="inline-flex flex-1 items-center justify-center rounded-xl bg-red-500/90 px-4 py-2 text-xs font-semibold text-white hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {isDeletingWalletTransaction ? "Deleting..." : "Delete"}
+              </button>
+            </div>
+          </section>
+        </div>
+      ) : null}
+      {isClearWalletTransactionsModalOpen ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4">
+          <button
+            type="button"
+            onClick={closeClearWalletTransactionsModal}
+            className="absolute inset-0 h-full w-full cursor-default"
+            aria-label="Close clear transactions modal"
+          />
+          <section className="relative w-full max-w-md rounded-2xl border border-white/10 bg-card/95 p-5 shadow-2xl shadow-black/40">
+            <h2 className="text-lg font-semibold text-foreground">Delete withdrawal history?</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              This only clears withdrawal history entries. Sale credit records are kept.
+            </p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={closeClearWalletTransactionsModal}
+                disabled={isClearingWalletTransactions}
+                className="inline-flex flex-1 items-center justify-center rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-xs text-foreground hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={confirmClearWalletTransactions}
+                disabled={isClearingWalletTransactions}
+                className="inline-flex flex-1 items-center justify-center rounded-xl bg-red-500/90 px-4 py-2 text-xs font-semibold text-white hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {isClearingWalletTransactions ? "Deleting..." : "Delete All"}
               </button>
             </div>
           </section>

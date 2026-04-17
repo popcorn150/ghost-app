@@ -118,3 +118,33 @@ export async function createWithdrawalRequest(accessToken: string, amount: numbe
 
   return (await response.json()) as WalletSnapshot["withdrawals"][number];
 }
+
+export async function deleteWalletTransaction(accessToken: string, transactionId: string) {
+  const baseUrl = apiBaseUrl();
+
+  const response = await fetch(`${baseUrl}/wallet/transactions/${transactionId}`, {
+    method: "DELETE",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+    },
+  });
+
+  if (!response.ok) {
+    throw new Error(`Failed to delete wallet transaction (${response.status})`);
+  }
+}
+
+export async function clearWalletTransactions(accessToken: string) {
+  const baseUrl = apiBaseUrl();
+
+  const response = await fetch(`${baseUrl}/wallet/transactions`, {
+    method: "DELETE",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+    },
+  });
+
+  if (!response.ok) {
+    throw new Error(`Failed to clear wallet transactions (${response.status})`);
+  }
+}
