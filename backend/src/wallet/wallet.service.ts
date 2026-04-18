@@ -119,6 +119,45 @@ export class WalletService {
     return parsed;
   }
 
+  private async readPaystackErrorMessage(response: Response, fallback: string) {
+    try {
+      const payload = (await response.json()) as {
+        message?: string;
+        error?: string;
+        errors?: Array<{ message?: string }>;
+      };
+
+      if (typeof payload.message === 'string' && payload.message.trim().length > 0) {
+        return payload.message;
+      }
+
+      if (typeof payload.error === 'string' && payload.error.trim().length > 0) {
+        return payload.error;
+      }
+
+      const nestedMessage = payload.errors?.find(
+        (item) => typeof item.message === 'string' && item.message.trim().length > 0,
+      )?.message;
+
+      if (nestedMessage) {
+        return nestedMessage;
+      }
+    } catch {
+      // fall back to reading plain text below
+    }
+
+    try {
+      const text = await response.text();
+      if (text.trim().length > 0) {
+        return text;
+      }
+    } catch {
+      // ignore and use fallback
+    }
+
+    return fallback;
+  }
+
   private formatDurationMs(ms: number) {
     const clampedMs = Math.max(ms, 0);
     const totalMinutes = Math.ceil(clampedMs / 60_000);
@@ -893,7 +932,9 @@ export class WalletService {
     });
 
     if (!response.ok) {
-      throw new BadRequestException('Failed to register payout recipient');
+      throw new BadRequestException(
+        await this.readPaystackErrorMessage(response, 'Failed to register payout recipient'),
+      );
     }
 
     return (await response.json()) as PaystackTransferRecipientResponse;
@@ -926,7 +967,9 @@ export class WalletService {
     });
 
     if (!response.ok) {
-      throw new BadRequestException('Failed to initiate payout transfer');
+      throw new BadRequestException(
+        await this.readPaystackErrorMessage(response, 'Failed to initiate payout transfer'),
+      );
     }
 
     return (await response.json()) as PaystackInitiateTransferResponse;
@@ -952,7 +995,9 @@ export class WalletService {
     });
 
     if (!response.ok) {
-      throw new BadRequestException('Failed to finalize payout transfer OTP');
+      throw new BadRequestException(
+        await this.readPaystackErrorMessage(response, 'Failed to finalize payout transfer OTP'),
+      );
     }
 
     return (await response.json()) as PaystackFinalizeTransferResponse;
@@ -978,7 +1023,9 @@ export class WalletService {
     });
 
     if (!response.ok) {
-      throw new BadRequestException('Failed to resend payout transfer OTP');
+      throw new BadRequestException(
+        await this.readPaystackErrorMessage(response, 'Failed to resend payout transfer OTP'),
+      );
     }
 
     return (await response.json()) as PaystackResendOtpResponse;
@@ -1003,7 +1050,9 @@ export class WalletService {
     });
 
     if (!response.ok) {
-      throw new BadRequestException('Failed to verify payout transfer');
+      throw new BadRequestException(
+        await this.readPaystackErrorMessage(response, 'Failed to verify payout transfer'),
+      );
     }
 
     return (await response.json()) as PaystackVerifyTransferResponse;
