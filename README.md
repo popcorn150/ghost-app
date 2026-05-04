@@ -1,2 +1,2 @@
 # ghost-app
-Game Account Trading Marketplace
+Digital gaming listings platform
