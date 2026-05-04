@@ -146,7 +146,7 @@ export default function PaymentCompletePage() {
       case "pending":
         return "We are confirming your payment. This can take a minute. You can safely close this page.";
       case "paid":
-        return "Escrow has started and credentials are now available in your dashboard.";
+        return "Protected delivery has started and the relevant details are now available in your dashboard.";
       case "completed":
         return "Escrow has been completed successfully.";
       case "disputed":

@@ -757,7 +757,7 @@ const readyToGoStepsCompleted = useMemo(() => {
 
   const handleShareListing = async (accountId: string, listingTitle?: string) => {
     const url = `${window.location.origin}/share/${accountId}`;
-    const message = `I just uploaded this game account for sale on Ghost. Check it out: ${
+    const message = `I just published a listing on Ghost. Check it out: ${
       listingTitle ? `"${listingTitle}"` : ""
     }\n${url}`.trim();
 
@@ -1184,13 +1184,13 @@ const readyToGoStepsCompleted = useMemo(() => {
           />
           <TabButton
             active={activeTab === "owned"}
-            label="Accounts Owned"
+            label="Purchases"
             icon={<FaKey className="text-[11px]" />}
             onClick={() => setActiveTab("owned")}
           />
           <TabButton
             active={activeTab === "sold"}
-            label="Accounts Sold"
+            label="Sales"
             icon={<FaShoppingCart className="text-[11px]" />}
             onClick={() => setActiveTab("sold")}
           />
@@ -1241,11 +1241,11 @@ const readyToGoStepsCompleted = useMemo(() => {
                   <p className="mt-1 text-xl font-semibold text-foreground">{manageableAccounts.length}</p>
                 </article>
                 <article className="rounded-xl border border-white/10 bg-white/5 p-4">
-                  <p className="text-xs text-muted-foreground">Accounts Owned</p>
+                  <p className="text-xs text-muted-foreground">Purchases</p>
                   <p className="mt-1 text-xl font-semibold text-foreground">{ownedAccounts.length}</p>
                 </article>
                 <article className="rounded-xl border border-white/10 bg-white/5 p-4">
-                  <p className="text-xs text-muted-foreground">Sold Accounts</p>
+                  <p className="text-xs text-muted-foreground">Sales</p>
                   <p className="mt-1 text-xl font-semibold text-foreground">{soldAccounts.length}</p>
                 </article>
                 <article className="rounded-xl border border-white/10 bg-white/5 p-4">
@@ -1290,7 +1290,7 @@ const readyToGoStepsCompleted = useMemo(() => {
               <div>
                 <h2 className="text-lg font-medium text-foreground">Manage Listings</h2>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Edit, share, and delete accounts you uploaded.
+                  Edit, share, and remove listings you published.
                 </p>
               </div>
               <Link
@@ -1442,9 +1442,9 @@ const readyToGoStepsCompleted = useMemo(() => {
         {activeTab === "owned" ? (
           <section className="space-y-4 rounded-2xl border border-white/10 bg-background/55 p-5">
             <header>
-              <h2 className="text-lg font-medium text-foreground">Accounts Owned</h2>
+              <h2 className="text-lg font-medium text-foreground">Completed Purchases</h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                Purchased accounts appear here with visible credentials for the buyer.
+                Completed purchases appear here with the delivery details available to the purchaser.
               </p>
             </header>
 
@@ -1456,7 +1456,7 @@ const readyToGoStepsCompleted = useMemo(() => {
 
             {!isOwnedLoading && !ownedError && ownedAccounts.length === 0 ? (
               <div className="rounded-xl border border-white/10 bg-white/5 p-4">
-                <p className="text-sm text-muted-foreground">No purchased accounts yet.</p>
+                <p className="text-sm text-muted-foreground">No completed purchases yet.</p>
               </div>
             ) : null}
 
@@ -1480,7 +1480,7 @@ const readyToGoStepsCompleted = useMemo(() => {
 
                     <div className="mt-4 space-y-2 rounded-xl border border-white/10 bg-background/50 p-3">
                       <p className="inline-flex items-center gap-2 text-xs tracking-wide text-muted-foreground uppercase">
-                        <FaKey className="text-blue-300" /> Credentials (buyer visible)
+                        <FaKey className="text-blue-300" /> Delivery details
                       </p>
                       {owned.account.credentials.length > 0 ? (
                         <div className="space-y-1.5">
@@ -1491,7 +1491,7 @@ const readyToGoStepsCompleted = useMemo(() => {
                           ))}
                         </div>
                       ) : (
-                        <p className="text-xs text-muted-foreground">No credentials attached.</p>
+                        <p className="text-xs text-muted-foreground">No delivery details attached.</p>
                       )}
                     </div>
                   </article>
@@ -1504,7 +1504,7 @@ const readyToGoStepsCompleted = useMemo(() => {
         {activeTab === "sold" ? (
           <section className="space-y-4 rounded-2xl border border-white/10 bg-background/55 p-5">
             <header>
-              <h2 className="text-lg font-medium text-foreground">Accounts Sold</h2>
+              <h2 className="text-lg font-medium text-foreground">Completed Sales</h2>
               <p className="mt-1 text-sm text-muted-foreground">
                 Completed sales from your listings.
               </p>

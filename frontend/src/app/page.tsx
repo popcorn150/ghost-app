@@ -64,10 +64,10 @@ type ProtectionItem = {
 
 const protectionItems: ProtectionItem[] = [
   {
-    title: "Secure Credential Handling",
+    title: "Protected Delivery Controls",
     icon: FaLock,
     description:
-      "Account credentials are securely stored and only revealed after payment is confirmed. No early access. No guesswork. No manipulation.",
+      "Sensitive delivery details stay protected until payment confirmation is complete. Access is controlled, time-bound, and traceable.",
     image: "/landingpage/credHandling.webp",
     alt: "Cyber security lock interface",
   },
@@ -75,7 +75,7 @@ const protectionItems: ProtectionItem[] = [
     title: "Timed Security Window",
     icon: FaClock,
     description:
-      "Once credentials are revealed, a security timer begins. Buyers must secure the account within this window before funds are released.",
+      "Once delivery starts, a review window begins. The recipient can confirm the handoff before funds are released.",
     image: "/landingpage/timeWindow.webp",
     alt: "Countdown timer on digital dashboard",
   },
@@ -83,7 +83,7 @@ const protectionItems: ProtectionItem[] = [
     title: "Automated Escrow System",
     icon: FaMoneyBillWave,
     description:
-      "Payments are held securely and released only when conditions are met: buyer confirms or timer expires. No delays. No human bias. No uncertainty.",
+      "Payments are held securely and released only when platform conditions are met. The process is consistent, automated, and auditable.",
     image: "/landingpage/escrowSystem.webp",
     alt: "Digital payment and escrow concept",
   },
@@ -99,28 +99,28 @@ const protectionItems: ProtectionItem[] = [
     title: "Limited Dispute Protection",
     icon: FaBalanceScale,
     description:
-      "If something goes wrong, buyers can raise a dispute before the timer expires. Ghost reviews evidence and takes action where necessary.",
+      "If something goes wrong during the active review window, users can raise a case for platform review.",
     image: "/landingpage/dispute.webp",
     alt: "Justice scale with legal documents",
   },
 ];
 
 const nonInterventionPoints = [
-  "We do not own or verify listed accounts.",
-  "We do not guarantee account history or origin.",
+  "We do not own or independently verify every listing.",
+  "We do not guarantee prior usage history supplied by a user.",
   "We do not intervene after transactions are completed.",
   "We do not reverse automated outcomes outside valid disputes.",
 ];
 
 const buyerPoints = [
-  "Secure the account immediately after access.",
-  "Verify all details within the timer.",
+  "Review the delivered item promptly after access.",
+  "Verify all relevant details within the review window.",
   "Raise disputes early if needed.",
 ];
 
 const sellerPoints = [
-  "Provide accurate and valid credentials.",
-  "Do not attempt to recover accounts after sale.",
+  "Provide accurate listing details and delivery information.",
+  "Do not interfere with a completed delivery.",
 ];
 
 const protectionCardClasses = [
@@ -455,8 +455,7 @@ export default function Home() {
           </p>
           <p className="mt-6 inline-flex items-center gap-2 text-sm text-cyan-200">
             <FaLightbulb />
-            Thousands of digital accounts are traded every day. Ghost exists to make sure you&apos;re not the one who gets
-            burned.
+            Digital item handoffs can go wrong quickly. Ghost exists to make the process more controlled and predictable.
           </p>
           <div className="mt-6 flex flex-wrap gap-3">
             <button
@@ -519,7 +518,7 @@ export default function Home() {
         </div>
 
         <div className="mt-6 flex flex-col gap-2 border-t border-white/10 pt-4 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-          <p>Secure escrow marketplace for buying and selling gaming accounts.</p>
+          <p>Protected platform for digital gaming listings and managed checkout flows.</p>
           <p>All rights reserved. GhostPlay {new Date().getFullYear()}.</p>
         </div>
       </footer>

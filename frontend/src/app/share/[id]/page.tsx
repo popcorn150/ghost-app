@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: ShareListingPageProps): Promi
 
   try {
     const listing = await fetchPublicListingById(id);
-    const title = `${listing.title} • Ghost Marketplace`;
+    const title = `${listing.title} • Ghost Listings`;
     const baseDescription = `${listing.description.slice(0, 140)}${listing.description.length > 140 ? "..." : ""}`;
     const description = `${baseDescription} Price: ${formatListingPrice(listing.price)}.`;
     const image = listing.screenshots[0] || `${appUrl()}/og-default.png`;
@@ -50,8 +50,8 @@ export async function generateMetadata({ params }: ShareListingPageProps): Promi
     };
   } catch {
     return {
-      title: "Ghost Marketplace Listing",
-      description: "View game account listing on Ghost.",
+      title: "Ghost Listing Preview",
+      description: "View a listing preview on Ghost.",
     };
   }
 }
@@ -126,7 +126,7 @@ export default async function ShareListingPage({ params }: ShareListingPageProps
             {listing.credentials.length > 0 ? (
               <div className="space-y-2 rounded-xl border border-white/10 bg-white/5 p-3">
                 <p className="text-xs tracking-wide text-muted-foreground uppercase">
-                  Credentials (blurred preview)
+                  Delivery details preview
                 </p>
                 <div className="space-y-1">
                   {listing.credentials.map((credential, index) => (
@@ -140,13 +140,13 @@ export default async function ShareListingPage({ params }: ShareListingPageProps
 
             <div className="space-y-2">
               <p className="text-xs text-amber-200/85">
-                You can view this listing publicly. Purchasing requires an authenticated Ghost account.
+                You can view this listing publicly. Checkout requires an authenticated Ghost account.
               </p>
               <Link
                 href={`/?login=1&next=${encodeURIComponent(`/marketplace/${listing.id}`)}`}
                 className="inline-flex w-full items-center justify-center rounded-xl bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground hover:brightness-110"
               >
-                Create Account to Purchase
+                Create Account to Continue
               </Link>
             </div>
           </div>

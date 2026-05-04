@@ -88,7 +88,7 @@ export default function MarketplacePage() {
   useEffect(() => {
     if (error) {
       toast.error(error, {
-        description: "Unable to load marketplace listings.",
+        description: "Unable to load the listing catalog.",
       });
     }
   }, [error]);
@@ -131,11 +131,11 @@ export default function MarketplacePage() {
           <div>
             <p className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs tracking-wide text-foreground/80 uppercase">
               <FaCompass className="text-blue-300" />
-              public marketplace
+              public listings
             </p>
             <h1 className="mt-3 text-3xl font-semibold text-foreground sm:text-4xl">Browse Listings</h1>
             <p className="mt-2 max-w-2xl text-sm leading-7 text-muted-foreground sm:text-base">
-              Discover uploaded gaming accounts, compare prices, and open full listing details.
+              Explore published gaming-related listings, compare pricing, and open full listing details.
             </p>
           </div>
 
@@ -144,7 +144,7 @@ export default function MarketplacePage() {
               href="/sell"
               className="rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-sm text-foreground hover:bg-white/10"
             >
-              Sell Account
+              Create Listing
             </Link>
             <Link
               href="/dashboard"

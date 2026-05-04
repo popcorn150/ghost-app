@@ -28,7 +28,7 @@ export default function PrivacyPage() {
         <ul className="mt-2 list-disc space-y-2 pl-6 text-sm leading-7 text-foreground/95 sm:text-base">
           <li>Name or username.</li>
           <li>Email address.</li>
-          <li>Account credentials (submitted for listings).</li>
+          <li>Delivery information submitted for listings.</li>
           <li>Messages exchanged within transactions.</li>
         </ul>
 
@@ -52,7 +52,7 @@ export default function PrivacyPage() {
         <ul className="mt-2 list-disc space-y-2 pl-6 text-sm leading-7 text-foreground/95 sm:text-base">
           <li>Operate and maintain the platform.</li>
           <li>Facilitate transactions between users.</li>
-          <li>Enable credential access and timed transaction flows.</li>
+          <li>Enable protected delivery access and timed transaction flows.</li>
           <li>Communicate with users regarding transactions or support.</li>
           <li>Prevent fraud and abuse.</li>
           <li>Improve platform performance and user experience.</li>
@@ -60,7 +60,7 @@ export default function PrivacyPage() {
 
         <h2 className="mt-8 text-lg font-semibold text-foreground">3. Payments</h2>
         <p className="mt-3 text-sm leading-7 text-foreground/95 sm:text-base">
-          Payments on Ghost are processed through third-party providers such as <strong>Paystack</strong>.
+          Payments on Ghost are processed through third-party payment providers selected by Ghost from time to time.
         </p>
         <ul className="mt-2 list-disc space-y-2 pl-6 text-sm leading-7 text-foreground/95 sm:text-base">
           <li>Ghost does not store full payment card details.</li>
@@ -68,17 +68,17 @@ export default function PrivacyPage() {
           <li>We may store limited transaction references for record-keeping.</li>
         </ul>
 
-        <h2 className="mt-8 text-lg font-semibold text-foreground">4. Account Credentials & Sensitive Data</h2>
+        <h2 className="mt-8 text-lg font-semibold text-foreground">4. Delivery Information & Sensitive Data</h2>
         <p className="mt-3 text-sm leading-7 text-foreground/95 sm:text-base">
-          Ghost may store account credentials submitted by sellers for the purpose of enabling transactions.
+          Ghost may store sensitive delivery information submitted by users for the purpose of enabling transactions.
         </p>
         <ul className="mt-2 list-disc space-y-2 pl-6 text-sm leading-7 text-foreground/95 sm:text-base">
-          <li>Credentials are stored securely and access is restricted.</li>
-          <li>Credentials are only revealed to buyers after successful payment.</li>
-          <li>Users are responsible for securing accounts after access.</li>
+          <li>Delivery information is stored securely and access is restricted.</li>
+          <li>Delivery information is only revealed according to the applicable transaction state.</li>
+          <li>Users are responsible for securing any delivered item after access.</li>
         </ul>
         <p className="mt-3 text-sm leading-7 text-foreground/95 sm:text-base">
-          Ghost does not guarantee the long-term security of transferred accounts.
+          Ghost does not guarantee the long-term availability or security of user-delivered digital items.
         </p>
 
         <h2 className="mt-8 text-lg font-semibold text-foreground">5. Information Sharing</h2>

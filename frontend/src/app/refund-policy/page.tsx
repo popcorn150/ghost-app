@@ -27,7 +27,7 @@ export default function RefundPolicyPage() {
           All transactions on Ghost are final once completed.
         </p>
         <p className="mt-3 text-sm leading-7 text-foreground/95 sm:text-base">
-          Ghost operates an automated escrow system, and refunds are only issued under specific, limited conditions
+          Ghost operates an automated protected checkout flow, and refunds are only issued under specific, limited conditions
           outlined below.
         </p>
 
@@ -36,9 +36,9 @@ export default function RefundPolicyPage() {
           A refund may be issued only if all the following conditions are met:
         </p>
         <ul className="mt-2 list-disc space-y-2 pl-6 text-sm leading-7 text-foreground/95 sm:text-base">
-          <li>The buyer raises a dispute within the active transaction window (security timer period).</li>
-          <li>The seller has provided invalid credentials, or misleading or incorrect account details.</li>
-          <li>The buyer has not secured or altered the account in a way that affects verification.</li>
+          <li>The purchaser raises a dispute within the active transaction window.</li>
+          <li>The publisher has provided invalid, misleading, or unusable delivery information.</li>
+          <li>The purchaser has not materially altered the delivered item in a way that affects verification.</li>
         </ul>
         <p className="mt-3 text-sm leading-7 text-foreground/95 sm:text-base">
           Ghost reserves the right to deny refunds if sufficient evidence is not provided.
@@ -49,10 +49,10 @@ export default function RefundPolicyPage() {
           Refunds will not be issued in the following cases:
         </p>
         <ul className="mt-2 list-disc space-y-2 pl-6 text-sm leading-7 text-foreground/95 sm:text-base">
-          <li>The buyer fails to act within the transaction timer.</li>
-          <li>The buyer secures the account and later changes their mind.</li>
-          <li>The account is lost, banned, or restricted after the transaction is completed.</li>
-          <li>The buyer provides incorrect claims or insufficient evidence.</li>
+          <li>The purchaser fails to act within the transaction timer.</li>
+          <li>The purchaser accepts delivery and later changes their mind.</li>
+          <li>The delivered item is later lost, banned, suspended, restricted, or changed by a third party after the transaction is completed.</li>
+          <li>The purchaser provides incorrect claims or insufficient evidence.</li>
           <li>The transaction is completed automatically without dispute.</li>
         </ul>
         <p className="mt-3 text-sm leading-7 text-foreground/95 sm:text-base">
@@ -62,7 +62,7 @@ export default function RefundPolicyPage() {
         <h2 className="mt-8 text-lg font-semibold text-foreground">4. Automatic Fund Release</h2>
         <p className="mt-3 text-sm leading-7 text-foreground/95 sm:text-base">Funds are released automatically when:</p>
         <ul className="mt-2 list-disc space-y-2 pl-6 text-sm leading-7 text-foreground/95 sm:text-base">
-          <li>The buyer confirms the transaction.</li>
+          <li>The purchaser confirms the transaction.</li>
           <li>The transaction timer expires without dispute.</li>
         </ul>
         <p className="mt-3 text-sm leading-7 text-foreground/95 sm:text-base">Once funds are released:</p>
@@ -74,9 +74,9 @@ export default function RefundPolicyPage() {
         <h2 className="mt-8 text-lg font-semibold text-foreground">5. Dispute Process</h2>
         <p className="mt-3 text-sm leading-7 text-foreground/95 sm:text-base">To initiate a dispute:</p>
         <ul className="mt-2 list-disc space-y-2 pl-6 text-sm leading-7 text-foreground/95 sm:text-base">
-          <li>The buyer must raise the issue before the timer expires.</li>
+          <li>The purchaser must raise the issue before the timer expires.</li>
           <li>
-            Ghost may request screenshots, account access proof, and communication logs.
+            Ghost may request screenshots, delivery proof, and communication logs.
           </li>
         </ul>
         <p className="mt-3 text-sm leading-7 text-foreground/95 sm:text-base">
@@ -110,12 +110,12 @@ export default function RefundPolicyPage() {
         <h2 className="mt-8 text-lg font-semibold text-foreground">8. Limitation of Responsibility</h2>
         <p className="mt-3 text-sm leading-7 text-foreground/95 sm:text-base">Ghost is not responsible for:</p>
         <ul className="mt-2 list-disc space-y-2 pl-6 text-sm leading-7 text-foreground/95 sm:text-base">
-          <li>Account recovery by previous owners.</li>
+          <li>Third-party reversals or prior-access disputes.</li>
           <li>Game publisher actions (bans, suspensions).</li>
           <li>User negligence during the security window.</li>
         </ul>
         <p className="mt-3 text-sm leading-7 text-foreground/95 sm:text-base">
-          Users accept all risks associated with digital account transfers.
+          Users accept the risks associated with user-supplied digital item deliveries.
         </p>
 
         <h2 className="mt-8 text-lg font-semibold text-foreground">9. Policy Updates</h2>

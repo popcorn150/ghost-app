@@ -75,9 +75,9 @@ export default function RequestsPage() {
       <section className="w-full space-y-5 py-1 sm:py-2">
         <header className="space-y-2">
           <p className="text-xs tracking-wide text-muted-foreground uppercase">Escrow Support</p>
-          <h1 className="text-2xl font-semibold text-foreground">Credential Requests</h1>
+          <h1 className="text-2xl font-semibold text-foreground">Delivery Detail Requests</h1>
           <p className="text-sm text-muted-foreground">
-            Buyer and seller messages for additional credentials are managed here.
+            Requests for additional delivery details are managed here.
           </p>
           <label className="inline-flex items-center gap-2 pt-1 text-xs text-muted-foreground">
             <input

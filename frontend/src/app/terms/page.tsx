@@ -19,7 +19,7 @@ export default function TermsPage() {
         </p>
         <p className="mt-3 text-sm leading-7 text-foreground/95 sm:text-base">
           These Terms of Service (&quotTerms&quot) govern your access to and use of the Ghost platform, including all
-          services, features, and transactions facilitated through our website.
+          services, features, listings, and transaction flows available through our website.
         </p>
         <p className="mt-3 text-sm leading-7 text-foreground/95 sm:text-base">
           By accessing or using Ghost, you agree to be bound by these Terms.
@@ -35,44 +35,44 @@ export default function TermsPage() {
 
         <h2 className="mt-8 text-lg font-semibold text-foreground">2. Platform Role</h2>
         <p className="mt-3 text-sm leading-7 text-foreground/95 sm:text-base">
-          Ghost is a technology platform that facilitates transactions between users.
+          Ghost is a technology platform that facilitates listings and managed transactions between users.
         </p>
         <ul className="mt-2 list-disc space-y-2 pl-6 text-sm leading-7 text-foreground/95 sm:text-base">
-          <li>Ghost is not a buyer or seller.</li>
-          <li>Ghost does not own or control listed accounts.</li>
-          <li>Ghost does not guarantee the quality, safety, or legitimacy of any account.</li>
+          <li>Ghost is not the merchant of record for user-created listings.</li>
+          <li>Ghost does not independently own or control items submitted by users.</li>
+          <li>Ghost does not guarantee the accuracy, quality, safety, or legitimacy of user-submitted listings.</li>
         </ul>
         <p className="mt-3 text-sm leading-7 text-foreground/95 sm:text-base">
           All transactions occur directly between users, subject to the automated systems defined on the platform.
         </p>
 
         <h2 className="mt-8 text-lg font-semibold text-foreground">3. User Responsibilities</h2>
-        <h3 className="mt-4 text-base font-semibold text-foreground">Sellers must:</h3>
+        <h3 className="mt-4 text-base font-semibold text-foreground">Publishers must:</h3>
         <ul className="mt-2 list-disc space-y-2 pl-6 text-sm leading-7 text-foreground/95 sm:text-base">
-          <li>Provide accurate and complete account credentials.</li>
-          <li>Ensure accounts are transferable and accessible.</li>
-          <li>Refrain from reclaiming or recovering accounts after sale.</li>
+          <li>Provide accurate and complete listing information.</li>
+          <li>Ensure any delivery information submitted through the platform is valid and usable.</li>
+          <li>Refrain from interfering with a completed delivery.</li>
         </ul>
-        <h3 className="mt-4 text-base font-semibold text-foreground">Buyers must:</h3>
+        <h3 className="mt-4 text-base font-semibold text-foreground">Purchasers must:</h3>
         <ul className="mt-2 list-disc space-y-2 pl-6 text-sm leading-7 text-foreground/95 sm:text-base">
-          <li>Secure purchased accounts within the provided time window.</li>
-          <li>Verify account details immediately after credential access.</li>
+          <li>Review delivered items within the provided review window.</li>
+          <li>Verify relevant details promptly after access is granted.</li>
         </ul>
         <p className="mt-3 text-sm leading-7 text-foreground/95 sm:text-base">
           Failure to act within required timeframes may result in loss of rights to dispute.
         </p>
 
         <h2 className="mt-8 text-lg font-semibold text-foreground">4. Transaction Flow & Escrow</h2>
-        <p className="mt-3 text-sm leading-7 text-foreground/95 sm:text-base">Ghost uses an automated escrow system:</p>
+        <p className="mt-3 text-sm leading-7 text-foreground/95 sm:text-base">Ghost uses an automated protected checkout flow:</p>
         <ol className="mt-2 list-decimal space-y-2 pl-6 text-sm leading-7 text-foreground/95 sm:text-base">
-          <li>Buyer makes payment.</li>
-          <li>Credentials are revealed automatically.</li>
-          <li>A security timer begins.</li>
-          <li>Buyer must secure the account within this period.</li>
+          <li>The purchaser completes payment.</li>
+          <li>Protected delivery details become available according to the transaction state.</li>
+          <li>A review timer begins.</li>
+          <li>The purchaser must review the delivered item within this period.</li>
         </ol>
         <h3 className="mt-4 text-base font-semibold text-foreground">Fund Release:</h3>
         <ul className="mt-2 list-disc space-y-2 pl-6 text-sm leading-7 text-foreground/95 sm:text-base">
-          <li>Funds are released when buyer confirms the transaction.</li>
+          <li>Funds are released when the purchaser confirms the transaction.</li>
           <li>Funds are released when the timer expires without dispute.</li>
         </ul>
         <p className="mt-3 text-sm leading-7 text-foreground/95 sm:text-base">
@@ -93,7 +93,7 @@ export default function TermsPage() {
         </p>
         <p className="mt-3 text-sm leading-7 text-foreground/95 sm:text-base">Limited disputes may be raised when:</p>
         <ul className="mt-2 list-disc space-y-2 pl-6 text-sm leading-7 text-foreground/95 sm:text-base">
-          <li>A seller provides invalid or misleading credentials.</li>
+          <li>A publisher provides invalid, misleading, or unusable delivery information.</li>
           <li>A transaction is clearly fraudulent.</li>
         </ul>
         <p className="mt-3 text-sm leading-7 text-foreground/95 sm:text-base">Important:</p>
@@ -115,25 +115,25 @@ export default function TermsPage() {
           <li>Exploit platform mechanics unfairly.</li>
         </ul>
 
-        <h2 className="mt-8 text-lg font-semibold text-foreground">8. Account Origin Disclaimer</h2>
-        <p className="mt-3 text-sm leading-7 text-foreground/95 sm:text-base">Ghost does not verify the origin of accounts listed on the platform.</p>
+        <h2 className="mt-8 text-lg font-semibold text-foreground">8. Listing Origin Disclaimer</h2>
+        <p className="mt-3 text-sm leading-7 text-foreground/95 sm:text-base">Ghost does not independently verify the origin or prior history of items listed on the platform.</p>
         <p className="mt-3 text-sm leading-7 text-foreground/95 sm:text-base">By using Ghost:</p>
         <ul className="mt-2 list-disc space-y-2 pl-6 text-sm leading-7 text-foreground/95 sm:text-base">
-          <li>Buyers accept all risks associated with account ownership history.</li>
-          <li>Sellers are solely responsible for the legitimacy of listed accounts.</li>
+          <li>Purchasers accept the risks associated with user-supplied listing history and representations.</li>
+          <li>Publishers are solely responsible for the legitimacy of their listings.</li>
         </ul>
         <p className="mt-3 text-sm leading-7 text-foreground/95 sm:text-base">Ghost shall not be held liable for:</p>
         <ul className="mt-2 list-disc space-y-2 pl-6 text-sm leading-7 text-foreground/95 sm:text-base">
-          <li>Recovered accounts.</li>
-          <li>Banned or restricted accounts.</li>
-          <li>Prior ownership disputes.</li>
+          <li>Third-party reversals or prior-access disputes.</li>
+          <li>Bans, suspensions, or restrictions imposed by game publishers or external platforms.</li>
+          <li>Losses arising from inaccurate user-supplied listing history.</li>
         </ul>
 
         <h2 className="mt-8 text-lg font-semibold text-foreground">9. Limitation of Liability</h2>
         <p className="mt-3 text-sm leading-7 text-foreground/95 sm:text-base">To the fullest extent permitted by law:</p>
         <p className="mt-3 text-sm leading-7 text-foreground/95 sm:text-base">Ghost shall not be liable for:</p>
         <ul className="mt-2 list-disc space-y-2 pl-6 text-sm leading-7 text-foreground/95 sm:text-base">
-          <li>Loss of accounts after transfer.</li>
+          <li>Loss of access after delivery or transfer.</li>
           <li>User misconduct or fraud.</li>
           <li>Indirect, incidental, or consequential damages.</li>
         </ul>

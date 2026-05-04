@@ -141,9 +141,9 @@ export function BuyerEscrowWidget() {
         await requestAdditionalCredentials(
           session.access_token,
           selectedEscrow.orderId,
-          "I still found linked accounts. Please provide additional credentials for full ownership transfer.",
+          "I still need additional delivery details to complete the handoff.",
         );
-        setStatusMessage("Additional credentials requested from seller.");
+        setStatusMessage("Additional delivery details requested from the publisher.");
         router.push(`/messages/${selectedEscrow.orderId}`);
       }
 

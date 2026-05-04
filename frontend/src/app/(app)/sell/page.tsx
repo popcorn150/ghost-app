@@ -38,7 +38,7 @@ const sellSchema = z.object({
   description: z.string().trim().min(20, "Description is too short"),
   priceNaira: z.number().int().min(1, "Price must be at least 1 NGN"),
   genre: z.string().trim().min(2, "Genre is required").max(60),
-  credentials: z.array(credentialSchema).min(1, "Add at least one credential entry"),
+  credentials: z.array(credentialSchema).min(1, "Add at least one delivery detail"),
 });
 
 type SellFormValues = z.infer<typeof sellSchema>;
@@ -226,7 +226,7 @@ export default function SellPage() {
       });
 
       toast.success("Listing published", {
-        description: "Your account is now live in the marketplace.",
+        description: "Your listing is now live in the catalog.",
       });
       router.replace(`/marketplace/${created.id}`);
     } catch (error) {
@@ -241,13 +241,13 @@ export default function SellPage() {
       <section className="space-y-6 py-1 sm:py-2">
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="text-xs tracking-wide text-muted-foreground uppercase">Seller Flow</p>
+            <p className="text-xs tracking-wide text-muted-foreground uppercase">Publisher Flow</p>
             <h1 className="mt-2 inline-flex items-center gap-2 text-3xl font-semibold text-foreground sm:text-4xl">
               <FaGamepad className="text-cyan-300" />
               Create Listing
             </h1>
             <p className="mt-2 text-sm text-muted-foreground">
-              Upload a gaming account so other authenticated users can discover and buy it.
+              Publish a gaming-related listing so authenticated users can review it and check out securely.
             </p>
           </div>
 
@@ -255,7 +255,7 @@ export default function SellPage() {
             href="/marketplace"
             className="rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-sm text-foreground hover:bg-white/10"
           >
-            Back to Marketplace
+            Back to Listings
           </Link>
         </header>
 
@@ -291,7 +291,7 @@ export default function SellPage() {
             <textarea
               {...form.register("description")}
               rows={5}
-              placeholder="Add account level, inventory highlights, rank, skins, and transfer details..."
+              placeholder="Add key item details, inventory highlights, rank, skins, and any relevant delivery notes..."
               className="w-full rounded-xl border border-white/15 bg-background/55 px-4 py-3 text-sm text-foreground outline-none focus:border-blue-300/50"
             />
             {form.formState.errors.description ? (
@@ -395,13 +395,13 @@ export default function SellPage() {
 
           <div className="space-y-3 rounded-2xl border border-white/10 bg-background/45 p-4">
             <div className="flex items-center justify-between gap-3">
-              <h2 className="text-sm font-medium text-foreground">Credentials</h2>
+              <h2 className="text-sm font-medium text-foreground">Delivery Details</h2>
               <button
                 type="button"
                 onClick={() => credentials.append({ label: "", value: "" })}
                 className="rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-xs text-foreground hover:bg-white/10"
               >
-                Add credential
+                Add detail
               </button>
             </div>
 
@@ -410,10 +410,10 @@ export default function SellPage() {
                 <div key={field.id} className="rounded-xl border border-white/10 bg-background/45 p-3">
                   <div className="grid gap-3 sm:grid-cols-2">
                     <label className="space-y-2">
-                      <span className="text-xs text-foreground/80">Credential Type</span>
+                      <span className="text-xs text-foreground/80">Detail Label</span>
                       <input
                         {...form.register(`credentials.${index}.label`)}
-                        placeholder="Player_ID/Username..."
+                        placeholder="Username / Player ID / Email"
                         className="w-full rounded-lg border border-white/15 bg-background/55 px-3 py-2 text-sm text-foreground outline-none focus:border-blue-300/50"
                       />
                       {form.formState.errors.credentials?.[index]?.label ? (
@@ -427,7 +427,7 @@ export default function SellPage() {
                       <span className="text-xs text-foreground/80">Value</span>
                       <input
                         {...form.register(`credentials.${index}.value`)}
-                        placeholder="Input credentials"
+                        placeholder="Enter delivery value"
                         className="w-full rounded-lg border border-white/15 bg-background/55 px-3 py-2 text-sm text-foreground outline-none focus:border-blue-300/50"
                       />
                       {form.formState.errors.credentials?.[index]?.value ? (

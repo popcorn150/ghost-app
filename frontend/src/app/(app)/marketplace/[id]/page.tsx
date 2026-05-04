@@ -231,7 +231,7 @@ export default function ListingDetailsPage() {
               {listing.credentials.length > 0 ? (
                 <div className="space-y-2 rounded-lg border border-white/10 bg-black/15 p-3">
                   <p className="text-xs tracking-wide text-muted-foreground uppercase">
-                    Credentials (blurred preview)
+                    Delivery details preview
                   </p>
                   <div className="space-y-1">
                     {listing.credentials.map((credential, index) => (
@@ -250,7 +250,7 @@ export default function ListingDetailsPage() {
                 className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground hover:brightness-110"
               >
                 <FaShoppingCart className="text-xs" />
-                {isPurchasing ? "Redirecting to payment..." : "Buy now"}
+                {isPurchasing ? "Redirecting to checkout..." : "Continue to checkout"}
               </button>
 
               {purchaseError ? <p className="text-sm text-red-300">{purchaseError}</p> : null}
