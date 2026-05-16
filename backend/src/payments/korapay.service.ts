@@ -56,7 +56,8 @@ export class KorapayService {
   );
 
   private get secretKey() {
-    const secret = process.env.KORAPAY_SECRET_KEY;
+    const rawSecret = process.env.KORAPAY_SECRET_KEY;
+    const secret = rawSecret?.trim().replace(/^['"]|['"]$/g, '');
     if (!secret) {
       throw new BadRequestException('KORAPAY_SECRET_KEY is missing');
     }
