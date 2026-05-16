@@ -44,6 +44,13 @@ export class ProfileController {
     return this.profileService.getNigerianBanks();
   }
 
+  // Backward-compatible alias for older frontend bundles that still call /bank.
+  @Public()
+  @Get('payout-settings/bank')
+  getPayoutBankAlias() {
+    return this.profileService.getNigerianBanks();
+  }
+
   @Public()
   @Post('payout-settings/resolve-account')
   resolvePayoutAccount(@Body() dto: ResolvePayoutAccountDto) {
