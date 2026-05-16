@@ -5,14 +5,14 @@ import { OrdersController } from "./orders.controller";
 import { OrdersService } from "./orders.service";
 import { ProfileModule } from "../profile/profile.module";
 import { NotificationsModule } from "../notifications/notifications.module";
-import { WalletModule } from "../wallet/wallet.module";
+import { PaymentsModule } from "../payments/payments.module";
 
 @Module({
     imports: [
         PrismaModule,
         ProfileModule,
         NotificationsModule,
-        WalletModule,
+        PaymentsModule,
     ],
     controllers: [OrdersController],
     providers: [OrdersService, RateLimitGuard],

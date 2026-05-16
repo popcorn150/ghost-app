@@ -3,24 +3,12 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
-  UnauthorizedException,
 } from '@nestjs/common';
-import { createHmac, timingSafeEqual } from 'crypto';
 import { Prisma } from '@prisma/client';
 import { EmailService } from '../notifications/email.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { computeEscrowExpiry, ESCROW_EXPIRY_HOURS } from '../escrow/escrow.constants';
-import { WalletService } from '../wallet/wallet.service';
-
-interface PaystackInitializeResponse {
-  status: boolean;
-  message: string;
-  data?: {
-    authorization_url: string;
-    access_code: string;
-    reference: string;
-  };
-}
+import { KorapayService } from '../payments/korapay.service';
 
 type PaymentWebhookEventDelegate = {
   create(args: { data: Prisma.PaymentWebhookEventCreateInput }): Promise<{
@@ -42,7 +30,7 @@ export class OrdersService {
   constructor(
     private prisma: PrismaService,
     private emailService: EmailService,
-    private walletService: WalletService,
+    private korapayService: KorapayService,
   ) {}
 
   private get paymentWebhookEventDelegate(): PaymentWebhookEventDelegate {
@@ -123,9 +111,9 @@ export class OrdersService {
 
     const reference = `ghost_${order.id}_${Date.now()}`;
 
-    let initResponse: PaystackInitializeResponse;
+    let checkoutUrl: string;
     try {
-      initResponse = await this.callPaystackInitialize({
+      checkoutUrl = await this.initializeKorapayCheckout({
         email: buyerProfile.email,
         amount: order.amount,
         reference,
@@ -147,10 +135,10 @@ export class OrdersService {
       status: 'PENDING_PAYMENT',
       orderId: order.id,
       payment: {
-        provider: 'PAYSTACK',
+        provider: 'KORAPAY',
         reference,
-        authorizationUrl: initResponse.data!.authorization_url,
-        accessCode: initResponse.data!.access_code,
+        authorizationUrl: checkoutUrl,
+        accessCode: reference,
       },
     };
   }
@@ -213,48 +201,23 @@ export class OrdersService {
     }));
   }
 
-  async handlePaystackWebhook(
+  async handleKorapayWebhook(
     payload: any,
     signature?: string,
-    rawBody?: Buffer,
   ) {
-    this.verifyPaystackSignature(payload, signature, rawBody);
-
-    if (
-      payload?.event === 'transfer.success' ||
-      payload?.event === 'transfer.failed' ||
-      payload?.event === 'transfer.reversed'
-    ) {
-      const reference = payload?.data?.reference as string | undefined;
-      const webhookEvent = await this.paymentWebhookEventDelegate.create({
-        data: {
-          provider: 'PAYSTACK',
-          eventType: payload.event,
-          reference,
-          signature,
-          payload,
-        },
-      });
-
-      const result = await this.walletService.handlePaystackTransferWebhook(payload);
-
-      await this.paymentWebhookEventDelegate.update({
-        where: { id: webhookEvent.id },
-        data: {
-          processed: true,
-          processResult: this.toJsonValue(result),
-        },
-      });
-
-      return result;
-    }
+    this.korapayService.verifyWebhookSignature(payload, signature);
 
     if (payload?.event !== 'charge.success') {
       return { received: true, ignored: true, reason: 'unsupported_event' };
     }
 
     const paymentData = payload?.data;
-    if (!paymentData || paymentData.status !== 'success') {
+    if (!paymentData) {
+      return { received: true, ignored: true, reason: 'payment_not_successful' };
+    }
+
+    const paymentStatus = String(paymentData.status ?? '').toLowerCase();
+    if (paymentStatus && paymentStatus !== 'success') {
       return { received: true, ignored: true, reason: 'payment_not_successful' };
     }
 
@@ -264,7 +227,7 @@ export class OrdersService {
 
     const webhookEvent = await this.paymentWebhookEventDelegate.create({
       data: {
-        provider: 'PAYSTACK',
+        provider: 'KORAPAY',
         eventType: payload.event,
         reference,
         signature,
@@ -430,77 +393,62 @@ export class OrdersService {
     };
   }
 
-  private verifyPaystackSignature(
-    payload: any,
-    signature?: string,
-    rawBody?: Buffer,
-  ) {
-    const paystackSecret = process.env.PAYSTACK_SECRET_KEY;
-
-    if (!paystackSecret) {
-      throw new UnauthorizedException('Payment webhook not configured');
-    }
-
-    if (!signature) {
-      throw new UnauthorizedException('Missing Paystack signature');
-    }
-
-    const content = rawBody ?? Buffer.from(JSON.stringify(payload));
-    const expectedSignature = createHmac('sha512', paystackSecret)
-      .update(content)
-      .digest('hex');
-
-    const expectedBuffer = Buffer.from(expectedSignature, 'hex');
-    const providedBuffer = Buffer.from(signature, 'hex');
-
-    if (
-      expectedBuffer.length !== providedBuffer.length ||
-      !timingSafeEqual(expectedBuffer, providedBuffer)
-    ) {
-      throw new UnauthorizedException('Invalid Paystack signature');
-    }
-  }
-
-  private async callPaystackInitialize(params: {
+  private async initializeKorapayCheckout(params: {
     email: string;
     amount: number;
     reference: string;
     metadata: Record<string, string>;
-  }): Promise<PaystackInitializeResponse> {
-    const paystackSecret = process.env.PAYSTACK_SECRET_KEY;
-
-    if (!paystackSecret) {
-      throw new BadRequestException('PAYSTACK_SECRET_KEY is missing');
+  }) {
+    const korapaySecret = process.env.KORAPAY_SECRET_KEY?.trim().replace(/^['"]|['"]$/g, '');
+    if (!korapaySecret) {
+      throw new BadRequestException('KORAPAY_SECRET_KEY is missing');
     }
 
-    const callbackUrl = process.env.PAYSTACK_CALLBACK_URL;
+    const callbackUrl =
+      process.env.KORAPAY_CALLBACK_URL ||
+      `${(process.env.FRONTEND_BASE_URL || '').replace(/\/+$/, '')}/payment/complete`;
 
-    const response = await fetch('https://api.paystack.co/transaction/initialize', {
+    const response = await fetch('https://api.korapay.com/merchant/api/v1/charges/initialize', {
       method: 'POST',
       headers: {
-        Authorization: `Bearer ${paystackSecret}`,
+        Authorization: `Bearer ${korapaySecret}`,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
         email: params.email,
-        amount: params.amount,
+        amount: Number((params.amount / 100).toFixed(2)),
+        currency: 'NGN',
         reference: params.reference,
-        callback_url: callbackUrl,
+        redirect_url: callbackUrl,
         metadata: params.metadata,
       }),
     });
 
     if (!response.ok) {
-      throw new BadRequestException('Failed to initialize payment');
+      throw new BadRequestException('Failed to initialize Korapay checkout');
     }
 
-    const payload = (await response.json()) as PaystackInitializeResponse;
+    const payload = (await response.json()) as {
+      status?: boolean;
+      message?: string;
+      data?: {
+        checkout_url?: string;
+        payment_url?: string;
+        authorization_url?: string;
+      };
+    };
 
     if (!payload.status || !payload.data) {
-      throw new BadRequestException(payload.message || 'Payment init failed');
+      throw new BadRequestException(payload.message || 'Korapay checkout initialization failed');
     }
 
-    return payload;
+    const checkoutUrl =
+      payload.data.checkout_url || payload.data.payment_url || payload.data.authorization_url;
+    if (!checkoutUrl) {
+      throw new BadRequestException('Korapay checkout URL missing in response');
+    }
+
+    return checkoutUrl;
   }
 
   private extractOrderIdFromReference(reference?: string) {

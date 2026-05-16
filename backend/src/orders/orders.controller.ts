@@ -39,15 +39,11 @@ export class OrdersController {
   @UseGuards(RateLimitGuard)
   @RateLimit({ windowMs: 60_000, max: 30 })
   @HttpCode(200)
-  @Post('webhook/paystack')
+  @Post('webhook/korapay')
   webhook(
-    @Req() req: Request & { rawBody?: Buffer },
-    @Headers('x-paystack-signature') signature?: string,
+    @Req() req: Request,
+    @Headers('x-korapay-signature') signature?: string,
   ) {
-    return this.ordersService.handlePaystackWebhook(
-      req.body,
-      signature,
-      req.rawBody,
-    );
+    return this.ordersService.handleKorapayWebhook(req.body, signature);
   }
 }
