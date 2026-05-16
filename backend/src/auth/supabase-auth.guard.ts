@@ -22,6 +22,15 @@ export class SupabaseAuthGuard implements CanActivate {
     }
 
     const request = context.switchToHttp().getRequest();
+    const path = (request.path || request.url || '').split('?')[0];
+    if (
+      path === '/profile/payout-settings/banks' ||
+      path === '/profile/payout-settings/bank' ||
+      path === '/profile/payout-settings/resolve-account'
+    ) {
+      return true;
+    }
+
     const authHeader = request.headers['authorization'];
 
     if (!authHeader) {

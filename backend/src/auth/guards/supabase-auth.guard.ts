@@ -35,6 +35,17 @@ export class SupabaseAuthGuard implements CanActivate {
 
     const req = context.switchToHttp().getRequest<Request>();
 
+    // Hard bypass for payout setup helper endpoints. These must remain public
+    // even if route metadata drifts or stale bundles hit legacy paths.
+    const path = (req.path || req.url || '').split('?')[0];
+    if (
+      path === '/profile/payout-settings/banks' ||
+      path === '/profile/payout-settings/bank' ||
+      path === '/profile/payout-settings/resolve-account'
+    ) {
+      return true;
+    }
+
     const authHeader = req.headers['authorization'];
     if (!authHeader) {
       throw new ForbiddenException('Missing Authorization header');
