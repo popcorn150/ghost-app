@@ -327,7 +327,7 @@ const readyToGoStepsCompleted = useMemo(() => {
         try {
           setIsLoadingBanks(true);
           setBanksError(null);
-          const banks = await fetchNigerianBanks();
+          const banks = await fetchNigerianBanks(session.access_token);
           if (mounted) {
             setNigerianBanks(banks);
           }
@@ -422,7 +422,11 @@ const readyToGoStepsCompleted = useMemo(() => {
     setBanksError(null);
     setIsLoadingBanks(true);
     try {
-      const banks = await fetchNigerianBanks();
+      const supabase = getSupabaseClient();
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      const banks = await fetchNigerianBanks(session?.access_token);
       setNigerianBanks(banks);
     } catch (banksLoadError) {
       setBanksError(
@@ -843,7 +847,12 @@ const readyToGoStepsCompleted = useMemo(() => {
       }
 
       setIsResolvingAccount(true);
-      const resolved = await resolveNigerianAccount({
+      const supabase = getSupabaseClient();
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
+      const resolved = await resolveNigerianAccount(session?.access_token, {
         bankCode,
         accountNumber,
       });

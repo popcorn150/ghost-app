@@ -191,10 +191,17 @@ export type PayoutReadiness = {
   updatedAt: string | null;
 };
 
-export async function fetchNigerianBanks(): Promise<NigerianBank[]> {
+export async function fetchNigerianBanks(accessToken?: string): Promise<NigerianBank[]> {
   const baseUrl = apiBaseUrl();
 
   const response = await fetch(`${baseUrl}/profile/payout-settings/banks`, {
+    ...(accessToken
+      ? {
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+          },
+        }
+      : {}),
     cache: "no-store",
   });
 
@@ -219,6 +226,7 @@ export async function fetchNigerianBanks(): Promise<NigerianBank[]> {
 }
 
 export async function resolveNigerianAccount(
+  accessToken: string | undefined,
   payload: { bankCode: string; accountNumber: string },
 ) {
   const baseUrl = apiBaseUrl();
@@ -227,6 +235,7 @@ export async function resolveNigerianAccount(
     method: "POST",
     headers: {
       "Content-Type": "application/json",
+      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
     },
     body: JSON.stringify(payload),
   });
