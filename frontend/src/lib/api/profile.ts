@@ -191,25 +191,34 @@ export type PayoutReadiness = {
   updatedAt: string | null;
 };
 
-export async function fetchNigerianBanks(accessToken: string): Promise<NigerianBank[]> {
+export async function fetchNigerianBanks(): Promise<NigerianBank[]> {
   const baseUrl = apiBaseUrl();
 
   const response = await fetch(`${baseUrl}/profile/payout-settings/banks`, {
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-    },
     cache: "no-store",
   });
 
   if (!response.ok) {
-    throw new Error(`Failed to load bank list (${response.status})`);
+    let message = `Failed to load bank list (${response.status})`;
+
+    try {
+      const errorPayload = (await response.json()) as { message?: string | string[] };
+      if (Array.isArray(errorPayload.message)) {
+        message = errorPayload.message.join(". ");
+      } else if (errorPayload.message) {
+        message = errorPayload.message;
+      }
+    } catch {
+      // keep fallback
+    }
+
+    throw new Error(message);
   }
 
   return (await response.json()) as NigerianBank[];
 }
 
 export async function resolveNigerianAccount(
-  accessToken: string,
   payload: { bankCode: string; accountNumber: string },
 ) {
   const baseUrl = apiBaseUrl();
@@ -218,7 +227,6 @@ export async function resolveNigerianAccount(
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      Authorization: `Bearer ${accessToken}`,
     },
     body: JSON.stringify(payload),
   });

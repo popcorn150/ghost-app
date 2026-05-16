@@ -327,7 +327,7 @@ const readyToGoStepsCompleted = useMemo(() => {
         try {
           setIsLoadingBanks(true);
           setBanksError(null);
-          const banks = await fetchNigerianBanks(session.access_token);
+          const banks = await fetchNigerianBanks();
           if (mounted) {
             setNigerianBanks(banks);
           }
@@ -422,16 +422,7 @@ const readyToGoStepsCompleted = useMemo(() => {
     setBanksError(null);
     setIsLoadingBanks(true);
     try {
-      const supabase = getSupabaseClient();
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-
-      if (!session?.access_token) {
-        throw new Error("Session expired. Please sign in again.");
-      }
-
-      const banks = await fetchNigerianBanks(session.access_token);
+      const banks = await fetchNigerianBanks();
       setNigerianBanks(banks);
     } catch (banksLoadError) {
       setBanksError(
@@ -840,15 +831,6 @@ const readyToGoStepsCompleted = useMemo(() => {
     setPayoutSaveError(null);
 
     try {
-      const supabase = getSupabaseClient();
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-
-      if (!session?.access_token) {
-        throw new Error("Session expired. Please sign in again.");
-      }
-
       const bankCode = (bankCodeArg ?? payoutBankCode).trim();
       const accountNumber = (accountNumberArg ?? payoutAccountNumber).trim();
 
@@ -861,7 +843,7 @@ const readyToGoStepsCompleted = useMemo(() => {
       }
 
       setIsResolvingAccount(true);
-      const resolved = await resolveNigerianAccount(session.access_token, {
+      const resolved = await resolveNigerianAccount({
         bankCode,
         accountNumber,
       });
