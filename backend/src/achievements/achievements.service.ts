@@ -392,10 +392,6 @@ export class AchievementsService {
         avatarUrl: true,
         bio: true,
         socials: true,
-        payoutBankName: true,
-        payoutBankCode: true,
-        payoutAccountNumber: true,
-        payoutAccountName: true,
       },
     });
 
@@ -414,10 +410,6 @@ export class AchievementsService {
       !!profile.avatarUrl &&
       !!profile.bio &&
       socialsOk &&
-      !!profile.payoutBankName &&
-      !!profile.payoutBankCode &&
-      !!profile.payoutAccountNumber &&
-      !!profile.payoutAccountName &&
       listingCount > 0;
 
     await this.upsertProgress(

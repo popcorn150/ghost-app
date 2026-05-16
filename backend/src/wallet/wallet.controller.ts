@@ -3,7 +3,6 @@ import type { Request } from 'express';
 import { Public } from '../auth/decorators/public.decorator';
 import { RateLimit } from '../common/decorators/rate-limit.decorator';
 import { RequestIdParamDto } from '../common/dto/id-param.dto';
-import { PayoutReadyGuard } from '../common/guards/payout-ready.guard';
 import { RateLimitGuard } from '../common/guards/rate-limit.guard';
 import { CreateWithdrawalRequestDto } from './dto/create-withdrawal-request.dto';
 import { ListWithdrawalsQueryDto } from './dto/list-withdrawals-query.dto';
@@ -23,7 +22,6 @@ export class WalletController {
     return this.walletService.getWalletConfig();
   }
 
-  @UseGuards(PayoutReadyGuard)
   @Post('withdrawals')
   createWithdrawal(@Req() req: Request, @Body() dto: CreateWithdrawalRequestDto) {
     return this.walletService.createWithdrawalRequest(req.profile!.id, dto.amount);

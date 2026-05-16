@@ -297,8 +297,6 @@ export class WalletService {
       throw new BadRequestException(`Minimum withdrawal amount is ₦${minAmountNaira}.`);
     }
 
-    await this.profileService.assertPayoutReady(profileId);
-
     const { request, profile } = await this.prisma.$transaction(async (tx: any) => {
       const [wallet, profileDetails] = await Promise.all([
         this.getOrCreateWallet(profileId, tx),
@@ -397,10 +395,10 @@ export class WalletService {
           profileId,
           amount,
           reference,
-          bankNameSnapshot: profileDetails.payoutBankName!,
-          bankCodeSnapshot: profileDetails.payoutBankCode!,
-          accountNumberSnapshot: profileDetails.payoutAccountNumber!,
-          accountNameSnapshot: profileDetails.payoutAccountName!,
+          bankNameSnapshot: profileDetails.payoutBankName || 'N/A',
+          bankCodeSnapshot: profileDetails.payoutBankCode || 'N/A',
+          accountNumberSnapshot: profileDetails.payoutAccountNumber || 'N/A',
+          accountNameSnapshot: profileDetails.payoutAccountName || 'N/A',
         },
       });
 
@@ -1346,6 +1344,10 @@ export class WalletService {
   }
 
   async executeWithdrawalPayout(withdrawalId: string) {
+    throw new BadRequestException(
+      'Automated bank payouts are temporarily disabled while bank setup is removed.',
+    );
+
     const { request, profile } = await this.prisma.$transaction(async (tx) => {
       const existing = await tx.withdrawalRequest.findUnique({
         where: { id: withdrawalId },

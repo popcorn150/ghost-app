@@ -162,73 +162,13 @@ export class ProfileService {
   }
 
   async getNigerianBanks() {
-    const now = Date.now();
-    if (this.bankCache && this.bankCache.expiresAt > now) {
-      return this.bankCache.data;
-    }
-
-    try {
-      const payload = await this.korapayService.listNigerianBanks();
-
-      const banks = payload.data
-        .map((bank, index) => ({
-          id: index + 1,
-          name: bank.name,
-          code: bank.code,
-        }))
-        .sort((a, b) => a.name.localeCompare(b.name));
-
-      this.bankCache = {
-        data: banks,
-        expiresAt: now + this.bankCacheTtlMs,
-      };
-
-      return banks;
-    } catch (error) {
-      // Use stale cache when provider is temporarily unavailable/rate-limited.
-      if (this.bankCache?.data?.length) {
-        return this.bankCache.data;
-      }
-      throw error;
-    }
+    return [];
   }
 
   async resolveNigerianAccount(bankCode: string, accountNumber: string) {
-    const normalizedBankCode = bankCode.trim();
-    const normalizedAccountNumber = accountNumber.trim();
-
-    if (!/^\d{10}$/.test(normalizedAccountNumber)) {
-      throw new BadRequestException('Account number must be exactly 10 digits.');
-    }
-
-    if (!normalizedBankCode) {
-      throw new BadRequestException('Bank code is required.');
-    }
-
-    const cacheKey = `${normalizedBankCode}:${normalizedAccountNumber}`;
-    const cached = this.accountResolveCache.get(cacheKey);
-    const now = Date.now();
-    if (cached && cached.expiresAt > now) {
-      return cached.data;
-    }
-
-    const payload = await this.korapayService.resolveNigerianBankAccount(
-      normalizedBankCode,
-      normalizedAccountNumber,
-    );
-
-    const resolved = {
-      accountNumber: payload.data.account_number,
-      accountName: payload.data.account_name,
-      bankId: payload.data.bank_code,
-    };
-
-    this.accountResolveCache.set(cacheKey, {
-      data: resolved,
-      expiresAt: now + this.accountResolveCacheTtlMs,
-    });
-
-    return resolved;
+    void bankCode;
+    void accountNumber;
+    throw new BadRequestException('Bank setup is temporarily disabled.');
   }
 
   async getPayoutReadiness(profileId: string) {
@@ -241,12 +181,12 @@ export class ProfileService {
   }
 
   async assertPayoutReady(profileId: string) {
-    const readiness = await this.computePayoutReadiness(profileId);
-
-    if (!readiness.isReady) {
-      throw new BadRequestException(
-        `Payout setup incomplete: ${readiness.missingFields.join(', ')}`,
-      );
+    const profile = await this.prisma.profile.findUnique({
+      where: { id: profileId },
+      select: { id: true },
+    });
+    if (!profile) {
+      throw new NotFoundException('Profile not found');
     }
   }
 
@@ -256,10 +196,6 @@ export class ProfileService {
     const profile = await this.prisma.profile.findUnique({
       where: { id: profileId },
       select: {
-        payoutBankName: true,
-        payoutBankCode: true,
-        payoutAccountNumber: true,
-        payoutAccountName: true,
         payoutUpdatedAt: true,
       },
     });
@@ -268,34 +204,13 @@ export class ProfileService {
       throw new NotFoundException('Profile not found');
     }
 
-    const fields: Record<PayoutFieldKey, string | null> = {
-      payoutBankName: profile.payoutBankName,
-      payoutBankCode: profile.payoutBankCode,
-      payoutAccountNumber: profile.payoutAccountNumber,
-      payoutAccountName: profile.payoutAccountName,
-    };
-
-    const fieldLabels: Record<PayoutFieldKey, string> = {
-      payoutBankName: 'bank name',
-      payoutBankCode: 'bank code',
-      payoutAccountNumber: 'account number',
-      payoutAccountName: 'verified account name',
-    };
-
-    const missingFields = (Object.keys(fields) as PayoutFieldKey[]).filter((field) => {
-      const value = fields[field];
-      return !value || value.trim().length === 0;
-    });
-
-    const isReady =
-      missingFields.length === 0 && profile.payoutUpdatedAt !== null;
+    const missingFields: string[] = [];
+    const isReady = true;
 
     return {
-      isReady,
-      missingFields: missingFields.map((field) => fieldLabels[field]),
-      message: isReady
-        ? 'Payout setup complete. Your account is ready for withdrawals.'
-        : 'Complete payout details in Account Settings before withdrawals are enabled.',
+      isReady: true,
+      missingFields,
+      message: 'Payout readiness checks are temporarily disabled.',
       updatedAt: profile.payoutUpdatedAt,
     };
   }
