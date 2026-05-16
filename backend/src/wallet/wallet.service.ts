@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { EmailService } from '../notifications/email.service';
+import { KorapayService } from '../payments/korapay.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { ProfileService } from '../profile/profile.service';
 import { AdminListWithdrawalsQueryDto } from './dto/admin-list-withdrawals-query.dto';
@@ -74,6 +75,7 @@ export class WalletService {
     private readonly prisma: PrismaService,
     private readonly profileService: ProfileService,
     private readonly emailService: EmailService,
+    private readonly korapayService: KorapayService,
   ) {}
 
   getPlatformFeeBps() {
@@ -755,6 +757,40 @@ export class WalletService {
     return { received: true, ignored: true, reason: 'unsupported_transfer_event' };
   }
 
+  async handleKorapayTransferWebhook(payload: unknown, signature?: string) {
+    const webhook = payload as {
+      event?: string;
+      data?: {
+        reference?: string;
+        status?: string;
+        reason?: string;
+      };
+    };
+
+    this.korapayService.verifyWebhookSignature(webhook, signature);
+
+    const event = webhook?.event;
+    const reference = webhook?.data?.reference;
+
+    if (!event || !reference) {
+      return { received: true, ignored: true, reason: 'invalid_transfer_payload' };
+    }
+
+    if (event === 'transfer.success') {
+      return this.finalizeWithdrawalSuccess(reference, payload);
+    }
+
+    if (event === 'transfer.failed') {
+      const reason =
+        (webhook?.data?.reason as string | undefined) ??
+        (webhook?.data?.status as string | undefined) ??
+        event;
+      return this.finalizeWithdrawalFailure(reference, reason, payload);
+    }
+
+    return { received: true, ignored: true, reason: 'unsupported_transfer_event' };
+  }
+
   async reconcileProcessingWithdrawals(options?: { olderThanMinutes?: number; limit?: number }) {
     const olderThanMinutes = Math.max(options?.olderThanMinutes ?? 5, 1);
     const limit = Math.min(Math.max(options?.limit ?? 50, 1), 200);
@@ -779,7 +815,7 @@ export class WalletService {
 
     for (const item of processing) {
       try {
-        const verification = await this.verifyPaystackTransfer(item.reference);
+        const verification = await this.korapayService.queryTransaction(item.reference);
         const status = String(verification.data?.status ?? '').toLowerCase();
 
         if (status === 'success') {
@@ -1369,21 +1405,22 @@ export class WalletService {
     });
 
     let transfer;
-    let recipientCode: string | null = null;
     try {
-      recipientCode = await this.getOrCreateWithdrawalRecipient(request.profileId);
-      transfer = await this.initiatePaystackTransfer({
-        amount: request.amount,
-        recipientCode,
+      transfer = await this.korapayService.createBankPayout({
+        amountKobo: request.amount,
+        bankCode: request.bankCodeSnapshot,
+        accountNumber: request.accountNumberSnapshot,
+        customerEmail: profile.email,
+        customerName: request.accountNameSnapshot,
+        narration: `Ghost payout ${request.reference}`,
         reference: request.reference,
-        reason: `Ghost payout ${request.reference}`,
       });
 
       if (!transfer.status) {
-        throw new BadRequestException(transfer.message || 'Paystack transfer failed');
+        throw new BadRequestException(transfer.message || 'Korapay payout failed');
       }
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Paystack transfer failed';
+      const message = error instanceof Error ? error.message : 'Korapay payout failed';
       await this.prisma.withdrawalRequest.update({
         where: { id: request.id },
         data: {
@@ -1403,8 +1440,7 @@ export class WalletService {
             amountKobo: request.amount,
             reference: request.reference,
             reason: message,
-            provider: 'PAYSTACK',
-            recipientCode,
+            provider: 'KORAPAY',
           },
         },
       });
@@ -1421,9 +1457,9 @@ export class WalletService {
           username: profile.username ?? null,
           amountKobo: request.amount,
           reference: request.reference,
-          provider: 'PAYSTACK',
+          provider: 'KORAPAY',
           providerReference: transfer.data?.reference ?? null,
-          transferCode: transfer.data?.transfer_code ?? null,
+          transferCode: null,
         },
       },
     });
@@ -1431,10 +1467,10 @@ export class WalletService {
     return {
       withdrawalId: request.id,
       status: 'PROCESSING',
-      provider: 'PAYSTACK',
+      provider: 'KORAPAY',
       reference: request.reference,
-      recipientCode,
-      transferCode: transfer.data?.transfer_code ?? null,
+      recipientCode: null,
+      transferCode: null,
       providerReference: transfer.data?.reference ?? request.reference,
       providerStatus: transfer.data?.status ?? null,
     };

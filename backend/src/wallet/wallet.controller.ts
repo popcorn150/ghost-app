@@ -1,7 +1,10 @@
-import { Body, Controller, Delete, Get, Param, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, Param, Post, Query, Req, UseGuards } from '@nestjs/common';
 import type { Request } from 'express';
+import { Public } from '../auth/decorators/public.decorator';
+import { RateLimit } from '../common/decorators/rate-limit.decorator';
 import { RequestIdParamDto } from '../common/dto/id-param.dto';
 import { PayoutReadyGuard } from '../common/guards/payout-ready.guard';
+import { RateLimitGuard } from '../common/guards/rate-limit.guard';
 import { CreateWithdrawalRequestDto } from './dto/create-withdrawal-request.dto';
 import { ListWithdrawalsQueryDto } from './dto/list-withdrawals-query.dto';
 import { WalletService } from './wallet.service';
@@ -39,5 +42,16 @@ export class WalletController {
   @Delete('transactions')
   clearTransactionHistory(@Req() req: Request) {
     return this.walletService.clearWalletTransactionHistory(req.profile!.id);
+  }
+
+  @Public()
+  @UseGuards(RateLimitGuard)
+  @RateLimit({ windowMs: 60_000, max: 30 })
+  @Post('webhook/korapay')
+  handleKorapayWebhook(
+    @Body() payload: unknown,
+    @Headers('x-korapay-signature') signature?: string,
+  ) {
+    return this.walletService.handleKorapayTransferWebhook(payload, signature);
   }
 }

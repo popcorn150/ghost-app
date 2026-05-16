@@ -2,33 +2,13 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AchievementsService } from '../achievements/achievements.service';
+import { KorapayService } from '../payments/korapay.service';
 import { UpdatePayoutSettingsDto } from './dto/update-payout-settings.dto';
 import { UpdateProfileSettingsDto } from './dto/update-profile-settings.dto';
 
 type PublicSocial = {
   label: string;
   url: string;
-};
-
-type PaystackBankListResponse = {
-  status: boolean;
-  message: string;
-  data?: Array<{
-    id: number;
-    name: string;
-    code: string;
-    active: boolean;
-  }>;
-};
-
-type PaystackResolveAccountResponse = {
-  status: boolean;
-  message: string;
-  data?: {
-    account_number: string;
-    account_name: string;
-    bank_id: number;
-  };
 };
 
 type PayoutFieldKey =
@@ -50,13 +30,14 @@ export class ProfileService {
   private readonly bankCacheTtlMs = 12 * 60 * 60 * 1000;
   private readonly accountResolveCache = new Map<
     string,
-    { data: { accountNumber: string; accountName: string; bankId: number }; expiresAt: number }
+    { data: { accountNumber: string; accountName: string; bankId: string }; expiresAt: number }
   >();
   private readonly accountResolveCacheTtlMs = 10 * 60 * 1000;
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly achievementsService: AchievementsService,
+    private readonly korapayService: KorapayService,
   ) {}
 
   async findOrCreateFromSupabase(user: { id: string; email: string }) {
@@ -187,18 +168,11 @@ export class ProfileService {
     }
 
     try {
-      const payload = await this.callPaystack<PaystackBankListResponse>(
-        'https://api.paystack.co/bank?country=nigeria&use_cursor=false&perPage=100',
-      );
-
-      if (!payload.status || !payload.data) {
-        throw new BadRequestException(payload.message || 'Failed to fetch banks');
-      }
+      const payload = await this.korapayService.listNigerianBanks();
 
       const banks = payload.data
-        .filter((bank) => bank.active)
-        .map((bank) => ({
-          id: bank.id,
+        .map((bank, index) => ({
+          id: index + 1,
           name: bank.name,
           code: bank.code,
         }))
@@ -238,23 +212,15 @@ export class ProfileService {
       return cached.data;
     }
 
-    const query = new URLSearchParams({
-      account_number: normalizedAccountNumber,
-      bank_code: normalizedBankCode,
-    });
-
-    const payload = await this.callPaystack<PaystackResolveAccountResponse>(
-      `https://api.paystack.co/bank/resolve?${query.toString()}`,
+    const payload = await this.korapayService.resolveNigerianBankAccount(
+      normalizedBankCode,
+      normalizedAccountNumber,
     );
-
-    if (!payload.status || !payload.data) {
-      throw new BadRequestException(payload.message || 'Failed to resolve account');
-    }
 
     const resolved = {
       accountNumber: payload.data.account_number,
       accountName: payload.data.account_name,
-      bankId: payload.data.bank_id,
+      bankId: payload.data.bank_code,
     };
 
     this.accountResolveCache.set(cacheKey, {
@@ -584,41 +550,4 @@ export class ProfileService {
       .filter((entry): entry is PublicSocial => entry !== null);
   }
 
-  private async callPaystack<T>(url: string): Promise<T> {
-    const paystackSecret = process.env.PAYSTACK_SECRET_KEY;
-    if (!paystackSecret) {
-      throw new BadRequestException('PAYSTACK_SECRET_KEY is missing');
-    }
-
-    const response = await fetch(url, {
-      headers: {
-        Authorization: `Bearer ${paystackSecret}`,
-      },
-      cache: 'no-store',
-    });
-
-    if (!response.ok) {
-      let detail = '';
-      try {
-        const payload = (await response.json()) as { message?: string };
-        if (payload?.message) {
-          detail = payload.message;
-        }
-      } catch {
-        // no-op
-      }
-
-      if (response.status === 429) {
-        throw new BadRequestException(
-          detail || 'Paystack rate limit reached. Please wait a few seconds and try again.',
-        );
-      }
-
-      throw new BadRequestException(
-        detail ? `${detail} (${response.status})` : `Paystack request failed (${response.status})`,
-      );
-    }
-
-    return (await response.json()) as T;
-  }
 }
