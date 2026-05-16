@@ -324,25 +324,10 @@ const readyToGoStepsCompleted = useMemo(() => {
         setOwnedError(null);
         setListingsError(null);
 
-        try {
-          setIsLoadingBanks(true);
+        if (mounted) {
+          setIsLoadingBanks(false);
           setBanksError(null);
-          const banks = await fetchNigerianBanks(session.access_token);
-          if (mounted) {
-            setNigerianBanks(banks);
-          }
-        } catch (banksLoadError) {
-          if (mounted) {
-            setBanksError(
-              banksLoadError instanceof Error
-                ? banksLoadError.message
-                : "Failed to load banks. Please retry.",
-            );
-          }
-        } finally {
-          if (mounted) {
-            setIsLoadingBanks(false);
-          }
+          setNigerianBanks([]);
         }
       } catch (loadError) {
         const message =
@@ -419,22 +404,9 @@ const readyToGoStepsCompleted = useMemo(() => {
   }, [withdrawalActionSuccess]);
 
   const reloadBanks = async () => {
-    setBanksError(null);
-    setIsLoadingBanks(true);
-    try {
-      const supabase = getSupabaseClient();
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-      const banks = await fetchNigerianBanks(session?.access_token);
-      setNigerianBanks(banks);
-    } catch (banksLoadError) {
-      setBanksError(
-        banksLoadError instanceof Error ? banksLoadError.message : "Failed to load banks. Please retry.",
-      );
-    } finally {
-      setIsLoadingBanks(false);
-    }
+    setIsLoadingBanks(false);
+    setBanksError("Bank setup is temporarily disabled.");
+    setNigerianBanks([]);
   };
 
   useEffect(() => {
@@ -1624,53 +1596,9 @@ const readyToGoStepsCompleted = useMemo(() => {
 
             <article className="space-y-3 rounded-xl border border-white/10 bg-white/5 p-4">
               <h3 className="text-sm font-medium text-foreground">Withdrawal Readiness</h3>
-
-              {isPayoutReadinessLoading ? (
-                <p className="text-sm text-muted-foreground">Checking payout readiness...</p>
-              ) : null}
-
-              {payoutReadinessError ? <p className="text-sm text-red-300">{payoutReadinessError}</p> : null}
-
-              {!isPayoutReadinessLoading && !payoutReadinessError && payoutReadiness ? (
-                <div className="space-y-3">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span
-                      className={`inline-flex rounded-full px-2.5 py-1 text-xs ${
-                        payoutReadiness.isReady
-                          ? "bg-emerald-400/15 text-emerald-300"
-                          : "bg-amber-400/15 text-amber-300"
-                      }`}
-                    >
-                      {payoutReadiness.isReady ? "Ready for withdrawal" : "Action required"}
-                    </span>
-                    {payoutReadiness.updatedAt ? (
-                      <span className="text-xs text-muted-foreground">
-                        Updated: {new Date(payoutReadiness.updatedAt).toLocaleString()}
-                      </span>
-                    ) : null}
-                  </div>
-
-                  <p className="text-sm text-muted-foreground">{payoutReadiness.message}</p>
-
-                  {payoutReadiness.missingFields.length > 0 ? (
-                    <ul className="list-inside list-disc space-y-1 text-xs text-muted-foreground">
-                      {payoutReadiness.missingFields.map((field) => (
-                        <li key={field}>{field}</li>
-                      ))}
-                    </ul>
-                  ) : null}
-
-                  {!payoutReadiness.isReady ? (
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab("settings")}
-                      className="rounded-xl bg-primary px-3 py-2 text-xs font-medium text-primary-foreground hover:brightness-110"
-                    >
-                      Complete Payout Setup
-                    </button>
-                  ) : null}
-                </div>
-              ) : null}
+              <p className="text-sm text-muted-foreground">
+                Payout readiness checks are currently disabled.
+              </p>
             </article>
 
             <article className="space-y-3 rounded-xl border border-white/10 bg-white/5 p-4">
@@ -1880,107 +1808,11 @@ const readyToGoStepsCompleted = useMemo(() => {
             <article className="space-y-3 rounded-xl border border-white/10 bg-white/5 p-4">
               <h3 className="text-sm font-medium text-foreground">Payout Details</h3>
               <p className="text-xs text-muted-foreground">
-                Add where your seller payouts should go when wallet withdrawals are enabled.
+                Bank setup is temporarily disabled while we roll out a new payout flow.
               </p>
-
-              <div className="grid gap-3 sm:grid-cols-2">
-                <label className="space-y-1">
-                  <span className="text-xs text-muted-foreground">Bank Name</span>
-                  <select
-                    value={payoutBankCode}
-                    onChange={(event) => {
-                      const selectedCode = event.target.value;
-                      const selectedBank = nigerianBanks.find((item) => item.code === selectedCode);
-                      setPayoutBankCode(selectedCode);
-                      setPayoutBankName(selectedBank?.name || "");
-                      setPayoutAccountName("");
-                      setLastResolvedKey(null);
-                      setResolveError(null);
-                      setResolveSuccess(null);
-                    }}
-                    disabled={isLoadingBanks}
-                    className="w-full rounded-xl border border-white/15 bg-background/60 px-3 py-2 text-sm text-foreground outline-none focus:border-blue-300/50 disabled:opacity-70"
-                  >
-                    <option value="">
-                      {isLoadingBanks ? "Loading banks..." : "Select bank"}
-                    </option>
-                    {nigerianBanks.map((bank) => (
-                      <option key={bank.code} value={bank.code}>
-                        {bank.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-
-                <label className="space-y-1">
-                  <span className="text-xs text-muted-foreground">Account Number</span>
-                  <input
-                    value={payoutAccountNumber}
-                    onChange={(event) => {
-                      const digitsOnly = event.target.value.replace(/\D/g, "").slice(0, 10);
-                      setPayoutAccountNumber(digitsOnly);
-                      setPayoutAccountName("");
-                      setLastResolvedKey(null);
-                      setResolveError(null);
-                      setResolveSuccess(null);
-                    }}
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    autoComplete="off"
-                    spellCheck={false}
-                    placeholder="0123456789"
-                    className="w-full rounded-xl border border-white/15 bg-background/60 px-3 py-2 text-sm text-foreground outline-none focus:border-blue-300/50"
-                  />
-                </label>
-              </div>
-
-              {banksError ? (
-                <div className="flex flex-wrap items-center gap-2">
-                  <p className="text-xs text-red-300">{banksError}</p>
-                  <button
-                    type="button"
-                    onClick={reloadBanks}
-                    disabled={isLoadingBanks}
-                    className="rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 text-xs text-foreground hover:bg-white/10 disabled:opacity-60"
-                  >
-                    {isLoadingBanks ? "Retrying..." : "Retry bank list"}
-                  </button>
-                </div>
-              ) : null}
-
-              <label className="block space-y-1">
-                <span className="text-xs text-muted-foreground">Account Name</span>
-                <input
-                  value={payoutAccountName}
-                  readOnly
-                  placeholder="Account name will auto-fill after verification"
-                  className="w-full rounded-xl border border-white/15 bg-background/60 px-3 py-2 text-sm text-foreground outline-none"
-                />
-              </label>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleSavePayoutSettings}
-                  disabled={isSavingPayout || payoutAccountName.trim().length === 0}
-                  className="rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-70"
-                >
-                  {isSavingPayout ? "Saving..." : "Save Payout Details"}
-                </button>
-                {profile?.payoutUpdatedAt ? (
-                  <p className="text-xs text-muted-foreground">
-                    Last updated: {new Date(profile.payoutUpdatedAt).toLocaleString()}
-                  </p>
-                ) : null}
-              </div>
-
-              {isResolvingAccount ? (
-                <p className="text-xs text-muted-foreground">Verifying account details...</p>
-              ) : null}
-              {resolveSuccess ? <p className="text-xs text-emerald-300">{resolveSuccess}</p> : null}
-              {resolveError ? <p className="text-xs text-red-300">{resolveError}</p> : null}
-              {payoutSaveSuccess ? <p className="text-xs text-emerald-300">{payoutSaveSuccess}</p> : null}
-              {payoutSaveError ? <p className="text-xs text-red-300">{payoutSaveError}</p> : null}
+              <p className="rounded-lg border border-amber-300/25 bg-amber-400/10 px-3 py-2 text-xs text-amber-200">
+                Withdrawal requests remain available. Bank destination setup is paused and will return in a later update.
+              </p>
             </article>
 
             <article className="space-y-3 rounded-xl border border-red-500/25 bg-red-500/8 p-4">
