@@ -1,4 +1,5 @@
 import { Body, Controller, Get, Param, Post, Req, UseGuards } from '@nestjs/common';
+import { Public } from '../auth/decorators/public.decorator';
 import { PayoutReadyGuard } from '../common/guards/payout-ready.guard';
 import type { Request } from 'express';
 import { CompleteProfileDto } from './dto/complete-profile.dto';
@@ -37,11 +38,13 @@ export class ProfileController {
     return this.profileService.updatePayoutSettings(req.profile!.id, dto);
   }
 
+  @Public()
   @Get('payout-settings/banks')
   getPayoutBanks() {
     return this.profileService.getNigerianBanks();
   }
 
+  @Public()
   @Post('payout-settings/resolve-account')
   resolvePayoutAccount(@Body() dto: ResolvePayoutAccountDto) {
     return this.profileService.resolveNigerianAccount(dto.bankCode, dto.accountNumber);
