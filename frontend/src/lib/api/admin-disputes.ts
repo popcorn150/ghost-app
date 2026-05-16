@@ -296,60 +296,12 @@ export async function executeAdminWithdrawal(adminApiKey: string, withdrawalId: 
   return (await response.json()) as {
     withdrawalId: string;
     status: "PROCESSING";
-    provider: "PAYSTACK";
+    provider: "KORAPAY";
     reference: string;
-    recipientCode: string;
+    recipientCode: string | null;
     transferCode: string | null;
     providerReference: string;
     providerStatus: string | null;
-  };
-}
-
-export async function finalizeAdminWithdrawalOtp(
-  adminApiKey: string,
-  withdrawalId: string,
-  otp: string,
-) {
-  const baseUrl = apiBaseUrl();
-  const response = await fetch(`${baseUrl}/admin/wallet/withdrawals/${withdrawalId}/finalize-otp`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...withAdminHeaders(adminApiKey),
-    },
-    body: JSON.stringify({ otp }),
-  });
-
-  if (!response.ok) {
-    throw new Error(await parseError(response, `Failed to finalize payout OTP (${response.status})`));
-  }
-
-  return (await response.json()) as {
-    withdrawalId: string;
-    status: "PROCESSING" | "SUCCEEDED" | "FAILED";
-    reference: string;
-    providerStatus: string | null;
-    message?: string;
-  };
-}
-
-export async function resendAdminWithdrawalOtp(adminApiKey: string, withdrawalId: string) {
-  const baseUrl = apiBaseUrl();
-  const response = await fetch(`${baseUrl}/admin/wallet/withdrawals/${withdrawalId}/resend-otp`, {
-    method: "POST",
-    headers: withAdminHeaders(adminApiKey),
-  });
-
-  if (!response.ok) {
-    throw new Error(await parseError(response, `Failed to resend payout OTP (${response.status})`));
-  }
-
-  return (await response.json()) as {
-    withdrawalId: string;
-    status: "PROCESSING" | "SUCCEEDED" | "FAILED";
-    reference: string;
-    providerStatus: string | null;
-    message?: string;
   };
 }
 

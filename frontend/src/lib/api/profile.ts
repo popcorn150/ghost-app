@@ -243,7 +243,7 @@ export async function resolveNigerianAccount(
   return (await response.json()) as {
     accountNumber: string;
     accountName: string;
-    bankId: number;
+    bankId: string;
   };
 }
 

@@ -7,8 +7,6 @@ import {
   fetchAdminPlatformFeeLedger,
   fetchAdminUsers,
   executeAdminWithdrawal,
-  finalizeAdminWithdrawalOtp,
-  resendAdminWithdrawalOtp,
   fetchAdminAuditLogs,
   fetchAdminDisputes,
   fetchAdminWithdrawals,
@@ -68,8 +66,6 @@ function withdrawalLogTitle(log: AdminAuditLogItem) {
       return "Payout execution started";
     case "WITHDRAWAL_EXECUTION_FAILED":
       return "Payout execution failed";
-    case "WITHDRAWAL_OTP_RESENT":
-      return "Payout OTP resent";
     case "WITHDRAWAL_SETTLED":
       return "Payout settled";
     case "WITHDRAWAL_FAILED":
@@ -112,12 +108,6 @@ export default function AdminPage() {
   const [loadingDeletedUsers, setLoadingDeletedUsers] = useState(false);
   const [actionBusyId, setActionBusyId] = useState<string | null>(null);
   const [actionBusyWithdrawalId, setActionBusyWithdrawalId] = useState<string | null>(null);
-  const [isOtpModalOpen, setIsOtpModalOpen] = useState(false);
-  const [otpWithdrawalId, setOtpWithdrawalId] = useState<string | null>(null);
-  const [otpValue, setOtpValue] = useState("");
-  const [isFinalizingOtp, setIsFinalizingOtp] = useState(false);
-  const [resendingOtpWithdrawalId, setResendingOtpWithdrawalId] = useState<string | null>(null);
-  const [otpResentAt, setOtpResentAt] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [actionNote, setActionNote] = useState<Record<string, string>>({});
   const [withdrawalsView, setWithdrawalsView] = useState<"active" | "history">("active");
@@ -357,95 +347,12 @@ export default function AdminPage() {
     setError(null);
 
     try {
-      const result = await executeAdminWithdrawal(adminApiKey.trim(), withdrawalId);
-      if (result.providerStatus?.toLowerCase() === "otp") {
-        setOtpWithdrawalId(withdrawalId);
-        setOtpValue("");
-        setIsOtpModalOpen(true);
-      }
+      await executeAdminWithdrawal(adminApiKey.trim(), withdrawalId);
       await loadAdminData(adminApiKey.trim());
     } catch (actionError) {
       setError(actionError instanceof Error ? actionError.message : "Failed to execute payout.");
     } finally {
       setActionBusyWithdrawalId(null);
-    }
-  };
-
-  const openOtpModal = (withdrawalId: string) => {
-    setOtpWithdrawalId(withdrawalId);
-    setOtpValue("");
-    setOtpResentAt(null);
-    setIsOtpModalOpen(true);
-  };
-
-  const closeOtpModal = () => {
-    if (isFinalizingOtp) {
-      return;
-    }
-    setIsOtpModalOpen(false);
-    setOtpWithdrawalId(null);
-    setOtpValue("");
-    setOtpResentAt(null);
-  };
-
-  const handleFinalizeOtp = async () => {
-    if (!otpWithdrawalId) {
-      return;
-    }
-
-    if (!adminApiKey.trim()) {
-      setError("Admin API key is required.");
-      return;
-    }
-
-    const trimmedOtp = otpValue.trim();
-    if (!trimmedOtp) {
-      setError("OTP is required.");
-      return;
-    }
-
-    setIsFinalizingOtp(true);
-    setError(null);
-    try {
-      await finalizeAdminWithdrawalOtp(adminApiKey.trim(), otpWithdrawalId, trimmedOtp);
-      setIsOtpModalOpen(false);
-      setOtpWithdrawalId(null);
-      setOtpValue("");
-      await loadAdminData(adminApiKey.trim());
-    } catch (otpError) {
-      setError(otpError instanceof Error ? otpError.message : "Failed to finalize payout OTP.");
-    } finally {
-      setIsFinalizingOtp(false);
-    }
-  };
-
-  const handleResendOtp = async (withdrawalId?: string) => {
-    const targetWithdrawalId = withdrawalId ?? otpWithdrawalId;
-    if (!targetWithdrawalId) {
-      return;
-    }
-
-    if (!adminApiKey.trim()) {
-      setError("Admin API key is required.");
-      return;
-    }
-
-    setResendingOtpWithdrawalId(targetWithdrawalId);
-    setError(null);
-    try {
-      const result = await resendAdminWithdrawalOtp(adminApiKey.trim(), targetWithdrawalId);
-      setOtpResentAt(new Date().toISOString());
-      if (result.status === "SUCCEEDED" || result.status === "FAILED") {
-        setIsOtpModalOpen(false);
-        setOtpWithdrawalId(null);
-        setOtpValue("");
-        setOtpResentAt(null);
-      }
-      await loadAdminData(adminApiKey.trim());
-    } catch (otpError) {
-      setError(otpError instanceof Error ? otpError.message : "Failed to resend payout OTP.");
-    } finally {
-      setResendingOtpWithdrawalId(null);
     }
   };
 
@@ -787,13 +694,6 @@ export default function AdminPage() {
                             <p className="text-xs text-muted-foreground">
                               Status: {withdrawal.status} • Ref: {withdrawal.reference}
                             </p>
-                            {withdrawal.status === "PROCESSING" ? (
-                              <p className="mt-1">
-                                <span className="inline-flex rounded-full border border-amber-400/45 bg-amber-500/15 px-2 py-0.5 text-[10px] font-medium tracking-wide text-amber-100 uppercase">
-                                  OTP Required
-                                </span>
-                              </p>
-                            ) : null}
                             {withdrawal.processedAt ? (
                               <p className="text-xs text-muted-foreground">
                                 Processed: {new Date(withdrawal.processedAt).toLocaleString()}
@@ -814,26 +714,6 @@ export default function AdminPage() {
                                 >
                                   {actionBusyWithdrawalId === withdrawal.id ? "Executing..." : "Execute Payout"}
                                 </button>
-                              ) : null}
-                              {withdrawal.status === "PROCESSING" ? (
-                                <>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleResendOtp(withdrawal.id)}
-                                    disabled={resendingOtpWithdrawalId === withdrawal.id}
-                                    className="rounded-lg border border-white/20 bg-white/5 px-3 py-2 text-xs font-medium text-foreground hover:bg-white/10 disabled:opacity-60"
-                                  >
-                                    {resendingOtpWithdrawalId === withdrawal.id ? "Resending..." : "Resend OTP"}
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => openOtpModal(withdrawal.id)}
-                                    disabled={isFinalizingOtp}
-                                    className="rounded-lg border border-amber-400/40 bg-amber-500/15 px-3 py-2 text-xs font-medium text-amber-100 hover:bg-amber-500/25 disabled:opacity-60"
-                                  >
-                                    Submit OTP
-                                  </button>
-                                </>
                               ) : null}
                             </div>
                           ) : null}
@@ -1165,68 +1045,6 @@ export default function AdminPage() {
         ) : null}
 
         {error ? <p className="text-sm text-red-300">{error}</p> : null}
-        {isOtpModalOpen ? (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4">
-            <button
-              type="button"
-              onClick={closeOtpModal}
-              className="absolute inset-0 h-full w-full cursor-default"
-              aria-label="Close payout OTP modal"
-            />
-            <section className="relative w-full max-w-md rounded-2xl border border-white/10 bg-card/95 p-5 shadow-2xl shadow-black/40">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="text-lg font-semibold text-foreground">Finalize Payout OTP</h2>
-                <span className="inline-flex rounded-full border border-amber-400/45 bg-amber-500/15 px-2 py-0.5 text-[10px] font-medium tracking-wide text-amber-100 uppercase">
-                  OTP Required
-                </span>
-              </div>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Enter the Paystack transfer OTP to complete this payout.
-              </p>
-              {otpResentAt ? (
-                <p className="mt-1 text-xs text-muted-foreground">
-                  OTP resent {new Date(otpResentAt).toLocaleTimeString()}.
-                </p>
-              ) : null}
-              <div className="mt-4 space-y-2">
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  value={otpValue}
-                  onChange={(event) => setOtpValue(event.target.value)}
-                  placeholder="Enter OTP"
-                  className="w-full rounded-xl border border-white/15 bg-background/60 px-3 py-2 text-sm text-foreground outline-none focus:border-amber-300/50"
-                />
-              </div>
-              <div className="mt-4 flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => handleResendOtp()}
-                  disabled={isFinalizingOtp || resendingOtpWithdrawalId === otpWithdrawalId}
-                  className="inline-flex flex-1 items-center justify-center rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-xs text-foreground hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  {resendingOtpWithdrawalId === otpWithdrawalId ? "Resending..." : "Resend OTP"}
-                </button>
-                <button
-                  type="button"
-                  onClick={closeOtpModal}
-                  disabled={isFinalizingOtp || resendingOtpWithdrawalId === otpWithdrawalId}
-                  className="inline-flex flex-1 items-center justify-center rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-xs text-foreground hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={handleFinalizeOtp}
-                  disabled={isFinalizingOtp || resendingOtpWithdrawalId === otpWithdrawalId}
-                  className="inline-flex flex-1 items-center justify-center rounded-xl bg-amber-500/90 px-4 py-2 text-xs font-semibold text-black hover:bg-amber-500 disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  {isFinalizingOtp ? "Submitting..." : "Submit OTP"}
-                </button>
-              </div>
-            </section>
-          </div>
-        ) : null}
       </section>
     </main>
   );
