@@ -361,3 +361,14 @@ Implement the Korapay migration in two production releases:
 - Release 2: payout migration and Paystack code removal
 
 That is the lowest-risk path for Ghost.
+
+## Current Implementation Status
+
+As of May 15, 2026, Ghost has started the Korapay migration on the wallet side first:
+
+- `ProfileService` bank list and bank-account resolution now use Korapay
+- `WalletService.executeWithdrawalPayout(...)` now initiates payouts with Korapay
+- payout webhook endpoint added at `POST /wallet/webhook/korapay`
+- payout reconciliation now queries Korapay transaction status
+
+Checkout and pay-in webhooks are still on the existing provider path and should be migrated separately.
