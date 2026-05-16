@@ -34,7 +34,7 @@ const gameVisuals = [
   },
   {
     title: "Fortnite",
-    image: "/fortnite-key-art.jpg",
+    image: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRiisG8gPH8jAWxrw4M2H2WSYQFTtQNOC7d2Q&s",
   },
   {
     title: "eFootball / PES",
