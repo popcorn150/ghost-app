@@ -164,7 +164,7 @@ export class KorapayService {
     const response = await fetch(`${this.baseUrl}${path}`, {
       method: options.method,
       headers: {
-        Authorization: `Bearer ${this.secretKey}`,
+        Authorization: this.secretKey,
         ...(options.body ? { 'Content-Type': 'application/json' } : {}),
       },
       ...(options.body ? { body: JSON.stringify(options.body) } : {}),
