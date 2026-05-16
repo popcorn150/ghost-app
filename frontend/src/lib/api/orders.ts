@@ -3,7 +3,7 @@ export type InitializeOrderResponse = {
   status: "PENDING_PAYMENT";
   orderId: string;
   payment: {
-    provider: "PAYSTACK";
+    provider: "KORAPAY";
     reference: string;
     authorizationUrl: string;
     accessCode: string;
