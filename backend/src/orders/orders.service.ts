@@ -432,7 +432,8 @@ export class OrdersService {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        amount: params.amount,
+        // Ghost stores prices in kobo; Korapay checkout expects NGN major units.
+        amount: Number((params.amount / 100).toFixed(2)),
         currency: 'NGN',
         reference: params.reference,
         redirect_url: callbackUrl,
