@@ -404,9 +404,26 @@ export class OrdersService {
       throw new BadRequestException('KORAPAY_SECRET_KEY is missing');
     }
 
-    const callbackUrl =
-      process.env.KORAPAY_CALLBACK_URL ||
-      `${(process.env.FRONTEND_BASE_URL || '').replace(/\/+$/, '')}/payment/complete`;
+    const callbackBase = process.env.KORAPAY_CALLBACK_URL || process.env.FRONTEND_BASE_URL;
+    if (!callbackBase) {
+      throw new BadRequestException(
+        'KORAPAY_CALLBACK_URL (or FRONTEND_BASE_URL) is required for checkout redirect',
+      );
+    }
+    const callbackUrl = this.normalizeAbsoluteUrl(
+      callbackBase.includes('/payment/complete') ? callbackBase : `${callbackBase}/payment/complete`,
+      'KORAPAY_CALLBACK_URL',
+    );
+
+    const webhookEnv = process.env.KORAPAY_CHECKOUT_WEBHOOK_URL || process.env.BACKEND_BASE_URL;
+    const notificationUrl = webhookEnv
+      ? this.normalizeAbsoluteUrl(
+          webhookEnv.includes('/orders/webhook/korapay')
+            ? webhookEnv
+            : `${webhookEnv}/orders/webhook/korapay`,
+          'KORAPAY_CHECKOUT_WEBHOOK_URL',
+        )
+      : undefined;
 
     const response = await fetch('https://api.korapay.com/merchant/api/v1/charges/initialize', {
       method: 'POST',
@@ -419,9 +436,7 @@ export class OrdersService {
         currency: 'NGN',
         reference: params.reference,
         redirect_url: callbackUrl,
-        notification_url:
-          process.env.KORAPAY_CHECKOUT_WEBHOOK_URL ||
-          `${(process.env.BACKEND_BASE_URL || '').replace(/\/+$/, '')}/orders/webhook/korapay`,
+        ...(notificationUrl ? { notification_url: notificationUrl } : {}),
         customer: {
           email: params.email,
         },
@@ -456,6 +471,14 @@ export class OrdersService {
     }
 
     return checkoutUrl;
+  }
+
+  private normalizeAbsoluteUrl(value: string, fieldName: string) {
+    const trimmed = value.trim().replace(/\/+$/, '');
+    if (!/^https?:\/\//i.test(trimmed)) {
+      throw new BadRequestException(`${fieldName} must be an absolute URL (https://...)`);
+    }
+    return trimmed;
   }
 
   private async readProviderErrorMessage(response: Response, fallback: string) {
