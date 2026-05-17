@@ -415,17 +415,24 @@ export class OrdersService {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        email: params.email,
-        amount: Number((params.amount / 100).toFixed(2)),
+        amount: params.amount,
         currency: 'NGN',
         reference: params.reference,
         redirect_url: callbackUrl,
+        notification_url:
+          process.env.KORAPAY_CHECKOUT_WEBHOOK_URL ||
+          `${(process.env.BACKEND_BASE_URL || '').replace(/\/+$/, '')}/orders/webhook/korapay`,
+        customer: {
+          email: params.email,
+        },
         metadata: params.metadata,
       }),
     });
 
     if (!response.ok) {
-      throw new BadRequestException('Failed to initialize Korapay checkout');
+      throw new BadRequestException(
+        await this.readProviderErrorMessage(response, 'Failed to initialize Korapay checkout'),
+      );
     }
 
     const payload = (await response.json()) as {
@@ -449,6 +456,42 @@ export class OrdersService {
     }
 
     return checkoutUrl;
+  }
+
+  private async readProviderErrorMessage(response: Response, fallback: string) {
+    try {
+      const payload = (await response.json()) as {
+        message?: string;
+        error?: string;
+        errors?: Array<{ message?: string }>;
+      };
+
+      if (typeof payload.message === 'string' && payload.message.trim().length > 0) {
+        return payload.message;
+      }
+      if (typeof payload.error === 'string' && payload.error.trim().length > 0) {
+        return payload.error;
+      }
+      const nested = payload.errors?.find(
+        (item) => typeof item.message === 'string' && item.message.trim().length > 0,
+      )?.message;
+      if (nested) {
+        return nested;
+      }
+    } catch {
+      // fall through
+    }
+
+    try {
+      const text = await response.text();
+      if (text.trim().length > 0) {
+        return text;
+      }
+    } catch {
+      // ignore
+    }
+
+    return fallback;
   }
 
   private extractOrderIdFromReference(reference?: string) {
