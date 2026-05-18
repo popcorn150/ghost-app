@@ -317,6 +317,16 @@ export class WalletService {
         throw new NotFoundException('Profile not found');
       }
 
+      if (
+        !profileDetails.payoutBankName?.trim() ||
+        !profileDetails.payoutAccountNumber?.trim() ||
+        !profileDetails.payoutAccountName?.trim()
+      ) {
+        throw new BadRequestException(
+          'Payout details are required before requesting a withdrawal.',
+        );
+      }
+
       const existingRequest = await tx.withdrawalRequest.findFirst({
         where: {
           profileId,
@@ -395,10 +405,10 @@ export class WalletService {
           profileId,
           amount,
           reference,
-          bankNameSnapshot: profileDetails.payoutBankName || 'N/A',
-          bankCodeSnapshot: profileDetails.payoutBankCode || 'N/A',
-          accountNumberSnapshot: profileDetails.payoutAccountNumber || 'N/A',
-          accountNameSnapshot: profileDetails.payoutAccountName || 'N/A',
+          bankNameSnapshot: profileDetails.payoutBankName,
+          bankCodeSnapshot: profileDetails.payoutBankCode || 'MANUAL',
+          accountNumberSnapshot: profileDetails.payoutAccountNumber,
+          accountNameSnapshot: profileDetails.payoutAccountName,
         },
       });
 
