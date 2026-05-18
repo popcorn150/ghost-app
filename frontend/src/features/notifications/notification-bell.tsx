@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { FaBars, FaSignOutAlt } from "react-icons/fa";
+import { toast } from "sonner";
 import {
   fetchNotifications,
   fetchUnreadNotificationCount,
@@ -125,6 +126,12 @@ export function NotificationBell() {
       window.clearInterval(poll);
     };
   }, [isOpen, accessToken]);
+
+  useEffect(() => {
+    if (error) {
+      toast.error(error);
+    }
+  }, [error]);
 
   const hasUnread = unreadCount > 0;
 

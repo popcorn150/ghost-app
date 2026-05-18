@@ -53,13 +53,10 @@ import {
 } from "@/lib/api/wallet";
 import {
   deleteMyAccount,
-  fetchNigerianBanks,
   fetchMyProfile,
   fetchPayoutReadiness,
-  type NigerianBank,
   type PayoutReadiness,
   type ProfileMe,
-  resolveNigerianAccount,
   updateMyPayoutSettings,
   updateMyProfileSettings,
 } from "@/lib/api/profile";
@@ -217,20 +214,13 @@ export default function DashboardPage() {
   const [pendingDeleteListingId, setPendingDeleteListingId] = useState<string | null>(null);
 
   const [themePreference, setThemePreference] = useState<ThemePreference>("ghost-dark");
-  const [nigerianBanks, setNigerianBanks] = useState<NigerianBank[]>([]);
-  const [isLoadingBanks, setIsLoadingBanks] = useState(true);
-  const [banksError, setBanksError] = useState<string | null>(null);
   const [payoutBankName, setPayoutBankName] = useState("");
   const [payoutBankCode, setPayoutBankCode] = useState("");
   const [payoutAccountNumber, setPayoutAccountNumber] = useState("");
   const [payoutAccountName, setPayoutAccountName] = useState("");
-  const [resolveError, setResolveError] = useState<string | null>(null);
-  const [resolveSuccess, setResolveSuccess] = useState<string | null>(null);
-  const [isResolvingAccount, setIsResolvingAccount] = useState(false);
   const [payoutSaveError, setPayoutSaveError] = useState<string | null>(null);
   const [payoutSaveSuccess, setPayoutSaveSuccess] = useState<string | null>(null);
   const [isSavingPayout, setIsSavingPayout] = useState(false);
-  const [lastResolvedKey, setLastResolvedKey] = useState<string | null>(null);
   const avatarInputRef = useRef<HTMLInputElement | null>(null);
 
 const router = useRouter();
@@ -245,10 +235,6 @@ const readyToGoStepsCompleted = useMemo(() => {
   if (profile.avatarUrl) steps += 1;
   if (profile.bio) steps += 1;
   if (profile.socials && profile.socials.length > 0) steps += 1;
-  if (profile.payoutBankName) steps += 1;
-  if (profile.payoutBankCode) steps += 1;
-  if (profile.payoutAccountNumber) steps += 1;
-  if (profile.payoutAccountName) steps += 1;
   if (sellerAccounts.length > 0) steps += 1;
   if (profile.status === "ACTIVE") steps += 1;
 
@@ -304,13 +290,6 @@ const readyToGoStepsCompleted = useMemo(() => {
         setPayoutBankCode(me.payoutBankCode || "");
         setPayoutAccountNumber(me.payoutAccountNumber || "");
         setPayoutAccountName(me.payoutAccountName || "");
-        // Prevent auto-resolving (and success alert) on initial dashboard load
-        // when payout details are already saved.
-        if (me.payoutBankCode && me.payoutAccountNumber) {
-          setLastResolvedKey(`${me.payoutBankCode}:${me.payoutAccountNumber}`);
-        } else {
-          setLastResolvedKey(null);
-        }
         setPayoutReadiness(readiness);
         setPayoutReadinessError(null);
         setWalletSnapshot(wallet);
@@ -324,11 +303,6 @@ const readyToGoStepsCompleted = useMemo(() => {
         setOwnedError(null);
         setListingsError(null);
 
-        if (mounted) {
-          setIsLoadingBanks(false);
-          setBanksError(null);
-          setNigerianBanks([]);
-        }
       } catch (loadError) {
         const message =
           loadError instanceof Error ? loadError.message : "Failed to verify backend auth.";
@@ -338,7 +312,6 @@ const readyToGoStepsCompleted = useMemo(() => {
           setListingsError(message);
           setPayoutReadinessError(message);
           setWalletError(message);
-          setIsLoadingBanks(false);
         }
       } finally {
         if (mounted) {
@@ -383,12 +356,6 @@ const readyToGoStepsCompleted = useMemo(() => {
     if (payoutSaveSuccess) toast.success(payoutSaveSuccess);
   }, [payoutSaveSuccess]);
   useEffect(() => {
-    if (resolveError) toast.error(resolveError);
-  }, [resolveError]);
-  useEffect(() => {
-    if (resolveSuccess) toast.success(resolveSuccess);
-  }, [resolveSuccess]);
-  useEffect(() => {
     if (withdrawalActionError) {
       toast.error("Withdrawal request failed", {
         description: withdrawalActionError,
@@ -402,12 +369,6 @@ const readyToGoStepsCompleted = useMemo(() => {
       });
     }
   }, [withdrawalActionSuccess]);
-
-  const reloadBanks = async () => {
-    setIsLoadingBanks(false);
-    setBanksError("Bank setup is temporarily disabled.");
-    setNigerianBanks([]);
-  };
 
   useEffect(() => {
     let mounted = true;
@@ -441,7 +402,7 @@ const readyToGoStepsCompleted = useMemo(() => {
       mounted = false;
       window.clearInterval(intervalId);
     };
-  }, [payoutAccountNumber, payoutBankCode]);
+  }, []);
 
   useEffect(() => {
     if (!avatarFile) {
@@ -761,10 +722,24 @@ const readyToGoStepsCompleted = useMemo(() => {
   const handleSavePayoutSettings = async () => {
     setPayoutSaveError(null);
     setPayoutSaveSuccess(null);
-    setResolveError(null);
     setIsSavingPayout(true);
 
     try {
+      const bankName = payoutBankName.trim();
+      const bankCode = payoutBankCode.trim();
+      const accountNumber = payoutAccountNumber.trim();
+      const accountName = payoutAccountName.trim();
+
+      if (!bankName) {
+        throw new Error("Bank name is required.");
+      }
+      if (!/^\d{10}$/.test(accountNumber)) {
+        throw new Error("Account number must be exactly 10 digits.");
+      }
+      if (!accountName) {
+        throw new Error("Account name is required.");
+      }
+
       const supabase = getSupabaseClient();
       const {
         data: { session },
@@ -775,10 +750,10 @@ const readyToGoStepsCompleted = useMemo(() => {
       }
 
       const updated = await updateMyPayoutSettings(session.access_token, {
-        bankName: payoutBankName.trim(),
-        bankCode: payoutBankCode.trim(),
-        accountNumber: payoutAccountNumber.trim(),
-        accountName: payoutAccountName.trim(),
+        bankName,
+        bankCode: bankCode || "MANUAL",
+        accountNumber,
+        accountName,
       });
 
       setProfile(updated);
@@ -800,67 +775,6 @@ const readyToGoStepsCompleted = useMemo(() => {
       setIsSavingPayout(false);
     }
   };
-
-  const handleResolveAccount = useCallback(async (bankCodeArg?: string, accountNumberArg?: string) => {
-    setResolveError(null);
-    setResolveSuccess(null);
-    setPayoutSaveError(null);
-
-    try {
-      const bankCode = (bankCodeArg ?? payoutBankCode).trim();
-      const accountNumber = (accountNumberArg ?? payoutAccountNumber).trim();
-
-      if (!bankCode) {
-        throw new Error("Select a bank first.");
-      }
-
-      if (!/^\d{10}$/.test(accountNumber)) {
-        throw new Error("Account number must be exactly 10 digits.");
-      }
-
-      setIsResolvingAccount(true);
-      const supabase = getSupabaseClient();
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-
-      const resolved = await resolveNigerianAccount(session?.access_token, {
-        bankCode,
-        accountNumber,
-      });
-
-      setPayoutAccountName(resolved.accountName);
-      setLastResolvedKey(`${bankCode}:${accountNumber}`);
-      setResolveSuccess("Account verified successfully.");
-    } catch (resolveAccountError) {
-      setResolveError(
-        resolveAccountError instanceof Error
-          ? resolveAccountError.message
-          : "Failed to resolve account details.",
-      );
-    } finally {
-      setIsResolvingAccount(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!payoutBankCode.trim() || !/^\d{10}$/.test(payoutAccountNumber.trim())) {
-      return;
-    }
-
-    const key = `${payoutBankCode.trim()}:${payoutAccountNumber.trim()}`;
-    if (lastResolvedKey === key) {
-      return;
-    }
-
-    const timeoutId = window.setTimeout(() => {
-      handleResolveAccount(payoutBankCode, payoutAccountNumber);
-    }, 700);
-
-    return () => {
-      window.clearTimeout(timeoutId);
-    };
-  }, [handleResolveAccount, lastResolvedKey, payoutAccountNumber, payoutBankCode]);
 
   useEffect(() => {
     if (!profile?.id || readyAchievementItems.length === 0) {
@@ -1808,11 +1722,73 @@ const readyToGoStepsCompleted = useMemo(() => {
             <article className="space-y-3 rounded-xl border border-white/10 bg-white/5 p-4">
               <h3 className="text-sm font-medium text-foreground">Payout Details</h3>
               <p className="text-xs text-muted-foreground">
-                Bank setup is temporarily disabled while we roll out a new payout flow.
+                Enter payout details manually. You can update these details anytime.
               </p>
-              <p className="rounded-lg border border-amber-300/25 bg-amber-400/10 px-3 py-2 text-xs text-amber-200">
-                Withdrawal requests remain available. Bank destination setup is paused and will return in a later update.
-              </p>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="space-y-1">
+                  <span className="text-xs text-muted-foreground">Bank Name</span>
+                  <input
+                    value={payoutBankName}
+                    onChange={(event) => setPayoutBankName(event.target.value)}
+                    placeholder="e.g. Access Bank"
+                    className="w-full rounded-xl border border-white/15 bg-background/60 px-3 py-2 text-sm text-foreground outline-none focus:border-blue-300/50"
+                  />
+                </label>
+
+                <label className="space-y-1">
+                  <span className="text-xs text-muted-foreground">Account Number</span>
+                  <input
+                    value={payoutAccountNumber}
+                    onChange={(event) =>
+                      setPayoutAccountNumber(event.target.value.replace(/\D/g, "").slice(0, 10))
+                    }
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    placeholder="0123456789"
+                    className="w-full rounded-xl border border-white/15 bg-background/60 px-3 py-2 text-sm text-foreground outline-none focus:border-blue-300/50"
+                  />
+                </label>
+
+                <label className="space-y-1">
+                  <span className="text-xs text-muted-foreground">Account Name</span>
+                  <input
+                    value={payoutAccountName}
+                    onChange={(event) => setPayoutAccountName(event.target.value)}
+                    placeholder="Name on bank account"
+                    className="w-full rounded-xl border border-white/15 bg-background/60 px-3 py-2 text-sm text-foreground outline-none focus:border-blue-300/50"
+                  />
+                </label>
+
+                <label className="space-y-1">
+                  <span className="text-xs text-muted-foreground">Bank Code (optional)</span>
+                  <input
+                    value={payoutBankCode}
+                    onChange={(event) => setPayoutBankCode(event.target.value)}
+                    placeholder="Optional internal note"
+                    className="w-full rounded-xl border border-white/15 bg-background/60 px-3 py-2 text-sm text-foreground outline-none focus:border-blue-300/50"
+                  />
+                </label>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleSavePayoutSettings}
+                  disabled={isSavingPayout}
+                  className="rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-70"
+                >
+                  {isSavingPayout ? "Saving..." : "Save Payout Details"}
+                </button>
+                {profile?.payoutUpdatedAt ? (
+                  <p className="text-xs text-muted-foreground">
+                    Last updated: {new Date(profile.payoutUpdatedAt).toLocaleString()}
+                  </p>
+                ) : null}
+              </div>
+
+              {payoutSaveSuccess ? <p className="text-xs text-emerald-300">{payoutSaveSuccess}</p> : null}
+              {payoutSaveError ? <p className="text-xs text-red-300">{payoutSaveError}</p> : null}
             </article>
 
             <article className="space-y-3 rounded-xl border border-red-500/25 bg-red-500/8 p-4">

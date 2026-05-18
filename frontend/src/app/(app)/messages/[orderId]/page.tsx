@@ -231,7 +231,13 @@ export default function OrderMessagesPage() {
           </div>
         ) : null}
 
-        {isLoading ? <p className="text-sm text-muted-foreground">Loading conversation...</p> : null}
+        {isLoading ? (
+          <div className="space-y-2">
+            <div className="ghost-skeleton h-14" />
+            <div className="ghost-skeleton h-14" />
+            <div className="ghost-skeleton h-14" />
+          </div>
+        ) : null}
         {error ? <p className="text-sm text-red-300">{error}</p> : null}
 
         <div className="max-h-[50vh] space-y-2 overflow-y-auto rounded-2xl border border-white/10 bg-background/55 p-3">

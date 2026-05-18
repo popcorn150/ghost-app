@@ -90,7 +90,13 @@ export default function RequestsPage() {
           </label>
         </header>
 
-        {isLoading ? <p className="text-sm text-muted-foreground">Loading requests...</p> : null}
+        {isLoading ? (
+          <div className="space-y-3">
+            <div className="ghost-skeleton h-20" />
+            <div className="ghost-skeleton h-20" />
+            <div className="ghost-skeleton h-20" />
+          </div>
+        ) : null}
         {error ? <p className="text-sm text-red-300">{error}</p> : null}
 
         {!isLoading && !error && sortedRequests.length === 0 ? (

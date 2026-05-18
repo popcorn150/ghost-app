@@ -115,7 +115,10 @@ export default function OnboardingPage() {
         </p>
 
         {isLoadingProfile ? (
-          <p className="mt-8 text-sm text-muted-foreground">Loading your profile...</p>
+          <div className="mt-8 space-y-3">
+            <div className="ghost-skeleton h-12 max-w-md" />
+            <div className="ghost-skeleton h-12 max-w-md" />
+          </div>
         ) : (
           <form onSubmit={onSubmit} className="mt-8 max-w-md space-y-4">
             <div className="space-y-2">

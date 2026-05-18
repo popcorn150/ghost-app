@@ -133,7 +133,13 @@ export default function PublicUserProfilePage() {
           </Link>
         </div>
 
-        {isLoading ? <p className="text-sm text-muted-foreground">Loading profile...</p> : null}
+        {isLoading ? (
+          <div className="space-y-4">
+            <div className="ghost-skeleton h-24" />
+            <div className="ghost-skeleton h-40" />
+            <div className="ghost-skeleton h-56" />
+          </div>
+        ) : null}
         {error ? <p className="text-sm text-red-300">{error}</p> : null}
 
         {!isLoading && !error && profile ? (

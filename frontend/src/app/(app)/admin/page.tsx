@@ -3,6 +3,7 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { FaRedo } from "react-icons/fa";
+import { toast } from "sonner";
 import {
   fetchAdminPlatformFeeLedger,
   fetchAdminUsers,
@@ -356,6 +357,15 @@ export default function AdminPage() {
     }
   };
 
+  const copyText = async (value: string, label: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      toast.success(`${label} copied`);
+    } catch {
+      toast.error(`Failed to copy ${label.toLowerCase()}`);
+    }
+  };
+
   const handleRefreshWithdrawals = async () => {
     if (!adminApiKey.trim()) {
       setError("Admin API key is required.");
@@ -689,6 +699,9 @@ export default function AdminPage() {
                               {(withdrawal.profile.username || withdrawal.profile.email) + " • " + withdrawal.amount} kobo
                             </p>
                             <p className="text-xs text-muted-foreground">
+                              Email: {withdrawal.profile.email}
+                            </p>
+                            <p className="text-xs text-muted-foreground">
                               {withdrawal.bankNameSnapshot} • {withdrawal.accountNumberSnapshot} • {withdrawal.accountNameSnapshot}
                             </p>
                             <p className="text-xs text-muted-foreground">
@@ -705,6 +718,20 @@ export default function AdminPage() {
                           </div>
                           {withdrawalsView === "active" ? (
                             <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => copyText(withdrawal.profile.email, "Email")}
+                                className="rounded-lg border border-white/15 bg-white/5 px-2 py-1 text-[11px] text-foreground hover:bg-white/10"
+                              >
+                                Copy Email
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => copyText(withdrawal.accountNumberSnapshot, "Account number")}
+                                className="rounded-lg border border-white/15 bg-white/5 px-2 py-1 text-[11px] text-foreground hover:bg-white/10"
+                              >
+                                Copy Account
+                              </button>
                               {withdrawal.status === "PENDING" ? (
                                 <button
                                   type="button"
