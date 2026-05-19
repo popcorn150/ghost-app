@@ -228,7 +228,7 @@ export function NotificationBell() {
       </button>
 
       {isOpen ? (
-        <section className="absolute top-[calc(100%+0.5rem)] right-0 w-[360px] max-w-[calc(100vw-2rem)] rounded-2xl border border-white/15 bg-card/95 p-3 shadow-2xl shadow-black/40 backdrop-blur-sm">
+        <section className="absolute top-[calc(100%+0.5rem)] right-0 w-90 max-w-[calc(100vw-2rem)] rounded-2xl border border-white/15 bg-card/95 p-3 shadow-2xl shadow-black/40 backdrop-blur-sm">
           <div className="mb-3 flex items-center justify-between gap-2">
             <h2 className="text-sm font-medium text-foreground">Menu</h2>
             <button
@@ -257,7 +257,7 @@ export function NotificationBell() {
           {isLoading ? <p className="text-xs text-muted-foreground">Loading notifications...</p> : null}
           {error ? <p className="mb-2 text-xs text-red-300">{error}</p> : null}
 
-          <div className="max-h-[360px] space-y-2 overflow-y-auto pr-1">
+          <div className="max-h-90 space-y-2 overflow-y-auto pr-1">
             {!isLoading && sortedNotifications.length === 0 ? (
               <p className="text-xs text-muted-foreground">No notifications yet.</p>
             ) : null}

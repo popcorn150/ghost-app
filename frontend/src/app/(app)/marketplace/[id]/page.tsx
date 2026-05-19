@@ -120,7 +120,7 @@ export default function ListingDetailsPage() {
   };
 
   return (
-    <main className="mx-auto min-h-screen w-full max-w-[1400px] px-3 py-10 sm:px-10">
+    <main className="mx-auto min-h-screen w-full max-w-350 px-3 py-10 sm:px-10">
       <section className="space-y-6 py-1 sm:py-2">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <Link
@@ -141,8 +141,8 @@ export default function ListingDetailsPage() {
 
         {isLoading ? (
           <div className="grid gap-4 lg:grid-cols-[1.25fr_1fr]">
-            <div className="ghost-skeleton h-[320px]" />
-            <div className="ghost-skeleton h-[320px]" />
+            <div className="ghost-skeleton h-80" />
+            <div className="ghost-skeleton h-80" />
           </div>
         ) : null}
         {error ? <p className="text-sm text-red-300">{error}</p> : null}
@@ -157,11 +157,11 @@ export default function ListingDetailsPage() {
                     alt={listing.title}
                     width={1400}
                     height={320}
-                    className="h-[320px] w-full object-cover"
+                    className="h-80 w-full object-cover"
                     unoptimized
                   />
                 ) : (
-                  <div className="flex h-[320px] items-center justify-center text-sm text-muted-foreground">
+                  <div className="flex h-80 items-center justify-center text-sm text-muted-foreground">
                     No screenshot available
                   </div>
                 )}

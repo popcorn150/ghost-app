@@ -271,7 +271,7 @@ export default function OrderMessagesPage() {
             placeholder="Type your message..."
             rows={3}
             maxLength={2000}
-            className="min-h-[78px] flex-1 resize-y rounded-xl border border-white/15 bg-background/60 px-3 py-2 text-sm text-foreground outline-none focus:border-blue-300/50"
+            className="min-h-19.5 flex-1 resize-y rounded-xl border border-white/15 bg-background/60 px-3 py-2 text-sm text-foreground outline-none focus:border-blue-300/50"
           />
           <button
             type="submit"

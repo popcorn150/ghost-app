@@ -67,7 +67,7 @@ export default async function ShareListingPage({ params }: ShareListingPageProps
   }
 
   return (
-    <main className="mx-auto min-h-screen w-full max-w-[1400px] px-3 py-10 sm:px-10">
+    <main className="mx-auto min-h-screen w-full max-w-350 px-3 py-10 sm:px-10">
       <section className="space-y-6 py-1 sm:py-2">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-xs tracking-wide text-muted-foreground uppercase">Shared Listing Preview</p>
@@ -87,11 +87,11 @@ export default async function ShareListingPage({ params }: ShareListingPageProps
                 alt={listing.title}
                 width={1400}
                 height={320}
-                className="h-[320px] w-full object-cover"
+                className="h-80 w-full object-cover"
                 unoptimized
               />
             ) : (
-              <div className="flex h-[320px] items-center justify-center text-sm text-muted-foreground">
+              <div className="flex h-80 items-center justify-center text-sm text-muted-foreground">
                 No screenshot available
               </div>
             )}

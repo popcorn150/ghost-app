@@ -111,7 +111,7 @@ export default function OnboardingPage() {
           Choose your Ghost username
         </h1>
         <p className="mt-3 max-w-xl text-sm leading-7 text-muted-foreground sm:text-base">
-          This is required once. Special characters are allowed, but no spaces or "/".
+          This is required once. Special characters are allowed, but no spaces or &quot/&quot.
         </p>
 
         {isLoadingProfile ? (

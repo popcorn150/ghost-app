@@ -282,27 +282,31 @@ export async function fetchAdminWithdrawals(
   return (await response.json()) as AdminWithdrawal[];
 }
 
-export async function executeAdminWithdrawal(adminApiKey: string, withdrawalId: string) {
+export async function updateAdminWithdrawalStatus(
+  adminApiKey: string,
+  withdrawalId: string,
+  payload: {
+    status: "PROCESSING" | "SUCCEEDED" | "FAILED";
+    failureReason?: string;
+    receiptImageUrl?: string;
+    adminNote?: string;
+  },
+) {
   const baseUrl = apiBaseUrl();
-  const response = await fetch(`${baseUrl}/admin/wallet/withdrawals/${withdrawalId}/execute`, {
+  const response = await fetch(`${baseUrl}/admin/wallet/withdrawals/${withdrawalId}/status`, {
     method: "POST",
-    headers: withAdminHeaders(adminApiKey),
+    headers: {
+      "Content-Type": "application/json",
+      ...withAdminHeaders(adminApiKey),
+    },
+    body: JSON.stringify(payload),
   });
 
   if (!response.ok) {
-    throw new Error(await parseError(response, `Failed to execute payout (${response.status})`));
+    throw new Error(await parseError(response, `Failed to update withdrawal status (${response.status})`));
   }
 
-  return (await response.json()) as {
-    withdrawalId: string;
-    status: "PROCESSING";
-    provider: "KORAPAY";
-    reference: string;
-    recipientCode: string | null;
-    transferCode: string | null;
-    providerReference: string;
-    providerStatus: string | null;
-  };
+  return (await response.json()) as { success: boolean; status?: string };
 }
 
 export async function fetchAdminPlatformFeeLedger(adminApiKey: string, limit = 20) {

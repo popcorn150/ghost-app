@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import {
   fetchAdminPlatformFeeLedger,
   fetchAdminUsers,
-  executeAdminWithdrawal,
+  updateAdminWithdrawalStatus,
   fetchAdminAuditLogs,
   fetchAdminDisputes,
   fetchAdminWithdrawals,
@@ -113,6 +113,13 @@ export default function AdminPage() {
   const [actionNote, setActionNote] = useState<Record<string, string>>({});
   const [withdrawalsView, setWithdrawalsView] = useState<"active" | "history">("active");
   const [withdrawalActivityFilter, setWithdrawalActivityFilter] = useState<"all" | "failed">("all");
+  const [auditLogFilter, setAuditLogFilter] = useState<"all" | "payment_validation_failed">("all");
+  const [statusModalOpen, setStatusModalOpen] = useState(false);
+  const [statusModalWithdrawalId, setStatusModalWithdrawalId] = useState<string | null>(null);
+  const [statusModalTarget, setStatusModalTarget] = useState<"SUCCEEDED" | "FAILED">("SUCCEEDED");
+  const [statusReceiptImageUrl, setStatusReceiptImageUrl] = useState("");
+  const [statusReason, setStatusReason] = useState("");
+  const [statusAdminNote, setStatusAdminNote] = useState("");
 
   useEffect(() => {
     let mounted = true;
@@ -338,9 +345,49 @@ export default function AdminPage() {
       .slice(0, 12);
   }, [logs, withdrawalActivityFilter]);
 
-  const handleExecuteWithdrawal = async (withdrawalId: string) => {
+  const filteredAuditLogs = useMemo(() => {
+    if (auditLogFilter === "all") {
+      return logs;
+    }
+    return logs.filter((log) => log.action === "PAYMENT_VALIDATION_FAILED");
+  }, [auditLogFilter, logs]);
+
+  const openStatusModal = (withdrawalId: string, status: "SUCCEEDED" | "FAILED") => {
+    setStatusModalWithdrawalId(withdrawalId);
+    setStatusModalTarget(status);
+    setStatusReceiptImageUrl("");
+    setStatusReason("");
+    setStatusAdminNote("");
+    setStatusModalOpen(true);
+    setError(null);
+  };
+
+  const closeStatusModal = () => {
+    if (actionBusyWithdrawalId) {
+      return;
+    }
+    setStatusModalOpen(false);
+    setStatusModalWithdrawalId(null);
+  };
+
+  const handleSubmitWithdrawalStatus = async () => {
+    const withdrawalId = statusModalWithdrawalId;
+    if (!withdrawalId) {
+      return;
+    }
+
     if (!adminApiKey.trim()) {
       setError("Admin API key is required.");
+      return;
+    }
+
+    if (!statusReceiptImageUrl.trim()) {
+      setError("Receipt image URL is required.");
+      return;
+    }
+
+    if (statusModalTarget === "FAILED" && !statusReason.trim()) {
+      setError("Failure reason is required.");
       return;
     }
 
@@ -348,10 +395,16 @@ export default function AdminPage() {
     setError(null);
 
     try {
-      await executeAdminWithdrawal(adminApiKey.trim(), withdrawalId);
+      await updateAdminWithdrawalStatus(adminApiKey.trim(), withdrawalId, {
+        status: statusModalTarget,
+        receiptImageUrl: statusReceiptImageUrl.trim(),
+        adminNote: statusAdminNote.trim() || undefined,
+        failureReason: statusModalTarget === "FAILED" ? statusReason.trim() : undefined,
+      });
       await loadAdminData(adminApiKey.trim());
+      closeStatusModal();
     } catch (actionError) {
-      setError(actionError instanceof Error ? actionError.message : "Failed to execute payout.");
+      setError(actionError instanceof Error ? actionError.message : "Failed to update withdrawal.");
     } finally {
       setActionBusyWithdrawalId(null);
     }
@@ -510,7 +563,12 @@ export default function AdminPage() {
                   <h2 className="text-sm font-medium text-foreground">
                     {activeView === "active" ? "Active Disputes" : "Closed Disputes"}
                   </h2>
-                  {loadingDisputes ? <p className="text-xs text-muted-foreground">Loading disputes...</p> : null}
+                  {loadingDisputes ? (
+                    <div className="space-y-2">
+                      <div className="ghost-skeleton h-14" />
+                      <div className="ghost-skeleton h-14" />
+                    </div>
+                  ) : null}
                   {!loadingDisputes && visibleDisputes.length === 0 ? (
                     <p className="text-xs text-muted-foreground">No disputes found.</p>
                   ) : null}
@@ -602,7 +660,12 @@ export default function AdminPage() {
 
                 <section className="space-y-3 rounded-2xl border border-white/10 bg-background/50 p-4">
                   <h2 className="text-sm font-medium text-foreground">Platform Fee Earnings</h2>
-                  {loadingPlatformFees ? <p className="text-xs text-muted-foreground">Loading platform earnings...</p> : null}
+                  {loadingPlatformFees ? (
+                    <div className="space-y-2">
+                      <div className="ghost-skeleton h-12" />
+                      <div className="ghost-skeleton h-12" />
+                    </div>
+                  ) : null}
 
                   <div className="grid gap-3 sm:grid-cols-2">
                     <article className="rounded-xl border border-white/10 bg-card/70 p-3">
@@ -682,7 +745,12 @@ export default function AdminPage() {
                       </div>
                     </div>
                   </div>
-                  {loadingWithdrawals ? <p className="text-xs text-muted-foreground">Loading withdrawals...</p> : null}
+                  {loadingWithdrawals ? (
+                    <div className="space-y-2">
+                      <div className="ghost-skeleton h-16" />
+                      <div className="ghost-skeleton h-16" />
+                    </div>
+                  ) : null}
                   {!loadingWithdrawals && withdrawalsView === "active" && actionableWithdrawals.length === 0 ? (
                     <p className="text-xs text-muted-foreground">No pending payouts.</p>
                   ) : null}
@@ -732,15 +800,25 @@ export default function AdminPage() {
                               >
                                 Copy Account
                               </button>
-                              {withdrawal.status === "PENDING" ? (
-                                <button
-                                  type="button"
-                                  onClick={() => handleExecuteWithdrawal(withdrawal.id)}
-                                  disabled={actionBusyWithdrawalId === withdrawal.id}
-                                  className="rounded-lg bg-blue-500/85 px-3 py-2 text-xs font-medium text-white hover:bg-blue-500 disabled:opacity-60"
-                                >
-                                  {actionBusyWithdrawalId === withdrawal.id ? "Executing..." : "Execute Payout"}
-                                </button>
+                              {withdrawal.status === "PENDING" || withdrawal.status === "PROCESSING" ? (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => openStatusModal(withdrawal.id, "SUCCEEDED")}
+                                    disabled={actionBusyWithdrawalId === withdrawal.id}
+                                    className="rounded-lg bg-emerald-500/85 px-3 py-2 text-xs font-medium text-white hover:bg-emerald-500 disabled:opacity-60"
+                                  >
+                                    Mark Succeeded
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => openStatusModal(withdrawal.id, "FAILED")}
+                                    disabled={actionBusyWithdrawalId === withdrawal.id}
+                                    className="rounded-lg bg-rose-500/85 px-3 py-2 text-xs font-medium text-white hover:bg-rose-500 disabled:opacity-60"
+                                  >
+                                    Mark Failed
+                                  </button>
+                                </>
                               ) : null}
                             </div>
                           ) : null}
@@ -780,7 +858,12 @@ export default function AdminPage() {
                       </div>
                     </div>
                   </div>
-                  {loadingLogs ? <p className="text-xs text-muted-foreground">Loading withdrawal activity...</p> : null}
+                  {loadingLogs ? (
+                    <div className="space-y-2">
+                      <div className="ghost-skeleton h-12" />
+                      <div className="ghost-skeleton h-12" />
+                    </div>
+                  ) : null}
                   {!loadingLogs && withdrawalActivityLogs.length === 0 ? (
                     <p className="text-xs text-muted-foreground">No withdrawal activity yet.</p>
                   ) : null}
@@ -825,10 +908,43 @@ export default function AdminPage() {
                 </section>
 
                 <section className="space-y-2 rounded-2xl border border-white/10 bg-background/50 p-4">
-                  <h2 className="text-sm font-medium text-foreground">Recent Audit Logs</h2>
-                  {loadingLogs ? <p className="text-xs text-muted-foreground">Loading logs...</p> : null}
-                  {!loadingLogs && logs.length === 0 ? <p className="text-xs text-muted-foreground">No logs found.</p> : null}
-                  {logs.map((log) => (
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="text-sm font-medium text-foreground">Recent Audit Logs</h2>
+                    <div className="-mx-1 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                      <div className="flex w-max snap-x snap-mandatory items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setAuditLogFilter("all")}
+                          className={`shrink-0 snap-start rounded-lg px-3 py-1.5 text-xs ${
+                            auditLogFilter === "all"
+                              ? "bg-primary font-medium text-primary-foreground"
+                              : "border border-white/15 bg-white/5 text-foreground hover:bg-white/10"
+                          }`}
+                        >
+                          All
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setAuditLogFilter("payment_validation_failed")}
+                          className={`shrink-0 snap-start rounded-lg px-3 py-1.5 text-xs ${
+                            auditLogFilter === "payment_validation_failed"
+                              ? "bg-primary font-medium text-primary-foreground"
+                              : "border border-white/15 bg-white/5 text-foreground hover:bg-white/10"
+                          }`}
+                        >
+                          Payment Validation
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                  {loadingLogs ? (
+                    <div className="space-y-2">
+                      <div className="ghost-skeleton h-12" />
+                      <div className="ghost-skeleton h-12" />
+                    </div>
+                  ) : null}
+                  {!loadingLogs && filteredAuditLogs.length === 0 ? <p className="text-xs text-muted-foreground">No logs found.</p> : null}
+                  {filteredAuditLogs.map((log) => (
                     <article key={log.id} className="rounded-lg border border-white/10 bg-card/70 p-2.5 text-xs">
                       <p className="text-foreground">{log.action}</p>
                       <p className="text-muted-foreground">
@@ -917,7 +1033,12 @@ export default function AdminPage() {
 
                 {usersFilter === "all" ? (
                   <>
-                    {loadingUsers ? <p className="text-xs text-muted-foreground">Loading users...</p> : null}
+                    {loadingUsers ? (
+                      <div className="space-y-2">
+                        <div className="ghost-skeleton h-12" />
+                        <div className="ghost-skeleton h-12" />
+                      </div>
+                    ) : null}
                     {!loadingUsers && users.length === 0 ? (
                       <p className="text-xs text-muted-foreground">No users found.</p>
                     ) : null}
@@ -997,7 +1118,12 @@ export default function AdminPage() {
                   </>
                 ) : (
                   <>
-                    {loadingDeletedUsers ? <p className="text-xs text-muted-foreground">Loading deleted users...</p> : null}
+                    {loadingDeletedUsers ? (
+                      <div className="space-y-2">
+                        <div className="ghost-skeleton h-12" />
+                        <div className="ghost-skeleton h-12" />
+                      </div>
+                    ) : null}
                     {!loadingDeletedUsers && deletedUsers.length === 0 ? (
                       <p className="text-xs text-muted-foreground">No deleted users found.</p>
                     ) : null}
@@ -1073,6 +1199,79 @@ export default function AdminPage() {
 
         {error ? <p className="text-sm text-red-300">{error}</p> : null}
       </section>
+      {statusModalOpen ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4">
+          <button
+            type="button"
+            onClick={closeStatusModal}
+            className="absolute inset-0 h-full w-full cursor-default"
+            aria-label="Close withdrawal status modal"
+          />
+          <section className="relative w-full max-w-lg rounded-2xl border border-white/10 bg-card/95 p-5 shadow-2xl shadow-black/40">
+            <h2 className="text-lg font-semibold text-foreground">
+              {statusModalTarget === "SUCCEEDED" ? "Mark withdrawal as succeeded" : "Mark withdrawal as failed"}
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Add receipt details so the user receives a clear payout update email.
+            </p>
+
+            <div className="mt-4 space-y-3">
+              <label className="space-y-1">
+                <span className="text-xs text-muted-foreground">Receipt image URL</span>
+                <input
+                  value={statusReceiptImageUrl}
+                  onChange={(event) => setStatusReceiptImageUrl(event.target.value)}
+                  placeholder="https://..."
+                  className="w-full rounded-xl border border-white/15 bg-background/60 px-3 py-2 text-sm text-foreground outline-none focus:border-blue-300/50"
+                />
+              </label>
+
+              {statusModalTarget === "FAILED" ? (
+                <label className="space-y-1">
+                  <span className="text-xs text-muted-foreground">Failure reason</span>
+                  <textarea
+                    value={statusReason}
+                    onChange={(event) => setStatusReason(event.target.value)}
+                    rows={3}
+                    placeholder="Reason payout failed..."
+                    className="w-full rounded-xl border border-white/15 bg-background/60 px-3 py-2 text-sm text-foreground outline-none focus:border-blue-300/50"
+                  />
+                </label>
+              ) : null}
+
+              <label className="space-y-1">
+                <span className="text-xs text-muted-foreground">Admin note (optional)</span>
+                <textarea
+                  value={statusAdminNote}
+                  onChange={(event) => setStatusAdminNote(event.target.value)}
+                  rows={2}
+                  placeholder="Extra context for the user..."
+                  className="w-full rounded-xl border border-white/15 bg-background/60 px-3 py-2 text-sm text-foreground outline-none focus:border-blue-300/50"
+                />
+              </label>
+            </div>
+
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={closeStatusModal}
+                disabled={Boolean(actionBusyWithdrawalId)}
+                className="inline-flex flex-1 items-center justify-center rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-xs text-foreground hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleSubmitWithdrawalStatus}
+                disabled={Boolean(actionBusyWithdrawalId)}
+                className="inline-flex flex-1 items-center justify-center rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {actionBusyWithdrawalId ? "Submitting..." : "Send Update"}
+              </button>
+            </div>
+          </section>
+        </div>
+      ) : null}
     </main>
   );
 }

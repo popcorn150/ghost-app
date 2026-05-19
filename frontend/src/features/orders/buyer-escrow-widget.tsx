@@ -176,7 +176,7 @@ export function BuyerEscrowWidget() {
   }
 
   return (
-    <aside className="fixed right-4 bottom-4 z-50 w-[330px] max-w-[calc(100vw-2rem)] rounded-2xl border border-white/15 bg-card/95 p-3 shadow-2xl shadow-black/40 backdrop-blur-sm">
+    <aside className="fixed right-4 bottom-4 z-50 w-82.5 max-w-[calc(100vw-2rem)] rounded-2xl border border-white/15 bg-card/95 p-3 shadow-2xl shadow-black/40 backdrop-blur-sm">
       <button
         type="button"
         onClick={() => setIsMinimized((prev) => !prev)}

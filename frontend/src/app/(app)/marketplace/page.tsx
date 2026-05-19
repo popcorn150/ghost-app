@@ -257,7 +257,7 @@ export default function MarketplacePage() {
                   transition={{ delay: Math.min(idx * 0.02, 0.16), duration: 0.2 }}
                   className="group overflow-hidden rounded-md border border-white/10 bg-black/20 hover:border-blue-300/35"
                 >
-                  <div className="relative h-16 w-full bg-gradient-to-br from-blue-500/20 via-cyan-300/8 to-transparent sm:h-24">
+                  <div className="relative h-16 w-full bg-linear-to-br from-blue-500/20 via-cyan-300/8 to-transparent sm:h-24">
                     {cover ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
