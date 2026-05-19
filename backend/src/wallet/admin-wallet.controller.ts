@@ -27,11 +27,6 @@ export class AdminWalletController {
     return this.walletService.adminUpdateWithdrawalStatus(withdrawalId, dto);
   }
 
-  @Post('withdrawals/:withdrawalId/execute')
-  executeWithdrawal(@Param('withdrawalId') withdrawalId: string) {
-    return this.walletService.executeWithdrawalPayout(withdrawalId);
-  }
-
   @Get('platform-ledger')
   getPlatformLedger(@Query('limit') limit?: string) {
     const parsed = Number(limit);

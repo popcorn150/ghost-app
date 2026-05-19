@@ -1,48 +1,42 @@
-# Withdrawal OTP Runbook (Support/Admin)
+# Withdrawal Status Runbook (Support/Admin)
 
 ## Purpose
-Use this when a seller payout enters OTP flow (`PROCESSING` + OTP required) and needs admin action.
+Use this when a seller payout request needs manual review and final status update by admin.
 
 ## Normal Flow
 1. Seller creates withdrawal request (`PENDING`).
-2. Admin clicks **Execute Payout**.
-3. If Paystack returns `otp`, withdrawal stays `PROCESSING` and OTP is sent to admin.
-4. Admin enters OTP in admin panel (**Submit OTP**).
-5. System verifies transfer and settles:
-   - `SUCCEEDED`: seller payout completed.
-   - `FAILED`: amount is rolled back to seller available balance.
+2. Admin processes payout manually outside Ghost.
+3. Admin opens withdrawal modal in admin panel and marks:
+   - `SUCCEEDED`: payout completed.
+   - `FAILED`: payout failed and reason is recorded.
+4. System updates wallet balances and sends seller email with receipt details.
 
 ## New Controls
-- **Resend OTP**:
-  - Available for `PROCESSING` withdrawals.
-  - Calls Paystack `POST /transfer/resend_otp` with `reason: resend_otp`.
-  - Useful when OTP is delayed/expired.
-- **OTP Required badge**:
-  - Visible on `PROCESSING` payout cards and OTP modal.
+- **Receipt required**:
+  - Admin must include a receipt/proof image URL for both success and failure updates.
+- **Failure reason required**:
+  - Required when marking withdrawal as `FAILED`.
 
 ## Fast Triage Checklist
 1. Confirm admin panel is using the current backend URL.
-2. Confirm Paystack key mode (test/live) matches current environment.
+2. Confirm withdrawal request status:
+   - `PENDING` or `PROCESSING` can be updated by admin.
+   - `SUCCEEDED` or `FAILED` are final.
 3. Check withdrawal status:
-   - `PENDING`: not executed yet (click Execute Payout).
-   - `PROCESSING`: waiting for OTP/provider completion.
-4. If OTP not received:
-   - click **Resend OTP**
-   - retry **Submit OTP** once OTP arrives.
-5. If still stuck in `PROCESSING`:
-   - inspect transfer on Paystack dashboard by reference.
-   - check audit logs for `WITHDRAWAL_EXECUTED`, `WITHDRAWAL_OTP_RESENT`, `WITHDRAWAL_OTP_FINALIZED`.
+   - `PENDING`: awaiting admin payout handling.
+   - `PROCESSING`: in progress and can be finalized by admin.
+4. If payout was sent successfully:
+   - mark **Succeeded** and attach receipt.
+5. If payout failed:
+   - mark **Failed**, provide failure reason, attach receipt/proof.
 
 ## Audit Events To Watch
 - `WITHDRAWAL_REQUEST_CREATED`
-- `WITHDRAWAL_EXECUTED`
-- `WITHDRAWAL_OTP_RESENT`
-- `WITHDRAWAL_OTP_FINALIZED`
+- `WITHDRAWAL_STATUS_UPDATED`
 - `WITHDRAWAL_SETTLED`
 - `WITHDRAWAL_FAILED`
-- `WITHDRAWAL_EXECUTION_FAILED`
 
 ## Recovery Notes
-- If transfer already `success`, backend auto-settles on next OTP action/reconcile.
-- If transfer already `failed/reversed`, backend auto-rolls back wallet and marks request `FAILED`.
+- If admin marks `SUCCEEDED`, pending balance is settled.
+- If admin marks `FAILED`, funds are rolled back to available balance.
 - Avoid manual DB edits unless absolutely necessary.

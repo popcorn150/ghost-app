@@ -1,0 +1,46 @@
+**BACKEND ERRORS**
+
+1. accounts/dto/create-account.dto.ts
+**LINES**
+- 28, 32, 36, 41, 46, 51
+**ERROR MESSAGE**
+- Property '' has no initializer and is not 
+definitely assigned in the constructor.ts
+
+2. admin-disputes/admin-disputes.service.spec.ts
+**FILLED WITH ERRORS**
+- The whole file needs to be looked at URGENTLY!
+**POSSIBLE SOLUTION**
+- Try `npm i --save-dev @types/jest` or `npm i --save-dev 
+@types/mocha` and then add 'jest' or 'mocha' to the types 
+field in your tsconfig.
+
+
+3. escrow/escrow.service.spec.ts
+**FILLED WITH ERRORS**
+- The whole file needs to be looked at URGENTLY!
+**POSSIBLE SOLUTION**
+- Try `npm i --save-dev @types/jest` or `npm i --save-dev 
+@types/mocha` and then add 'jest' or 'mocha' to the types 
+field in your tsconfig.
+
+4. listings/dto/listing-response.dto.ts
+**FILLED WITH ERRORS**
+- Property '' has no initializer and is not 
+definitely assigned in the constructor
+
+5. orders/orders.service.spec.ts
+**FILLED WITH ERRORS**
+- The whole file needs to be looked at URGENTLY!
+**POSSIBLE SOLUTION**
+- Try `npm i --save-dev @types/jest` or `npm i --save-dev 
+@types/mocha` and then add 'jest' or 'mocha' to the types 
+field in your tsconfig.
+
+6. test/app.e2e-spec.ts
+**FILLED WITH ERRORS**
+- The whole file needs to be looked at URGENTLY!
+**POSSIBLE SOLUTION**
+- Try `npm i --save-dev @types/jest` or `npm i --save-dev 
+@types/mocha` and then add 'jest' or 'mocha' to the types 
+field in your tsconfig.

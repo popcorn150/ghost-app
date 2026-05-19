@@ -11,12 +11,14 @@ describe('EscrowService', () => {
       credentialsRevealedAt: null,
       order: {
         id: 'ord_1',
+        amount: 500000,
+        createdAt: new Date('2026-01-01T00:00:00Z'),
         accountId: 'acc_1',
         buyerProfileId: 'buyer_1',
         sellerProfileId: 'seller_1',
         buyerProfile: { email: 'buyer@test.com' },
         sellerProfile: { email: 'seller@test.com' },
-        account: { id: 'acc_1', title: 'Fortnite OG' },
+        account: { id: 'acc_1', title: 'Fortnite OG', createdAt: new Date('2025-12-01T00:00:00Z') },
       },
       ...overrides,
     };
@@ -36,8 +38,14 @@ describe('EscrowService', () => {
     const emailService = {
       sendFundsReleasedEmail: jest.fn(),
     } as any;
+    const walletService = {
+      creditSellerFromEscrowRelease: jest.fn(),
+    } as any;
+    const achievementsService = {
+      recordOrderCompleted: jest.fn(),
+    } as any;
 
-    const service = new EscrowService(prisma, emailService);
+    const service = new EscrowService(prisma, emailService, walletService, achievementsService);
 
     await expect(service.confirmOrder('ord_1', 'buyer_1')).rejects.toThrow(
       BadRequestException,
@@ -69,8 +77,14 @@ describe('EscrowService', () => {
     const emailService = {
       sendFundsReleasedEmail: jest.fn().mockResolvedValue(undefined),
     } as any;
+    const walletService = {
+      creditSellerFromEscrowRelease: jest.fn().mockResolvedValue({}),
+    } as any;
+    const achievementsService = {
+      recordOrderCompleted: jest.fn().mockResolvedValue(undefined),
+    } as any;
 
-    const service = new EscrowService(prisma, emailService);
+    const service = new EscrowService(prisma, emailService, walletService, achievementsService);
 
     const result = await service.confirmOrder('ord_1', 'buyer_1');
 
@@ -93,6 +107,7 @@ describe('EscrowService', () => {
       where: { id: 'acc_1' },
       data: { status: 'SOLD' },
     });
+    expect(walletService.creditSellerFromEscrowRelease).toHaveBeenCalled();
 
     expect(emailService.sendFundsReleasedEmail).toHaveBeenCalledWith({
       buyerEmail: 'buyer@test.com',

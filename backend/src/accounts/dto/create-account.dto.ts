@@ -25,28 +25,28 @@ class CredentialEntryDto {
 export class CreateAccountDto {
   @IsString()
   @IsNotEmpty()
-  title: string;
+  title!: string;
 
   @IsString()
   @IsNotEmpty()
-  description: string;
+  description!: string;
 
   @IsInt()
   @Min(1)
-  price: number;
+  price!: number;
 
   @IsString()
   @IsNotEmpty()
   @MaxLength(60)
-  genre: string;
+  genre!: string;
 
   @IsArray()
   @ArrayMaxSize(10)
   @IsString({ each: true })
-  screenshots: string[];
+  screenshots!: string[];
 
   @IsArray()
   @ValidateNested({ each: true })
   @Type(() => CredentialEntryDto)
-  credentials: CredentialEntryDto[];
+  credentials!: CredentialEntryDto[];
 }

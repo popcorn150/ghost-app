@@ -6,8 +6,8 @@ NestJS + Prisma backend for a marketplace that sells gaming accounts with escrow
 
 - Authenticates users with Supabase bearer tokens.
 - Lets sellers create/update/delete account listings.
-- Lets buyers start Paystack payments for listings.
-- Confirms payments via Paystack webhook and starts escrow.
+- Lets buyers start Korapay payments for listings.
+- Confirms payments via Korapay webhook and starts escrow.
 - Lets seller reveal credentials and start escrow review timer.
 - Lets buyer confirm release, or contact admin for disputes.
 - Supports chat and credential-request flow during escrow.
@@ -19,7 +19,7 @@ NestJS + Prisma backend for a marketplace that sells gaming accounts with escrow
 - `NestJS 11`
 - `Prisma + PostgreSQL`
 - `Supabase Auth`
-- `Paystack` (payment initialize + webhook verify)
+- `Korapay` (payment initialize + webhook verify)
 - `Resend` (email notifications)
 
 ## Core Domain
@@ -62,8 +62,8 @@ Required outside `NODE_ENV=test`:
 - `RESEND_API_KEY`
 - `FROM_EMAIL`
 - `ADMIN_EMAIL`
-- `PAYSTACK_SECRET_KEY`
-- `PAYSTACK_CALLBACK_URL`
+- `KORAPAY_SECRET_KEY`
+- `KORAPAY_CALLBACK_URL`
 - `ADMIN_API_KEY`
 
 Optional:
@@ -122,7 +122,7 @@ Public routes:
 - `GET /health`
 - `GET /listings`
 - `GET /listings/:id`
-- `POST /orders/webhook/paystack` (requires `x-paystack-signature`)
+- `POST /orders/webhook/korapay` (requires `x-korapay-signature`)
 - `GET /admin/disputes/*` and `POST /admin/disputes/*` (requires `x-admin-key`)
 
 Auth routes (Supabase bearer token):
@@ -153,8 +153,8 @@ Admin routes (all require `x-admin-key`):
 ## Escrow and Payment Flow
 
 1. Buyer calls `POST /orders` with `accountId`.
-2. Backend creates `PENDING_PAYMENT` order and initializes Paystack.
-3. Paystack webhook calls `POST /orders/webhook/paystack`.
+2. Backend creates `PENDING_PAYMENT` order and initializes Korapay.
+3. Korapay webhook calls `POST /orders/webhook/korapay`.
 4. Backend verifies signature, marks order `PAID`, creates escrow, sets account `IN_ESCROW`.
 5. Backend starts escrow and sets `credentialsRevealedAt` + `expiresAt` after payment success.
 6. Buyer can call `POST /escrow/:orderId/confirm` to complete/release.
@@ -164,7 +164,7 @@ Admin routes (all require `x-admin-key`):
 ## Operational Notes
 
 - Request logging middleware adds and returns `x-request-id`.
-- Rate limiting is applied to Paystack webhook route.
+- Rate limiting is applied to Korapay webhook route.
 - Rate limiting is applied to admin dispute routes.
 - Admin actions are written to `AdminAuditLog`.
 - Webhook events are written to `PaymentWebhookEvent`.

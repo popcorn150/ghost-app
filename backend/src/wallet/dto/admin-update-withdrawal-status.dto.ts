@@ -14,4 +14,14 @@ export class AdminUpdateWithdrawalStatusDto {
   @IsString()
   @MaxLength(500)
   failureReason?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  receiptImageUrl?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  adminNote?: string;
 }

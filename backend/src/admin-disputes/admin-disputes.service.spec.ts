@@ -13,8 +13,12 @@ describe('AdminDisputesService.resolveDispute notifications', () => {
           reason: 'test-reason',
           order: {
             id: 'ord_1',
+            amount: 500000,
+            createdAt: new Date('2026-01-01T00:00:00Z'),
             accountId: 'acc_1',
-            account: { id: 'acc_1', title: 'Fortnite OG' },
+            buyerProfileId: 'buyer_1',
+            sellerProfileId: 'seller_1',
+            account: { id: 'acc_1', title: 'Fortnite OG', createdAt: new Date('2025-12-01T00:00:00Z') },
             buyerProfile: { email: 'buyer@test.com' },
             sellerProfile: { email: 'seller@test.com' },
           },
@@ -25,6 +29,7 @@ describe('AdminDisputesService.resolveDispute notifications', () => {
       escrow: { update: jest.fn().mockResolvedValue({}) },
       order: { update: jest.fn().mockResolvedValue({}) },
       account: { update: jest.fn().mockResolvedValue({}) },
+      profile: { update: jest.fn().mockResolvedValue({}) },
       adminAuditLog: { create: jest.fn().mockResolvedValue({}) },
     };
   }
@@ -39,8 +44,19 @@ describe('AdminDisputesService.resolveDispute notifications', () => {
     const emailService = {
       sendAdminDisputeResolutionEmail: jest.fn().mockResolvedValue(undefined),
     } as any;
+    const walletService = {
+      creditSellerFromEscrowRelease: jest.fn().mockResolvedValue({}),
+    } as any;
+    const achievementsService = {
+      recordOrderCompleted: jest.fn().mockResolvedValue(undefined),
+    } as any;
 
-    const service = new AdminDisputesService(prisma, emailService);
+    const service = new AdminDisputesService(
+      prisma,
+      emailService,
+      walletService,
+      achievementsService,
+    );
 
     const result = await service.resolveDispute('disp_1', {
       outcome: AdminDisputeResolution.BUYER_REFUND,
@@ -73,8 +89,19 @@ describe('AdminDisputesService.resolveDispute notifications', () => {
     const emailService = {
       sendAdminDisputeResolutionEmail: jest.fn().mockResolvedValue(undefined),
     } as any;
+    const walletService = {
+      creditSellerFromEscrowRelease: jest.fn().mockResolvedValue({}),
+    } as any;
+    const achievementsService = {
+      recordOrderCompleted: jest.fn().mockResolvedValue(undefined),
+    } as any;
 
-    const service = new AdminDisputesService(prisma, emailService);
+    const service = new AdminDisputesService(
+      prisma,
+      emailService,
+      walletService,
+      achievementsService,
+    );
 
     const result = await service.resolveDispute('disp_1', {
       outcome: AdminDisputeResolution.SELLER_RELEASE,
@@ -112,7 +139,7 @@ describe('AdminDisputesService.listAuditLogs', () => {
       },
     } as any;
 
-    const service = new AdminDisputesService(prisma, {} as any);
+    const service = new AdminDisputesService(prisma, {} as any, {} as any, {} as any);
 
     const result = await service.listAuditLogs({
       action: 'DISPUTE_OPENED',

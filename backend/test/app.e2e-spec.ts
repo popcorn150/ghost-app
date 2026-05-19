@@ -19,7 +19,7 @@ describe('Core flows (e2e)', () => {
   let app: INestApplication<App>;
   let httpApp: any;
 
-  const originalPaystackSecret = process.env.PAYSTACK_SECRET_KEY;
+  const originalKorapaySecret = process.env.KORAPAY_SECRET_KEY;
   const originalAdminApiKey = process.env.ADMIN_API_KEY;
 
   const state = {
@@ -326,7 +326,7 @@ describe('Core flows (e2e)', () => {
   };
 
   beforeAll(async () => {
-    process.env.PAYSTACK_SECRET_KEY = 'test_paystack_secret';
+    process.env.KORAPAY_SECRET_KEY = 'test_korapay_secret';
     process.env.ADMIN_API_KEY = 'test_admin_key';
 
     const moduleFixture: TestingModule = await Test.createTestingModule({
@@ -358,14 +358,14 @@ describe('Core flows (e2e)', () => {
   });
 
   afterAll(async () => {
-    process.env.PAYSTACK_SECRET_KEY = originalPaystackSecret;
+    process.env.KORAPAY_SECRET_KEY = originalKorapaySecret;
     process.env.ADMIN_API_KEY = originalAdminApiKey;
     await app.close();
   });
 
-  function paystackSignature(payload: unknown) {
-    return createHmac('sha512', process.env.PAYSTACK_SECRET_KEY!)
-      .update(Buffer.from(JSON.stringify(payload)))
+  function korapaySignature(payloadData: unknown) {
+    return createHmac('sha256', process.env.KORAPAY_SECRET_KEY!)
+      .update(Buffer.from(JSON.stringify(payloadData)))
       .digest('hex');
   }
 
@@ -432,7 +432,7 @@ describe('Core flows (e2e)', () => {
       .expect(201);
   });
 
-  it('handles paystack webhook idempotency', async () => {
+  it('handles korapay webhook idempotency', async () => {
     state.order.status = 'PENDING_PAYMENT';
     state.account.status = 'AVAILABLE';
 
@@ -445,11 +445,11 @@ describe('Core flows (e2e)', () => {
       },
     };
 
-    const signature = paystackSignature(payload);
+    const signature = korapaySignature(payload.data);
 
     await request(httpApp)
-      .post('/orders/webhook/paystack')
-      .set('x-paystack-signature', signature)
+      .post('/orders/webhook/korapay')
+      .set('x-korapay-signature', signature)
       .send(payload)
       .expect(200)
       .expect((res) => {
@@ -458,8 +458,8 @@ describe('Core flows (e2e)', () => {
       });
 
     await request(httpApp)
-      .post('/orders/webhook/paystack')
-      .set('x-paystack-signature', signature)
+      .post('/orders/webhook/korapay')
+      .set('x-korapay-signature', signature)
       .send(payload)
       .expect(200)
       .expect((res) => {

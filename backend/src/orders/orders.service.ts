@@ -285,10 +285,101 @@ export class OrdersService {
         };
       }
 
+      const paidCurrency = String(paymentData.currency ?? '').trim().toUpperCase();
+      if (paidCurrency && paidCurrency !== 'NGN') {
+        await tx.order.update({
+          where: { id: order.id },
+          data: { status: 'CANCELLED' },
+        });
+        await tx.adminAuditLog.create({
+          data: {
+            action: 'PAYMENT_VALIDATION_FAILED',
+            orderId: order.id,
+            details: {
+              reason: 'currency_mismatch',
+              expectedCurrency: 'NGN',
+              paidCurrency,
+              reference,
+              orderAmountKobo: order.amount,
+            },
+          },
+        });
+        return {
+          received: true,
+          ignored: true,
+          reason: `currency_mismatch_${paidCurrency}`,
+          orderId,
+        };
+      }
+
+      const paidAmountKobo = this.extractPaidAmountKobo(paymentData);
+      if (paidAmountKobo === null) {
+        await tx.order.update({
+          where: { id: order.id },
+          data: { status: 'CANCELLED' },
+        });
+        await tx.adminAuditLog.create({
+          data: {
+            action: 'PAYMENT_VALIDATION_FAILED',
+            orderId: order.id,
+            details: {
+              reason: 'missing_paid_amount',
+              reference,
+              currency: paidCurrency || null,
+              orderAmountKobo: order.amount,
+            },
+          },
+        });
+        return {
+          received: true,
+          ignored: true,
+          reason: 'missing_paid_amount',
+          orderId,
+        };
+      }
+
+      if (paidAmountKobo !== order.amount) {
+        await tx.order.update({
+          where: { id: order.id },
+          data: { status: 'CANCELLED' },
+        });
+        await tx.adminAuditLog.create({
+          data: {
+            action: 'PAYMENT_VALIDATION_FAILED',
+            orderId: order.id,
+            details: {
+              reason: 'amount_mismatch',
+              expectedAmountKobo: order.amount,
+              paidAmountKobo,
+              reference,
+              currency: paidCurrency || 'NGN',
+            },
+          },
+        });
+        return {
+          received: true,
+          ignored: true,
+          reason: `amount_mismatch_expected_${order.amount}_got_${paidAmountKobo}`,
+          orderId,
+        };
+      }
+
       if (order.account.status !== 'AVAILABLE') {
         await tx.order.update({
           where: { id: order.id },
           data: { status: 'CANCELLED' },
+        });
+        await tx.adminAuditLog.create({
+          data: {
+            action: 'PAYMENT_VALIDATION_FAILED',
+            orderId: order.id,
+            details: {
+              reason: 'account_unavailable_after_payment',
+              accountStatus: order.account.status,
+              reference,
+              orderAmountKobo: order.amount,
+            },
+          },
         });
 
         return {
@@ -527,6 +618,24 @@ export class OrdersService {
     }
 
     return parts[1] ?? null;
+  }
+
+  private extractPaidAmountKobo(paymentData: Record<string, unknown>): number | null {
+    const candidates = [
+      paymentData.amount,
+      paymentData.amount_paid,
+      paymentData.paid_amount,
+    ];
+
+    for (const value of candidates) {
+      if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
+        continue;
+      }
+      // Korapay checkout amount is in NGN major units.
+      return Math.round(value * 100);
+    }
+
+    return null;
   }
 
   private toJsonValue(data: unknown): Prisma.InputJsonValue {

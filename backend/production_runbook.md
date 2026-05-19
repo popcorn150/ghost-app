@@ -15,12 +15,12 @@ This runbook is the final production-hardening checklist for the Ghost backend o
   - `RESEND_API_KEY`
   - `FROM_EMAIL`
   - `ADMIN_EMAIL`
-  - `PAYSTACK_SECRET_KEY`
-  - `PAYSTACK_CALLBACK_URL`
+  - `KORAPAY_SECRET_KEY`
+  - `KORAPAY_CALLBACK_URL`
   - `ADMIN_API_KEY`
   - `ESCROW_EXPIRY_HOURS=24`
-- Confirm Paystack webhook URL points to:
-  - `https://ghost-backend-bqpf.onrender.com/orders/webhook/paystack`
+- Confirm Korapay webhook URL points to:
+  - `https://ghost-backend-bqpf.onrender.com/orders/webhook/korapay`
 
 ## 2) Render Build + Start Commands
 
@@ -58,14 +58,14 @@ Configure alerting for:
 - Error-rate spike:
   - Trigger when 5xx responses increase quickly.
 - Webhook failures:
-  - Track 401/400 on `/orders/webhook/paystack`.
+  - Track 401/400 on `/orders/webhook/korapay`.
 - Escrow scheduler failures:
   - Alert on log patterns containing escrow release errors.
 - Dispute volume anomaly:
   - Alert if dispute opens/resolutions spike unexpectedly.
 
 Minimum log patterns to watch:
-- `Invalid Paystack signature`
+- `Invalid Korapay signature`
 - `Payment webhook not configured`
 - `Rate limit exceeded`
 - `Escrow`
@@ -88,7 +88,7 @@ Rotate at least quarterly or immediately after any leak suspicion.
 
 Secrets to rotate:
 - `ADMIN_API_KEY`
-- `PAYSTACK_SECRET_KEY`
+- `KORAPAY_SECRET_KEY`
 - `RESEND_API_KEY`
 - `SUPABASE_ANON_KEY` (if required by your auth policy)
 
@@ -98,19 +98,19 @@ Rotation process:
 2. Add new value in Render env vars.
 3. Deploy service.
 4. Verify critical endpoints:
-   - Paystack webhook still verifies.
+   - Korapay webhook still verifies.
    - Admin routes accept new `x-admin-key`.
 5. Revoke old secret in provider dashboard.
 6. Record rotation date.
 
 ## 7) Incident Playbooks
 
-### A) Paystack webhook failing
+### A) Korapay webhook failing
 
 1. Check Render logs for signature/config errors.
-2. Confirm `PAYSTACK_SECRET_KEY` matches Paystack dashboard.
+2. Confirm `KORAPAY_SECRET_KEY` matches Korapay dashboard.
 3. Confirm webhook URL is exactly correct and reachable.
-4. Replay missed events from Paystack dashboard.
+4. Replay missed events from Korapay dashboard if supported.
 
 ### B) Escrow release stuck
 
