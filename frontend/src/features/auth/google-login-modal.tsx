@@ -46,6 +46,7 @@ export function GoogleLoginModal({ open, nextPath, onClose }: GoogleLoginModalPr
         <p className="text-xs tracking-wide text-muted-foreground uppercase">Ghost Auth</p>
         <h2 className="mt-2 text-xl font-semibold text-foreground">Continue with Google</h2>
         <p className="mt-2 text-sm text-muted-foreground">
+          Secured provider powered by Google. We never see your password.
           Sign in to access listings, your dashboard, and publishing tools.
         </p>
         <div className="mt-5">
