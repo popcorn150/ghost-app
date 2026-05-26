@@ -249,10 +249,6 @@ const router = useRouter();
 const EDIT_WINDOW_MINUTES = 30;
 const soldAccounts = sellerAccounts.filter((item) => item.status === "SOLD");
 const manageableAccounts = sellerAccounts.filter((item) => item.status !== "SOLD");
-const tournamentCountdown = useMemo(
-  () => formatCountdown(DUMMY_TOURNAMENT.startsAt, tournamentNowMs),
-  [tournamentNowMs],
-);
 const readyToGoStepsCompleted = useMemo(() => {
   if (!profile) return 0;
 
