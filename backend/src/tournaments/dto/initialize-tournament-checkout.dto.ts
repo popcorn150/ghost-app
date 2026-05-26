@@ -1,6 +1,6 @@
 import { IsBoolean, IsOptional, IsString, ValidateIf } from 'class-validator';
 
-export class RegisterTournamentDto {
+export class InitializeTournamentCheckoutDto {
   @IsString()
   track!: 'FREELANCE_GAMER' | 'GAMER_GUILD';
 

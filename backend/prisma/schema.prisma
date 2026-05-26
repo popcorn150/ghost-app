@@ -43,6 +43,7 @@ model Profile {
   wallet                   Wallet?
   withdrawalRequests       WithdrawalRequest[]
   tournamentRegistrations  TournamentRegistration[]
+  tournamentPaymentIntents TournamentPaymentIntent[]
 
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -456,6 +457,7 @@ model Tournament {
   updatedAt      DateTime         @updatedAt
 
   registrations TournamentRegistration[]
+  paymentIntents TournamentPaymentIntent[]
 
   @@index([status, startsAt])
   @@index([createdAt(sort: Desc)])
@@ -478,6 +480,38 @@ model TournamentRegistration {
   @@unique([tournamentId, profileId])
   @@index([tournamentId, createdAt(sort: Desc)])
   @@index([profileId, createdAt(sort: Desc)])
+}
+
+model TournamentPaymentIntent {
+  id           String   @id @default(cuid())
+  tournamentId String
+  profileId    String
+  reference    String   @unique
+  amountKobo   Int
+  currency     String   @default("NGN")
+  status       TournamentPaymentStatus @default(PENDING)
+  track        TournamentRegistrationTrack
+  useGhostUsername Boolean?
+  useDefaultGuildName Boolean?
+  playerName   String?
+  guildName    String?
+  representativeName String?
+  paidAt       DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  tournament Tournament @relation(fields: [tournamentId], references: [id])
+  profile    Profile    @relation(fields: [profileId], references: [id])
+
+  @@index([tournamentId, status, createdAt(sort: Desc)])
+  @@index([profileId, status, createdAt(sort: Desc)])
+}
+
+enum TournamentPaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  CANCELLED
 }
 
 enum TournamentRegistrationTrack {

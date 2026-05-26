@@ -1,11 +1,18 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { EmailService } from '../notifications/email.service';
+import { KorapayService } from '../payments/korapay.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateTournamentDto } from './dto/create-tournament.dto';
-import { RegisterTournamentDto } from './dto/register-tournament.dto';
+import { InitializeTournamentCheckoutDto } from './dto/initialize-tournament-checkout.dto';
+import { UpdateTournamentDto } from './dto/update-tournament.dto';
 
 @Injectable()
 export class TournamentsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly korapayService: KorapayService,
+    private readonly emailService: EmailService,
+  ) {}
 
   async listPublicTournaments() {
     return this.prisma.tournament.findMany({
@@ -20,109 +27,199 @@ export class TournamentsService {
     });
   }
 
-  async registerForTournament(profileId: string, tournamentId: string, dto: RegisterTournamentDto) {
+  async initializeTournamentCheckout(
+    profileId: string,
+    tournamentId: string,
+    dto: InitializeTournamentCheckoutDto,
+  ) {
     const tournament = await this.prisma.tournament.findUnique({
       where: { id: tournamentId },
-      select: { id: true, status: true },
     });
-
-    if (!tournament) {
-      throw new NotFoundException('Tournament not found');
-    }
-
-    if (tournament.status === 'ENDED') {
-      throw new BadRequestException('Tournament registration is closed');
-    }
+    if (!tournament) throw new NotFoundException('Tournament not found');
+    if (tournament.status === 'ENDED') throw new BadRequestException('Tournament registration is closed');
 
     const profile = await this.prisma.profile.findUnique({
       where: { id: profileId },
-      select: { id: true, username: true, avatarUrl: true },
+      select: { id: true, email: true, username: true },
     });
-
-    if (!profile) {
-      throw new NotFoundException('Profile not found');
-    }
+    if (!profile) throw new NotFoundException('Profile not found');
 
     const track = dto.track === 'GAMER_GUILD' ? 'GAMER_GUILD' : 'FREELANCE_GAMER';
+
     let playerName: string;
     let guildName: string | null = null;
     let representativeName: string | null = null;
+    let useGhostUsername: boolean | null = null;
+    let useDefaultGuildName: boolean | null = null;
 
     if (track === 'FREELANCE_GAMER') {
-      if (dto.useGhostUsername !== false) {
+      const useDefault = dto.useGhostUsername !== false;
+      useGhostUsername = useDefault;
+      if (useDefault) {
         if (!profile.username?.trim()) {
           throw new BadRequestException('No Ghost username found. Use a unique tournament name.');
         }
         playerName = profile.username.trim();
       } else {
-        const providedName = dto.playerName?.trim();
-        if (!providedName) {
-          throw new BadRequestException('Tournament player name is required.');
-        }
-        playerName = providedName;
+        const provided = dto.playerName?.trim();
+        if (!provided) throw new BadRequestException('Tournament player name is required.');
+        playerName = provided;
       }
     } else {
-      if (dto.useDefaultGuildName !== false) {
+      const useDefault = dto.useDefaultGuildName !== false;
+      useDefaultGuildName = useDefault;
+      if (useDefault) {
         if (!profile.username?.trim()) {
           throw new BadRequestException('No default username found. Enter a guild name manually.');
         }
         guildName = profile.username.trim();
       } else {
         const providedGuildName = dto.guildName?.trim();
-        if (!providedGuildName) {
-          throw new BadRequestException('Guild name is required.');
-        }
+        if (!providedGuildName) throw new BadRequestException('Guild name is required.');
         guildName = providedGuildName;
       }
-
       const representative = dto.representativeName?.trim();
-      if (!representative) {
-        throw new BadRequestException('Representative player name is required.');
-      }
+      if (!representative) throw new BadRequestException('Representative player name is required.');
       representativeName = representative;
       playerName = representative;
     }
 
-    await this.prisma.tournamentRegistration.upsert({
-      where: {
-        tournamentId_profileId: {
-          tournamentId,
-          profileId,
-        },
-      },
-      create: {
-        tournamentId,
-        profileId,
-        track,
-        playerName,
-        guildName,
-        representativeName,
-        avatarUrlSnapshot: profile.avatarUrl ?? null,
-      },
-      update: {
-        track,
-        playerName,
-        guildName,
-        representativeName,
-        avatarUrlSnapshot: profile.avatarUrl ?? null,
-      },
-    });
-
-    await this.prisma.adminAuditLog.create({
+    const intent = await this.prisma.tournamentPaymentIntent.create({
       data: {
-        action: 'TOURNAMENT_REGISTERED',
-        details: {
-          tournamentId,
-          profileId,
-          track,
-          playerName,
-          guildName,
-          representativeName,
-        },
+        tournamentId: tournament.id,
+        profileId,
+        amountKobo: tournament.entryFeeKobo,
+        track,
+        useGhostUsername: useGhostUsername ?? undefined,
+        useDefaultGuildName: useDefaultGuildName ?? undefined,
+        playerName,
+        guildName,
+        representativeName,
+        reference: `ghost_tour_${tournament.id}_${profileId}_${Date.now()}`,
       },
     });
 
-    return { success: true };
+    const checkoutUrl = await this.initializeKorapayCheckout({
+      email: profile.email,
+      amountKobo: intent.amountKobo,
+      reference: intent.reference,
+      metadata: {
+        paymentType: 'TOURNAMENT_REGISTRATION',
+        intentId: intent.id,
+        tournamentId: tournament.id,
+        profileId,
+      },
+    });
+
+    return {
+      success: true,
+      payment: {
+        provider: 'KORAPAY',
+        reference: intent.reference,
+        authorizationUrl: checkoutUrl,
+      },
+    };
+  }
+
+  async handleKorapayTournamentWebhook(payload: any, signature?: string) {
+    this.korapayService.verifyWebhookSignature(payload, signature);
+
+    if (payload?.event !== 'charge.success') {
+      return { received: true, ignored: true, reason: 'unsupported_event' };
+    }
+
+    const data = payload?.data;
+    if (!data) return { received: true, ignored: true, reason: 'missing_data' };
+    const status = String(data.status ?? '').toLowerCase();
+    if (status && status !== 'success') return { received: true, ignored: true, reason: 'payment_not_successful' };
+
+    const intentId = data?.metadata?.intentId as string | undefined;
+    if (!intentId) return { received: true, ignored: true, reason: 'missing_intent_id' };
+
+    const result = await this.prisma.$transaction(async (tx) => {
+      const intent = await tx.tournamentPaymentIntent.findUnique({
+        where: { id: intentId },
+        include: {
+          profile: { select: { id: true, email: true, username: true, avatarUrl: true } },
+          tournament: { select: { id: true, tournamentName: true, entryFeeKobo: true } },
+        },
+      });
+      if (!intent) return { received: true, ignored: true, reason: 'intent_not_found' };
+      if (intent.status === 'PAID') return { received: true, processed: true, alreadyProcessed: true };
+
+      const currency = String(data.currency ?? '').trim().toUpperCase();
+      if (currency && currency !== 'NGN') {
+        await tx.tournamentPaymentIntent.update({
+          where: { id: intent.id },
+          data: { status: 'FAILED' },
+        });
+        return { received: true, ignored: true, reason: 'currency_mismatch' };
+      }
+
+      const amountKobo = this.extractPaidAmountKobo(data);
+      if (amountKobo === null || amountKobo !== intent.amountKobo) {
+        await tx.tournamentPaymentIntent.update({
+          where: { id: intent.id },
+          data: { status: 'FAILED' },
+        });
+        return { received: true, ignored: true, reason: 'amount_mismatch' };
+      }
+
+      await tx.tournamentPaymentIntent.update({
+        where: { id: intent.id },
+        data: { status: 'PAID', paidAt: new Date() },
+      });
+
+      await tx.tournamentRegistration.upsert({
+        where: {
+          tournamentId_profileId: {
+            tournamentId: intent.tournamentId,
+            profileId: intent.profileId,
+          },
+        },
+        create: {
+          tournamentId: intent.tournamentId,
+          profileId: intent.profileId,
+          track: intent.track,
+          playerName: intent.playerName || intent.profile.username || 'Player',
+          guildName: intent.guildName,
+          representativeName: intent.representativeName,
+          avatarUrlSnapshot: intent.profile.avatarUrl ?? null,
+        },
+        update: {
+          track: intent.track,
+          playerName: intent.playerName || intent.profile.username || 'Player',
+          guildName: intent.guildName,
+          representativeName: intent.representativeName,
+          avatarUrlSnapshot: intent.profile.avatarUrl ?? null,
+        },
+      });
+
+      await tx.adminAuditLog.create({
+        data: {
+          action: 'TOURNAMENT_PAYMENT_CONFIRMED',
+          details: {
+            intentId: intent.id,
+            tournamentId: intent.tournamentId,
+            profileId: intent.profileId,
+            amountKobo,
+            reference: intent.reference,
+          },
+        },
+      });
+
+      await this.emailService.sendAdminTournamentPaymentEmail({
+        username: intent.profile.username,
+        email: intent.profile.email,
+        tournamentName: intent.tournament.tournamentName,
+        track: intent.track,
+        amountKobo: intent.amountKobo,
+      });
+
+      return { received: true, processed: true };
+    });
+
+    return result;
   }
 
   async createTournament(dto: CreateTournamentDto) {
@@ -159,5 +256,152 @@ export class TournamentsService {
         },
       },
     });
+  }
+
+  async updateTournament(tournamentId: string, dto: UpdateTournamentDto) {
+    const existing = await this.prisma.tournament.findUnique({
+      where: { id: tournamentId },
+      select: { id: true },
+    });
+
+    if (!existing) {
+      throw new NotFoundException('Tournament not found');
+    }
+
+    return this.prisma.tournament.update({
+      where: { id: tournamentId },
+      data: {
+        ...(dto.gameName !== undefined ? { gameName: dto.gameName.trim() } : {}),
+        ...(dto.tournamentName !== undefined ? { tournamentName: dto.tournamentName.trim() } : {}),
+        ...(dto.seasonName !== undefined ? { seasonName: dto.seasonName.trim() } : {}),
+        ...(dto.imageUrl !== undefined ? { imageUrl: dto.imageUrl.trim() } : {}),
+        ...(dto.entryFeeKobo !== undefined ? { entryFeeKobo: dto.entryFeeKobo } : {}),
+        ...(dto.prizePoolText !== undefined ? { prizePoolText: dto.prizePoolText.trim() } : {}),
+        ...(dto.startsAt !== undefined ? { startsAt: new Date(dto.startsAt) } : {}),
+        ...(dto.status !== undefined ? { status: dto.status } : {}),
+        ...(dto.rules !== undefined
+          ? { rules: dto.rules.map((item) => item.trim()).filter(Boolean) }
+          : {}),
+      },
+    });
+  }
+
+  async deleteTournament(tournamentId: string) {
+    const existing = await this.prisma.tournament.findUnique({
+      where: { id: tournamentId },
+      select: { id: true },
+    });
+
+    if (!existing) {
+      throw new NotFoundException('Tournament not found');
+    }
+
+    await this.prisma.tournamentRegistration.deleteMany({
+      where: { tournamentId },
+    });
+
+    await this.prisma.tournament.delete({
+      where: { id: tournamentId },
+    });
+
+    return { success: true };
+  }
+
+  private async initializeKorapayCheckout(params: {
+    email: string;
+    amountKobo: number;
+    reference: string;
+    metadata: Record<string, string>;
+  }) {
+    const korapaySecret = process.env.KORAPAY_SECRET_KEY?.trim().replace(/^['"]|['"]$/g, '');
+    if (!korapaySecret) throw new BadRequestException('KORAPAY_SECRET_KEY is missing');
+
+    const callbackBase = process.env.KORAPAY_CALLBACK_URL || process.env.FRONTEND_BASE_URL;
+    if (!callbackBase) {
+      throw new BadRequestException('KORAPAY_CALLBACK_URL (or FRONTEND_BASE_URL) is required for checkout redirect');
+    }
+    const callbackUrl = this.normalizeAbsoluteUrl(
+      callbackBase.includes('/payment/complete') ? callbackBase : `${callbackBase}/payment/complete`,
+      'KORAPAY_CALLBACK_URL',
+    );
+
+    const webhookEnv = process.env.KORAPAY_CHECKOUT_WEBHOOK_URL || process.env.BACKEND_BASE_URL;
+    const notificationUrl = webhookEnv
+      ? this.normalizeAbsoluteUrl(
+          webhookEnv.includes('/tournaments/webhook/korapay')
+            ? webhookEnv
+            : `${webhookEnv}/tournaments/webhook/korapay`,
+          'KORAPAY_CHECKOUT_WEBHOOK_URL',
+        )
+      : undefined;
+
+    const response = await fetch('https://api.korapay.com/merchant/api/v1/charges/initialize', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${korapaySecret}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        amount: Number((params.amountKobo / 100).toFixed(2)),
+        currency: 'NGN',
+        reference: params.reference,
+        redirect_url: callbackUrl,
+        ...(notificationUrl ? { notification_url: notificationUrl } : {}),
+        customer: { email: params.email },
+        metadata: params.metadata,
+      }),
+    });
+
+    if (!response.ok) {
+      throw new BadRequestException(await this.readProviderErrorMessage(response, 'Failed to initialize Korapay checkout'));
+    }
+
+    const payload = (await response.json()) as {
+      status?: boolean;
+      message?: string;
+      data?: { checkout_url?: string; payment_url?: string; authorization_url?: string };
+    };
+    if (!payload.status || !payload.data) {
+      throw new BadRequestException(payload.message || 'Korapay checkout initialization failed');
+    }
+    const checkoutUrl = payload.data.checkout_url || payload.data.payment_url || payload.data.authorization_url;
+    if (!checkoutUrl) throw new BadRequestException('Korapay checkout URL missing in response');
+    return checkoutUrl;
+  }
+
+  private normalizeAbsoluteUrl(value: string, fieldName: string) {
+    const trimmed = value.trim().replace(/\/+$/, '');
+    if (!/^https?:\/\//i.test(trimmed)) {
+      throw new BadRequestException(`${fieldName} must be an absolute URL (https://...)`);
+    }
+    return trimmed;
+  }
+
+  private async readProviderErrorMessage(response: Response, fallback: string) {
+    try {
+      const payload = (await response.json()) as {
+        message?: string;
+        error?: string;
+        errors?: Array<{ message?: string }>;
+      };
+      if (typeof payload.message === 'string' && payload.message.trim().length > 0) return payload.message;
+      if (typeof payload.error === 'string' && payload.error.trim().length > 0) return payload.error;
+      const nested = payload.errors?.find((item) => typeof item.message === 'string' && item.message.trim().length > 0)?.message;
+      if (nested) return nested;
+    } catch {}
+    try {
+      const text = await response.text();
+      if (text.trim().length > 0) return text;
+    } catch {}
+    return fallback;
+  }
+
+  private extractPaidAmountKobo(paymentData: Record<string, unknown>): number | null {
+    const candidates = [paymentData.amount, paymentData.amount_paid, paymentData.paid_amount];
+    for (const value of candidates) {
+      if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) continue;
+      return Math.round(value * 100);
+    }
+    return null;
   }
 }
