@@ -1100,6 +1100,12 @@ const readyToGoStepsCompleted = useMemo(() => {
             onClick={() => setActiveTab("overview")}
           />
           <TabButton
+            active={activeTab === "tournaments"}
+            label="Tournaments"
+            icon={<FaTrophy className="text-[11px]" />}
+            onClick={() => setActiveTab("tournaments")}
+          />
+          <TabButton
             active={activeTab === "listings"}
             label="Manage Listings"
             icon={<FaStore className="text-[11px]" />}
@@ -1123,12 +1129,6 @@ const readyToGoStepsCompleted = useMemo(() => {
             icon={<FaTrophy className="text-[11px]" />}
             onClick={() => setActiveTab("achievements")}
             showAlertDot={readyAchievementItems.length > 0}
-          />
-          <TabButton
-            active={activeTab === "tournaments"}
-            label="Tournaments"
-            icon={<FaTrophy className="text-[11px]" />}
-            onClick={() => setActiveTab("tournaments")}
           />
           <TabButton
             active={activeTab === "wallet"}
