@@ -52,7 +52,18 @@ export async function fetchTournaments() {
 export async function registerTournament(
   accessToken: string,
   tournamentId: string,
-  track: "FREELANCE_GAMER" | "GAMER_GUILD",
+  payload:
+    | {
+        track: "FREELANCE_GAMER";
+        useGhostUsername: boolean;
+        playerName?: string;
+      }
+    | {
+        track: "GAMER_GUILD";
+        useDefaultGuildName: boolean;
+        guildName?: string;
+        representativeName: string;
+      },
 ) {
   const response = await fetch(`${apiBaseUrl()}/tournaments/${tournamentId}/register`, {
     method: "POST",
@@ -60,7 +71,7 @@ export async function registerTournament(
       Authorization: `Bearer ${accessToken}`,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({ track }),
+    body: JSON.stringify(payload),
   });
 
   if (!response.ok) {

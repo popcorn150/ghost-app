@@ -27,6 +27,7 @@ import {
   FaTwitter,
   FaUserCog,
   FaWallet,
+  FaTimes,
   FaYoutube,
 } from "react-icons/fa";
 import { toast } from "sonner";
@@ -45,7 +46,7 @@ import {
 import { formatListingPrice } from "@/lib/api/listings";
 import { fetchUnreadNotificationCount } from "@/lib/api/notifications";
 import { fetchOwnedAccounts, type OwnedAccountOrder } from "@/lib/api/orders";
-import { fetchTournaments, type TournamentItem } from "@/lib/api/tournaments";
+import { fetchTournaments, registerTournament, type TournamentItem } from "@/lib/api/tournaments";
 import {
   clearWalletTransactions,
   createWithdrawalRequest,
@@ -217,6 +218,15 @@ export default function DashboardPage() {
   const [tournaments, setTournaments] = useState<TournamentItem[]>([]);
   const [isTournamentsLoading, setIsTournamentsLoading] = useState(true);
   const [tournamentsError, setTournamentsError] = useState<string | null>(null);
+  const [registeringTournamentId, setRegisteringTournamentId] = useState<string | null>(null);
+  const [isTournamentModalOpen, setIsTournamentModalOpen] = useState(false);
+  const [selectedTournamentId, setSelectedTournamentId] = useState<string | null>(null);
+  const [selectedTrack, setSelectedTrack] = useState<"FREELANCE_GAMER" | "GAMER_GUILD">("FREELANCE_GAMER");
+  const [useGhostUsername, setUseGhostUsername] = useState(true);
+  const [freelancePlayerName, setFreelancePlayerName] = useState("");
+  const [useDefaultGuildName, setUseDefaultGuildName] = useState(true);
+  const [guildName, setGuildName] = useState("");
+  const [guildRepresentativeName, setGuildRepresentativeName] = useState("");
 
   const [bioDraft, setBioDraft] = useState("");
   const [socialsDraft, setSocialsDraft] = useState<Array<{ label: string; url: string }>>([]);
@@ -270,6 +280,62 @@ const readyToGoStepsCompleted = useMemo(() => {
 
     return () => window.clearInterval(intervalId);
   }, []);
+
+  const openTournamentModal = (tournamentId: string, track: "FREELANCE_GAMER" | "GAMER_GUILD") => {
+    setSelectedTournamentId(tournamentId);
+    setSelectedTrack(track);
+    setUseGhostUsername(true);
+    setFreelancePlayerName("");
+    setUseDefaultGuildName(true);
+    setGuildName("");
+    setGuildRepresentativeName("");
+    setIsTournamentModalOpen(true);
+  };
+
+  const closeTournamentModal = () => {
+    if (registeringTournamentId) return;
+    setIsTournamentModalOpen(false);
+    setSelectedTournamentId(null);
+  };
+
+  const handleConfirmTournamentRegistration = async () => {
+    if (!selectedTournamentId) return;
+
+    try {
+      const supabase = getSupabaseClient();
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
+      if (!session?.access_token) {
+        throw new Error("Session expired. Sign in again.");
+      }
+
+      setRegisteringTournamentId(selectedTournamentId);
+      if (selectedTrack === "FREELANCE_GAMER") {
+        await registerTournament(session.access_token, selectedTournamentId, {
+          track: "FREELANCE_GAMER",
+          useGhostUsername,
+          playerName: useGhostUsername ? undefined : freelancePlayerName.trim(),
+        });
+      } else {
+        await registerTournament(session.access_token, selectedTournamentId, {
+          track: "GAMER_GUILD",
+          useDefaultGuildName,
+          guildName: useDefaultGuildName ? undefined : guildName.trim(),
+          representativeName: guildRepresentativeName.trim(),
+        });
+      }
+
+      toast.success("Tournament registration submitted.");
+      setIsTournamentModalOpen(false);
+      setSelectedTournamentId(null);
+    } catch (registerError) {
+      toast.error(registerError instanceof Error ? registerError.message : "Registration failed.");
+    } finally {
+      setRegisteringTournamentId(null);
+    }
+  };
 
   useEffect(() => {
     let mounted = true;
@@ -1138,7 +1204,7 @@ const readyToGoStepsCompleted = useMemo(() => {
           <TabButton
             active={activeTab === "achievements"}
             label="Achievements"
-            icon={<FaTrophy className="text-[11px]" />}
+            icon={<FaMedal className="text-[11px]" />}
             onClick={() => setActiveTab("achievements")}
             showAlertDot={readyAchievementItems.length > 0}
           />
@@ -1581,12 +1647,14 @@ const readyToGoStepsCompleted = useMemo(() => {
                     <div className="flex flex-wrap gap-2">
                       <button
                         type="button"
+                        onClick={() => openTournamentModal(tournament.id, "FREELANCE_GAMER")}
                         className="rounded-xl bg-primary px-4 py-2 text-xs font-medium text-primary-foreground hover:brightness-110"
                       >
                         Register (Freelance Gamer)
                       </button>
                       <button
                         type="button"
+                        onClick={() => openTournamentModal(tournament.id, "GAMER_GUILD")}
                         className="rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-xs text-foreground hover:bg-white/10"
                       >
                         Register (Gamer Guild)
@@ -1780,6 +1848,103 @@ const readyToGoStepsCompleted = useMemo(() => {
               )}
             </article>
           </section>
+        ) : null}
+
+        {isTournamentModalOpen ? (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4">
+            <button
+              type="button"
+              onClick={closeTournamentModal}
+              className="absolute inset-0 h-full w-full cursor-default"
+              aria-label="Close tournament registration modal"
+            />
+            <section className="relative w-full max-w-lg rounded-2xl border border-white/10 bg-card/95 p-5 shadow-2xl shadow-black/40">
+              <div className="flex items-center justify-between">
+                <h2 className="text-lg font-semibold text-foreground">
+                  {selectedTrack === "FREELANCE_GAMER" ? "Freelance Gamer Registration" : "Gamer Guild Registration"}
+                </h2>
+                <button
+                  type="button"
+                  onClick={closeTournamentModal}
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/15 bg-white/5 text-foreground hover:bg-white/10"
+                  aria-label="Close"
+                >
+                  <FaTimes />
+                </button>
+              </div>
+
+              {selectedTrack === "FREELANCE_GAMER" ? (
+                <div className="mt-4 space-y-3">
+                  <label className="flex items-center gap-2 text-sm text-foreground">
+                    <input
+                      type="radio"
+                      checked={useGhostUsername}
+                      onChange={() => setUseGhostUsername(true)}
+                    />
+                    Use my Ghost username
+                  </label>
+                  <label className="flex items-center gap-2 text-sm text-foreground">
+                    <input
+                      type="radio"
+                      checked={!useGhostUsername}
+                      onChange={() => setUseGhostUsername(false)}
+                    />
+                    Use a unique tournament name
+                  </label>
+                  {!useGhostUsername ? (
+                    <input
+                      value={freelancePlayerName}
+                      onChange={(event) => setFreelancePlayerName(event.target.value)}
+                      placeholder="Tournament player name"
+                      className="w-full rounded-xl border border-white/15 bg-background/60 px-3 py-2 text-sm text-foreground outline-none focus:border-blue-300/50"
+                    />
+                  ) : null}
+                </div>
+              ) : (
+                <div className="mt-4 space-y-3">
+                  <label className="flex items-center gap-2 text-sm text-foreground">
+                    <input
+                      type="radio"
+                      checked={useDefaultGuildName}
+                      onChange={() => setUseDefaultGuildName(true)}
+                    />
+                    Use my default account username as guild name
+                  </label>
+                  <label className="flex items-center gap-2 text-sm text-foreground">
+                    <input
+                      type="radio"
+                      checked={!useDefaultGuildName}
+                      onChange={() => setUseDefaultGuildName(false)}
+                    />
+                    Use a custom guild name
+                  </label>
+                  {!useDefaultGuildName ? (
+                    <input
+                      value={guildName}
+                      onChange={(event) => setGuildName(event.target.value)}
+                      placeholder="Guild name"
+                      className="w-full rounded-xl border border-white/15 bg-background/60 px-3 py-2 text-sm text-foreground outline-none focus:border-blue-300/50"
+                    />
+                  ) : null}
+                  <input
+                    value={guildRepresentativeName}
+                    onChange={(event) => setGuildRepresentativeName(event.target.value)}
+                    placeholder="Representative player name"
+                    className="w-full rounded-xl border border-white/15 bg-background/60 px-3 py-2 text-sm text-foreground outline-none focus:border-blue-300/50"
+                  />
+                </div>
+              )}
+
+              <button
+                type="button"
+                onClick={handleConfirmTournamentRegistration}
+                disabled={Boolean(registeringTournamentId)}
+                className="mt-5 inline-flex w-full items-center justify-center rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:brightness-110 disabled:opacity-60"
+              >
+                {registeringTournamentId ? "Registering..." : "Register"}
+              </button>
+            </section>
+          </div>
         ) : null}
 
         {activeTab === "settings" ? (
