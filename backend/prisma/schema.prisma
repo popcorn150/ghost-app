@@ -465,6 +465,11 @@ model TournamentRegistration {
   id           String   @id @default(cuid())
   tournamentId String
   profileId    String
+  track        TournamentRegistrationTrack
+  playerName   String
+  guildName    String?
+  representativeName String?
+  avatarUrlSnapshot String?
   createdAt    DateTime @default(now())
 
   tournament Tournament @relation(fields: [tournamentId], references: [id])
@@ -473,6 +478,11 @@ model TournamentRegistration {
   @@unique([tournamentId, profileId])
   @@index([tournamentId, createdAt(sort: Desc)])
   @@index([profileId, createdAt(sort: Desc)])
+}
+
+enum TournamentRegistrationTrack {
+  FREELANCE_GAMER
+  GAMER_GUILD
 }
 
 enum TournamentStatus {

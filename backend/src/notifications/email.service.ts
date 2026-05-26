@@ -211,4 +211,25 @@ export class EmailService {
     await this.sendTemplateEmail(params.buyerEmail, buyerTemplate);
     await this.sendTemplateEmail(params.sellerEmail, sellerTemplate);
   }
+
+  async sendAdminTournamentPaymentEmail(params: {
+    username: string | null;
+    email: string;
+    tournamentName: string;
+    track: 'FREELANCE_GAMER' | 'GAMER_GUILD';
+    amountKobo: number;
+  }) {
+    const subject = `Tournament payment received - ${params.tournamentName}`;
+    const text = [
+      'A tournament registration payment was completed.',
+      '',
+      `Username: ${params.username || 'N/A'}`,
+      `Email: ${params.email}`,
+      `Tournament: ${params.tournamentName}`,
+      `Track: ${params.track}`,
+      `Amount: ${params.amountKobo} kobo`,
+    ].join('\n');
+
+    await this.sendTemplateEmail(process.env.ADMIN_EMAIL!, { subject, text });
+  }
 }

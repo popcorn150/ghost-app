@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateTournamentDto } from './dto/create-tournament.dto';
+import { RegisterTournamentDto } from './dto/register-tournament.dto';
 
 @Injectable()
 export class TournamentsService {
@@ -19,7 +20,7 @@ export class TournamentsService {
     });
   }
 
-  async registerForTournament(profileId: string, tournamentId: string, track: 'FREELANCE_GAMER' | 'GAMER_GUILD') {
+  async registerForTournament(profileId: string, tournamentId: string, dto: RegisterTournamentDto) {
     const tournament = await this.prisma.tournament.findUnique({
       where: { id: tournamentId },
       select: { id: true, status: true },
@@ -33,6 +34,55 @@ export class TournamentsService {
       throw new BadRequestException('Tournament registration is closed');
     }
 
+    const profile = await this.prisma.profile.findUnique({
+      where: { id: profileId },
+      select: { id: true, username: true, avatarUrl: true },
+    });
+
+    if (!profile) {
+      throw new NotFoundException('Profile not found');
+    }
+
+    const track = dto.track === 'GAMER_GUILD' ? 'GAMER_GUILD' : 'FREELANCE_GAMER';
+    let playerName: string;
+    let guildName: string | null = null;
+    let representativeName: string | null = null;
+
+    if (track === 'FREELANCE_GAMER') {
+      if (dto.useGhostUsername !== false) {
+        if (!profile.username?.trim()) {
+          throw new BadRequestException('No Ghost username found. Use a unique tournament name.');
+        }
+        playerName = profile.username.trim();
+      } else {
+        const providedName = dto.playerName?.trim();
+        if (!providedName) {
+          throw new BadRequestException('Tournament player name is required.');
+        }
+        playerName = providedName;
+      }
+    } else {
+      if (dto.useDefaultGuildName !== false) {
+        if (!profile.username?.trim()) {
+          throw new BadRequestException('No default username found. Enter a guild name manually.');
+        }
+        guildName = profile.username.trim();
+      } else {
+        const providedGuildName = dto.guildName?.trim();
+        if (!providedGuildName) {
+          throw new BadRequestException('Guild name is required.');
+        }
+        guildName = providedGuildName;
+      }
+
+      const representative = dto.representativeName?.trim();
+      if (!representative) {
+        throw new BadRequestException('Representative player name is required.');
+      }
+      representativeName = representative;
+      playerName = representative;
+    }
+
     await this.prisma.tournamentRegistration.upsert({
       where: {
         tournamentId_profileId: {
@@ -43,8 +93,19 @@ export class TournamentsService {
       create: {
         tournamentId,
         profileId,
+        track,
+        playerName,
+        guildName,
+        representativeName,
+        avatarUrlSnapshot: profile.avatarUrl ?? null,
       },
-      update: {},
+      update: {
+        track,
+        playerName,
+        guildName,
+        representativeName,
+        avatarUrlSnapshot: profile.avatarUrl ?? null,
+      },
     });
 
     await this.prisma.adminAuditLog.create({
@@ -54,6 +115,9 @@ export class TournamentsService {
           tournamentId,
           profileId,
           track,
+          playerName,
+          guildName,
+          representativeName,
         },
       },
     });
