@@ -46,7 +46,7 @@ import {
 import { formatListingPrice } from "@/lib/api/listings";
 import { fetchUnreadNotificationCount } from "@/lib/api/notifications";
 import { fetchOwnedAccounts, type OwnedAccountOrder } from "@/lib/api/orders";
-import { fetchTournaments, registerTournament, type TournamentItem } from "@/lib/api/tournaments";
+import { fetchTournaments, initializeTournamentCheckout, type TournamentItem } from "@/lib/api/tournaments";
 import {
   clearWalletTransactions,
   createWithdrawalRequest,
@@ -313,23 +313,21 @@ const readyToGoStepsCompleted = useMemo(() => {
 
       setRegisteringTournamentId(selectedTournamentId);
       if (selectedTrack === "FREELANCE_GAMER") {
-        await registerTournament(session.access_token, selectedTournamentId, {
+        const checkout = await initializeTournamentCheckout(session.access_token, selectedTournamentId, {
           track: "FREELANCE_GAMER",
           useGhostUsername,
           playerName: useGhostUsername ? undefined : freelancePlayerName.trim(),
         });
+        window.location.href = checkout.payment.authorizationUrl;
       } else {
-        await registerTournament(session.access_token, selectedTournamentId, {
+        const checkout = await initializeTournamentCheckout(session.access_token, selectedTournamentId, {
           track: "GAMER_GUILD",
           useDefaultGuildName,
           guildName: useDefaultGuildName ? undefined : guildName.trim(),
           representativeName: guildRepresentativeName.trim(),
         });
+        window.location.href = checkout.payment.authorizationUrl;
       }
-
-      toast.success("Tournament registration submitted.");
-      setIsTournamentModalOpen(false);
-      setSelectedTournamentId(null);
     } catch (registerError) {
       toast.error(registerError instanceof Error ? registerError.message : "Registration failed.");
     } finally {

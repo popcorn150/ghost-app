@@ -6,9 +6,11 @@ import { FaRedo } from "react-icons/fa";
 import { toast } from "sonner";
 import {
   createAdminTournament,
+  deleteAdminTournament,
   fetchAdminTournaments,
   fetchAdminPlatformFeeLedger,
   fetchAdminUsers,
+  updateAdminTournament,
   updateAdminWithdrawalStatus,
   fetchAdminAuditLogs,
   fetchAdminDisputes,
@@ -26,6 +28,7 @@ import {
 } from "@/lib/api/admin-disputes";
 import { fetchMyProfile, type ProfileMe } from "@/lib/api/profile";
 import { getSupabaseClient } from "@/lib/supabase/client";
+import { uploadTournamentImage } from "@/lib/supabase/storage";
 
 const ADMIN_EMAIL = process.env.NEXT_PUBLIC_ADMIN_EMAIL?.toLowerCase() ?? null;
 
@@ -128,13 +131,27 @@ export default function AdminPage() {
   const [newTournamentGameName, setNewTournamentGameName] = useState("");
   const [newTournamentSeasonName, setNewTournamentSeasonName] = useState("");
   const [newTournamentName, setNewTournamentName] = useState("");
-  const [newTournamentImageUrl, setNewTournamentImageUrl] = useState("");
+  const [newTournamentImageFile, setNewTournamentImageFile] = useState<File | null>(null);
   const [newTournamentEntryNaira, setNewTournamentEntryNaira] = useState("");
   const [newTournamentPrizeText, setNewTournamentPrizeText] = useState("");
   const [newTournamentStartsAt, setNewTournamentStartsAt] = useState("");
   const [newTournamentStatus, setNewTournamentStatus] = useState<"UPCOMING" | "LIVE" | "ENDED">("UPCOMING");
   const [newTournamentRulesText, setNewTournamentRulesText] = useState("");
   const [creatingTournament, setCreatingTournament] = useState(false);
+  const [isUploadingTournamentImage, setIsUploadingTournamentImage] = useState(false);
+  const [editingTournamentId, setEditingTournamentId] = useState<string | null>(null);
+  const [editTournamentGameName, setEditTournamentGameName] = useState("");
+  const [editTournamentSeasonName, setEditTournamentSeasonName] = useState("");
+  const [editTournamentName, setEditTournamentName] = useState("");
+  const [editTournamentImageUrl, setEditTournamentImageUrl] = useState("");
+  const [editTournamentImageFile, setEditTournamentImageFile] = useState<File | null>(null);
+  const [editTournamentEntryNaira, setEditTournamentEntryNaira] = useState("");
+  const [editTournamentPrizeText, setEditTournamentPrizeText] = useState("");
+  const [editTournamentStartsAt, setEditTournamentStartsAt] = useState("");
+  const [editTournamentStatus, setEditTournamentStatus] = useState<"UPCOMING" | "LIVE" | "ENDED">("UPCOMING");
+  const [editTournamentRulesText, setEditTournamentRulesText] = useState("");
+  const [updatingTournament, setUpdatingTournament] = useState(false);
+  const [deletingTournamentId, setDeletingTournamentId] = useState<string | null>(null);
 
   useEffect(() => {
     let mounted = true;
@@ -234,7 +251,7 @@ export default function AdminPage() {
       !newTournamentGameName.trim() ||
       !newTournamentSeasonName.trim() ||
       !newTournamentName.trim() ||
-      !newTournamentImageUrl.trim() ||
+      !newTournamentImageFile ||
       !newTournamentPrizeText.trim() ||
       !newTournamentStartsAt ||
       !Number.isFinite(entryFeeNaira) ||
@@ -247,11 +264,21 @@ export default function AdminPage() {
     try {
       setCreatingTournament(true);
       setError(null);
+      setIsUploadingTournamentImage(true);
+      const supabase = getSupabaseClient();
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      if (!session?.user?.id) {
+        throw new Error("Session expired. Please sign in again.");
+      }
+      const uploadedImageUrl = await uploadTournamentImage(newTournamentImageFile, session.user.id);
+      setIsUploadingTournamentImage(false);
       await createAdminTournament(key, {
         gameName: newTournamentGameName.trim(),
         seasonName: newTournamentSeasonName.trim(),
         tournamentName: newTournamentName.trim(),
-        imageUrl: newTournamentImageUrl.trim(),
+        imageUrl: uploadedImageUrl,
         startsAt: new Date(newTournamentStartsAt).toISOString(),
         status: newTournamentStatus,
         entryFeeKobo: Math.round(entryFeeNaira * 100),
@@ -263,7 +290,7 @@ export default function AdminPage() {
       setNewTournamentGameName("");
       setNewTournamentSeasonName("");
       setNewTournamentName("");
-      setNewTournamentImageUrl("");
+      setNewTournamentImageFile(null);
       setNewTournamentEntryNaira("");
       setNewTournamentPrizeText("");
       setNewTournamentStartsAt("");
@@ -271,9 +298,113 @@ export default function AdminPage() {
       setNewTournamentRulesText("");
       toast.success("Tournament uploaded.");
     } catch (createError) {
+      setIsUploadingTournamentImage(false);
       setError(createError instanceof Error ? createError.message : "Failed to create tournament.");
     } finally {
       setCreatingTournament(false);
+    }
+  };
+
+  const openEditTournament = (tournament: AdminTournament) => {
+    setEditingTournamentId(tournament.id);
+    setEditTournamentGameName(tournament.gameName);
+    setEditTournamentSeasonName(tournament.seasonName);
+    setEditTournamentName(tournament.tournamentName);
+    setEditTournamentImageUrl(tournament.imageUrl);
+    setEditTournamentImageFile(null);
+    setEditTournamentEntryNaira(String(tournament.entryFeeKobo / 100));
+    setEditTournamentPrizeText(tournament.prizePoolText);
+    setEditTournamentStartsAt(new Date(tournament.startsAt).toISOString().slice(0, 16));
+    setEditTournamentStatus(tournament.status);
+    setEditTournamentRulesText(tournament.rules.join("\n"));
+  };
+
+  const closeEditTournament = () => {
+    if (updatingTournament) return;
+    setEditingTournamentId(null);
+  };
+
+  const handleUpdateTournament = async () => {
+    if (!editingTournamentId) return;
+    const key = adminApiKey.trim();
+    if (!key) {
+      setError("Admin API key is required.");
+      return;
+    }
+
+    const entryFeeNaira = Number(editTournamentEntryNaira);
+    const rules = editTournamentRulesText
+      .split("\n")
+      .map((item) => item.trim())
+      .filter(Boolean);
+
+    if (
+      !editTournamentGameName.trim() ||
+      !editTournamentSeasonName.trim() ||
+      !editTournamentName.trim() ||
+      !editTournamentImageUrl.trim() ||
+      !editTournamentPrizeText.trim() ||
+      !editTournamentStartsAt ||
+      !Number.isFinite(entryFeeNaira) ||
+      rules.length === 0
+    ) {
+      setError("Please complete all tournament fields.");
+      return;
+    }
+
+    try {
+      setUpdatingTournament(true);
+      let imageUrl = editTournamentImageUrl.trim();
+      if (editTournamentImageFile) {
+        setIsUploadingTournamentImage(true);
+        const supabase = getSupabaseClient();
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+        if (!session?.user?.id) {
+          throw new Error("Session expired. Please sign in again.");
+        }
+        imageUrl = await uploadTournamentImage(editTournamentImageFile, session.user.id);
+        setIsUploadingTournamentImage(false);
+      }
+      await updateAdminTournament(key, editingTournamentId, {
+        gameName: editTournamentGameName.trim(),
+        seasonName: editTournamentSeasonName.trim(),
+        tournamentName: editTournamentName.trim(),
+        imageUrl,
+        entryFeeKobo: Math.round(entryFeeNaira * 100),
+        prizePoolText: editTournamentPrizeText.trim(),
+        startsAt: new Date(editTournamentStartsAt).toISOString(),
+        status: editTournamentStatus,
+        rules,
+      });
+      setTournaments(await fetchAdminTournaments(key));
+      setEditingTournamentId(null);
+      toast.success("Tournament updated.");
+    } catch (updateError) {
+      setIsUploadingTournamentImage(false);
+      setError(updateError instanceof Error ? updateError.message : "Failed to update tournament.");
+    } finally {
+      setUpdatingTournament(false);
+    }
+  };
+
+  const handleDeleteTournament = async (tournamentId: string) => {
+    const key = adminApiKey.trim();
+    if (!key) {
+      setError("Admin API key is required.");
+      return;
+    }
+
+    try {
+      setDeletingTournamentId(tournamentId);
+      await deleteAdminTournament(key, tournamentId);
+      setTournaments(await fetchAdminTournaments(key));
+      toast.success("Tournament deleted.");
+    } catch (deleteError) {
+      setError(deleteError instanceof Error ? deleteError.message : "Failed to delete tournament.");
+    } finally {
+      setDeletingTournamentId(null);
     }
   };
 
@@ -1072,12 +1203,15 @@ export default function AdminPage() {
                     placeholder="Tournament title"
                     className="rounded-lg border border-white/15 bg-background/60 px-3 py-2 text-xs text-foreground outline-none focus:border-blue-300/50 sm:col-span-2"
                   />
-                  <input
-                    value={newTournamentImageUrl}
-                    onChange={(event) => setNewTournamentImageUrl(event.target.value)}
-                    placeholder="Game image URL"
-                    className="rounded-lg border border-white/15 bg-background/60 px-3 py-2 text-xs text-foreground outline-none focus:border-blue-300/50 sm:col-span-2"
-                  />
+                  <label className="sm:col-span-2 space-y-1">
+                    <span className="text-[11px] text-muted-foreground">Tournament image</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={(event) => setNewTournamentImageFile(event.target.files?.[0] ?? null)}
+                      className="w-full rounded-lg border border-white/15 bg-background/60 px-3 py-2 text-xs text-foreground outline-none focus:border-blue-300/50"
+                    />
+                  </label>
                   <input
                     value={newTournamentEntryNaira}
                     onChange={(event) => setNewTournamentEntryNaira(event.target.value)}
@@ -1118,10 +1252,10 @@ export default function AdminPage() {
                 <button
                   type="button"
                   onClick={handleCreateTournament}
-                  disabled={creatingTournament}
+                  disabled={creatingTournament || isUploadingTournamentImage}
                   className="rounded-lg bg-primary px-3 py-2 text-xs font-medium text-primary-foreground hover:brightness-110 disabled:opacity-60"
                 >
-                  {creatingTournament ? "Uploading..." : "Upload Tournament"}
+                  {creatingTournament || isUploadingTournamentImage ? "Uploading..." : "Upload Tournament"}
                 </button>
 
                 <section className="space-y-3 rounded-xl border border-white/10 bg-card/70 p-3">
@@ -1161,6 +1295,24 @@ export default function AdminPage() {
                             ))}
                           </div>
                         )}
+                      </div>
+
+                      <div className="flex items-center gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => openEditTournament(tournament)}
+                          className="rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 text-[11px] text-foreground hover:bg-white/10"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteTournament(tournament.id)}
+                          disabled={deletingTournamentId === tournament.id}
+                          className="rounded-lg border border-rose-400/35 bg-rose-500/10 px-2.5 py-1 text-[11px] text-rose-100 hover:bg-rose-500/20 disabled:opacity-60"
+                        >
+                          {deletingTournamentId === tournament.id ? "Deleting..." : "Delete"}
+                        </button>
                       </div>
                     </article>
                   ))}
@@ -1411,6 +1563,58 @@ export default function AdminPage() {
 
         {error ? <p className="text-sm text-red-300">{error}</p> : null}
       </section>
+      {editingTournamentId ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4">
+          <button
+            type="button"
+            onClick={closeEditTournament}
+            className="absolute inset-0 h-full w-full cursor-default"
+            aria-label="Close tournament edit modal"
+          />
+          <section className="relative w-full max-w-2xl rounded-2xl border border-white/10 bg-card/95 p-5 shadow-2xl shadow-black/40">
+            <h2 className="text-lg font-semibold text-foreground">Edit Tournament</h2>
+
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <input value={editTournamentGameName} onChange={(event) => setEditTournamentGameName(event.target.value)} placeholder="Game name" className="rounded-lg border border-white/15 bg-background/60 px-3 py-2 text-xs text-foreground outline-none focus:border-blue-300/50" />
+              <input value={editTournamentSeasonName} onChange={(event) => setEditTournamentSeasonName(event.target.value)} placeholder="Season name" className="rounded-lg border border-white/15 bg-background/60 px-3 py-2 text-xs text-foreground outline-none focus:border-blue-300/50" />
+              <input value={editTournamentName} onChange={(event) => setEditTournamentName(event.target.value)} placeholder="Tournament title" className="rounded-lg border border-white/15 bg-background/60 px-3 py-2 text-xs text-foreground outline-none focus:border-blue-300/50 sm:col-span-2" />
+              <div className="sm:col-span-2 space-y-2 rounded-lg border border-white/10 bg-background/40 p-2.5">
+                <p className="text-[11px] text-muted-foreground">Current image</p>
+                <p className="truncate text-[11px] text-foreground/80">{editTournamentImageUrl}</p>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(event) => setEditTournamentImageFile(event.target.files?.[0] ?? null)}
+                  className="w-full rounded-lg border border-white/15 bg-background/60 px-3 py-2 text-xs text-foreground outline-none focus:border-blue-300/50"
+                />
+              </div>
+              <input value={editTournamentEntryNaira} onChange={(event) => setEditTournamentEntryNaira(event.target.value)} placeholder="Entry fee (naira)" className="rounded-lg border border-white/15 bg-background/60 px-3 py-2 text-xs text-foreground outline-none focus:border-blue-300/50" />
+              <input value={editTournamentPrizeText} onChange={(event) => setEditTournamentPrizeText(event.target.value)} placeholder="Prize pool text" className="rounded-lg border border-white/15 bg-background/60 px-3 py-2 text-xs text-foreground outline-none focus:border-blue-300/50" />
+              <input type="datetime-local" value={editTournamentStartsAt} onChange={(event) => setEditTournamentStartsAt(event.target.value)} className="rounded-lg border border-white/15 bg-background/60 px-3 py-2 text-xs text-foreground outline-none focus:border-blue-300/50" />
+              <select value={editTournamentStatus} onChange={(event) => setEditTournamentStatus(event.target.value as "UPCOMING" | "LIVE" | "ENDED")} className="rounded-lg border border-white/15 bg-background/60 px-3 py-2 text-xs text-foreground outline-none focus:border-blue-300/50">
+                <option value="UPCOMING">UPCOMING</option>
+                <option value="LIVE">LIVE</option>
+                <option value="ENDED">ENDED</option>
+              </select>
+            </div>
+
+            <textarea
+              value={editTournamentRulesText}
+              onChange={(event) => setEditTournamentRulesText(event.target.value)}
+              rows={5}
+              placeholder={"Rules (one per line)\nNo cheating"}
+              className="mt-3 w-full rounded-lg border border-white/15 bg-background/60 px-3 py-2 text-xs text-foreground outline-none focus:border-blue-300/50"
+            />
+
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button type="button" onClick={closeEditTournament} disabled={updatingTournament} className="inline-flex flex-1 items-center justify-center rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-xs text-foreground hover:bg-white/10 disabled:opacity-60">Cancel</button>
+              <button type="button" onClick={handleUpdateTournament} disabled={updatingTournament} className="inline-flex flex-1 items-center justify-center rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground hover:brightness-110 disabled:opacity-60">
+                {updatingTournament ? "Saving..." : "Save Changes"}
+              </button>
+            </div>
+          </section>
+        </div>
+      ) : null}
       {statusModalOpen ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4">
           <button

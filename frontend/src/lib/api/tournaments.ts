@@ -49,7 +49,7 @@ export async function fetchTournaments() {
   return (await response.json()) as TournamentItem[];
 }
 
-export async function registerTournament(
+export async function initializeTournamentCheckout(
   accessToken: string,
   tournamentId: string,
   payload:
@@ -65,7 +65,7 @@ export async function registerTournament(
         representativeName: string;
       },
 ) {
-  const response = await fetch(`${apiBaseUrl()}/tournaments/${tournamentId}/register`, {
+  const response = await fetch(`${apiBaseUrl()}/tournaments/${tournamentId}/checkout`, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${accessToken}`,
@@ -75,8 +75,15 @@ export async function registerTournament(
   });
 
   if (!response.ok) {
-    throw new Error(await parseError(response, `Failed to register (${response.status})`));
+    throw new Error(await parseError(response, `Failed to initialize checkout (${response.status})`));
   }
 
-  return (await response.json()) as { success: boolean };
+  return (await response.json()) as {
+    success: boolean;
+    payment: {
+      provider: "KORAPAY";
+      reference: string;
+      authorizationUrl: string;
+    };
+  };
 }

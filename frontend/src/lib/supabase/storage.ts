@@ -66,3 +66,26 @@ export async function uploadProfileAvatar(file: File, userId: string) {
 
   return data.publicUrl;
 }
+
+export async function uploadTournamentImage(file: File, userId: string) {
+  const supabase = getSupabaseClient();
+  const bucket = storageBucketName();
+  const path = `tournaments/${userId}/${Date.now()}-${safeFileName(file.name)}`;
+
+  const { error: uploadError } = await supabase.storage.from(bucket).upload(path, file, {
+    cacheControl: "3600",
+    upsert: true,
+    contentType: file.type || "image/jpeg",
+  });
+
+  if (uploadError) {
+    throw new Error(`Tournament image upload failed: ${uploadError.message}`);
+  }
+
+  const { data } = supabase.storage.from(bucket).getPublicUrl(path);
+  if (!data.publicUrl) {
+    throw new Error("Failed to get tournament image public URL.");
+  }
+
+  return data.publicUrl;
+}

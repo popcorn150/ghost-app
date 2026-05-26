@@ -420,3 +420,49 @@ export async function fetchAdminTournaments(adminApiKey: string) {
 
   return (await response.json()) as AdminTournament[];
 }
+
+export async function updateAdminTournament(
+  adminApiKey: string,
+  tournamentId: string,
+  payload: Partial<{
+    gameName: string;
+    tournamentName: string;
+    seasonName: string;
+    imageUrl: string;
+    entryFeeKobo: number;
+    prizePoolText: string;
+    startsAt: string;
+    status: "UPCOMING" | "LIVE" | "ENDED";
+    rules: string[];
+  }>,
+) {
+  const baseUrl = apiBaseUrl();
+  const response = await fetch(`${baseUrl}/admin/tournaments/${tournamentId}`, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
+      ...withAdminHeaders(adminApiKey),
+    },
+    body: JSON.stringify(payload),
+  });
+
+  if (!response.ok) {
+    throw new Error(await parseError(response, `Failed to update tournament (${response.status})`));
+  }
+
+  return (await response.json()) as AdminTournament;
+}
+
+export async function deleteAdminTournament(adminApiKey: string, tournamentId: string) {
+  const baseUrl = apiBaseUrl();
+  const response = await fetch(`${baseUrl}/admin/tournaments/${tournamentId}`, {
+    method: "DELETE",
+    headers: withAdminHeaders(adminApiKey),
+  });
+
+  if (!response.ok) {
+    throw new Error(await parseError(response, `Failed to delete tournament (${response.status})`));
+  }
+
+  return (await response.json()) as { success: boolean };
+}
