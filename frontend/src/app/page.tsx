@@ -234,10 +234,10 @@ export default function Home() {
               GAMING GEAR
             </Link>
             <Link href="/ghost-academy" className="hover:text-cyan-300">
-              GHOST ACADEMY
+              ACADEMY
             </Link>
             <Link href="/ghost-announcements" className="hover:text-cyan-300">
-              GHOST ANNOUNCEMENTS
+              NEWS
             </Link>
             <button
               type="button"
@@ -286,14 +286,14 @@ export default function Home() {
               onClick={() => setIsNavOpen(false)}
               className="block border-b border-white/10 px-3 py-2 text-sm text-foreground hover:bg-white/5"
             >
-              GHOST ACADEMY
+              ACADEMY
             </Link>
             <Link
               href="/ghost-announcements"
               onClick={() => setIsNavOpen(false)}
               className="block px-3 py-2 text-sm text-foreground hover:bg-white/5"
             >
-              GHOST ANNOUNCEMENTS
+              NEWS
             </Link>
           </div>
         </div>

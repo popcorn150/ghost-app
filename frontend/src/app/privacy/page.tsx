@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ContactUsButton } from "@/components/contact-us-button";
 
 export const metadata: Metadata = {
   title: "Privacy Policy | GhostPlay",
@@ -14,8 +15,8 @@ export default function PrivacyPage() {
         <p className="mt-3 text-sm text-muted-foreground">Effective Date: March 18, 2026</p>
 
         <p className="mt-6 text-sm leading-7 text-foreground/95 sm:text-base">
-          This Privacy Policy explains how <strong>GHOSTLLC VENTURES</strong> (&quotGhost&quot, &quotwe&quot, &quotus&quot, or &quotour&quot)
-          collects, uses, and protects your information when you use <strong>GHOSTPLAY</strong> (the &quotPlatform&quot).
+          This Privacy Policy explains how <strong>GHOSTLLC VENTURES</strong> (&quot;Ghost&quot;, &quot;we&quot;, &quot;us&quot;, or &quot;our&quot;)
+          collects, uses, and protects your information when you use <strong>GHOSTPLAY</strong> (the &quot;Platform&quot;).
         </p>
         <p className="mt-3 text-sm leading-7 text-foreground/95 sm:text-base">
           By using the Platform, you agree to the collection and use of information in accordance with this policy.
@@ -155,9 +156,7 @@ export default function PrivacyPage() {
 
         <h2 className="mt-8 text-lg font-semibold text-foreground">12. Contact</h2>
         <p className="mt-3 text-sm leading-7 text-foreground/95 sm:text-base">For privacy-related questions, contact:</p>
-        <a href="mailto:support@ghostplay.store" className="mt-2 inline-flex text-sm text-cyan-300 hover:underline">
-          support@ghostplay.store
-        </a>
+        <ContactUsButton className="mt-2 inline-flex rounded-xl bg-primary px-4 py-2 text-xs font-medium text-primary-foreground hover:brightness-110" />
 
         <p className="mt-8 text-sm leading-7 text-foreground/95 sm:text-base">
           By using Ghost, you acknowledge that you have read and understood this Privacy Policy.

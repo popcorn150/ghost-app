@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ContactUsButton } from "@/components/contact-us-button";
 
 export const metadata: Metadata = {
   title: "Terms of Service | GhostPlay",
@@ -15,10 +16,10 @@ export default function TermsPage() {
 
         <p className="mt-6 text-sm leading-7 text-foreground/95 sm:text-base">
           Welcome to <strong>GHOSTPLAY</strong>, a platform operated by <strong>GHOSTLLC VENTURES</strong>
-          (&quotGhost&quot, &quotwe&quot, &quotus&quot, or &quotour&quot).
+          (&quot;Ghost&quot;, &quot;we&quot;, &quot;us&quot;, or &quot;our&quot;).
         </p>
         <p className="mt-3 text-sm leading-7 text-foreground/95 sm:text-base">
-          These Terms of Service (&quotTerms&quot) govern your access to and use of the Ghost platform, including all
+          These Terms of Service (&quot;Terms&quot;) govern your access to and use of the Ghost platform, including all
           services, features, listings, and transaction flows available through our website.
         </p>
         <p className="mt-3 text-sm leading-7 text-foreground/95 sm:text-base">
@@ -137,7 +138,7 @@ export default function TermsPage() {
           <li>User misconduct or fraud.</li>
           <li>Indirect, incidental, or consequential damages.</li>
         </ul>
-        <p className="mt-3 text-sm leading-7 text-foreground/95 sm:text-base">All services are provided &quotas is&quot without warranties of any kind.</p>
+        <p className="mt-3 text-sm leading-7 text-foreground/95 sm:text-base">All services are provided &quot;as is&quot; without warranties of any kind.</p>
 
         <h2 className="mt-8 text-lg font-semibold text-foreground">10. Termination</h2>
         <p className="mt-3 text-sm leading-7 text-foreground/95 sm:text-base">Ghost reserves the right to:</p>
@@ -165,9 +166,7 @@ export default function TermsPage() {
 
         <h2 className="mt-8 text-lg font-semibold text-foreground">13. Contact</h2>
         <p className="mt-3 text-sm leading-7 text-foreground/95 sm:text-base">For inquiries or support, contact:</p>
-        <a href="mailto:support@ghostplay.store" className="mt-2 inline-flex text-sm text-cyan-300 hover:underline">
-          support@ghostplay.store
-        </a>
+        <ContactUsButton className="mt-2 inline-flex rounded-xl bg-primary px-4 py-2 text-xs font-medium text-primary-foreground hover:brightness-110" />
 
         <p className="mt-8 text-sm leading-7 text-foreground/95 sm:text-base">
           By using Ghost, you acknowledge that you understand and agree to these Terms.

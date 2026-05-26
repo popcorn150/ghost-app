@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ContactUsButton } from "@/components/contact-us-button";
 
 export const metadata: Metadata = {
   title: "Refund Policy | GhostPlay",
@@ -14,9 +15,9 @@ export default function RefundPolicyPage() {
         <p className="mt-3 text-sm text-muted-foreground">Effective Date: March 18, 2026</p>
 
         <p className="mt-6 text-sm leading-7 text-foreground/95 sm:text-base">
-          This Refund & Dispute Policy (&quotPolicy&quot) outlines how refunds, disputes, and transaction reversals are
-          handled on <strong>GHOSTPLAY</strong>, operated by <strong>GHOSTLLC VENTURES</strong> (&quotGhost&quot, &quotwe&quot,
-          &quotus&quot, or &quotour&quot).
+          This Refund & Dispute Policy (&quot;Policy&quot;) outlines how refunds, disputes, and transaction reversals are
+          handled on <strong>GHOSTPLAY</strong>, operated by <strong>GHOSTLLC VENTURES</strong> (&quot;Ghost&quot;, &quot;we&quot;,
+          &quot;us&quot;, or &quot;our&quot;).
         </p>
         <p className="mt-3 text-sm leading-7 text-foreground/95 sm:text-base">
           By using the platform, you agree to this Policy.
@@ -128,9 +129,7 @@ export default function RefundPolicyPage() {
 
         <h2 className="mt-8 text-lg font-semibold text-foreground">10. Contact</h2>
         <p className="mt-3 text-sm leading-7 text-foreground/95 sm:text-base">For refund or dispute inquiries, contact:</p>
-        <a href="mailto:support@ghostplay.store" className="mt-2 inline-flex text-sm text-cyan-300 hover:underline">
-          support@ghostplay.store
-        </a>
+        <ContactUsButton className="mt-2 inline-flex rounded-xl bg-primary px-4 py-2 text-xs font-medium text-primary-foreground hover:brightness-110" />
 
         <p className="mt-8 text-sm leading-7 text-foreground/95 sm:text-base">
           By using Ghost, you acknowledge and agree to this Refund & Dispute Policy.
