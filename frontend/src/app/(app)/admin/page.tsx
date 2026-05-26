@@ -5,6 +5,8 @@ import Link from "next/link";
 import { FaRedo } from "react-icons/fa";
 import { toast } from "sonner";
 import {
+  createAdminTournament,
+  fetchAdminTournaments,
   fetchAdminPlatformFeeLedger,
   fetchAdminUsers,
   updateAdminWithdrawalStatus,
@@ -18,6 +20,7 @@ import {
   type AdminDeletedUser,
   type AdminDispute,
   type AdminPlatformFeeEntry,
+  type AdminTournament,
   type AdminUser,
   type AdminWithdrawal,
 } from "@/lib/api/admin-disputes";
@@ -83,12 +86,13 @@ export default function AdminPage() {
   const [profile, setProfile] = useState<ProfileMe | null>(null);
   const [adminApiKey, setAdminApiKey] = useState("");
   const [isUnlocked, setIsUnlocked] = useState(false);
-  const [primaryView, setPrimaryView] = useState<"disputes" | "users">("disputes");
+  const [primaryView, setPrimaryView] = useState<"disputes" | "users" | "tournaments">("disputes");
   const [activeView, setActiveView] = useState<"active" | "closed">("active");
   const [disputes, setDisputes] = useState<AdminDispute[]>([]);
   const [withdrawals, setWithdrawals] = useState<AdminWithdrawal[]>([]);
   const [logs, setLogs] = useState<AdminAuditLogItem[]>([]);
   const [platformFeeEntries, setPlatformFeeEntries] = useState<AdminPlatformFeeEntry[]>([]);
+  const [tournaments, setTournaments] = useState<AdminTournament[]>([]);
   const [platformFeeTotalKobo, setPlatformFeeTotalKobo] = useState(0);
   const [platformFeeCount, setPlatformFeeCount] = useState(0);
   const [users, setUsers] = useState<AdminUser[]>([]);
@@ -105,6 +109,7 @@ export default function AdminPage() {
   const [loadingWithdrawals, setLoadingWithdrawals] = useState(false);
   const [loadingLogs, setLoadingLogs] = useState(false);
   const [loadingPlatformFees, setLoadingPlatformFees] = useState(false);
+  const [loadingTournaments, setLoadingTournaments] = useState(false);
   const [loadingUsers, setLoadingUsers] = useState(false);
   const [loadingDeletedUsers, setLoadingDeletedUsers] = useState(false);
   const [actionBusyId, setActionBusyId] = useState<string | null>(null);
@@ -120,6 +125,16 @@ export default function AdminPage() {
   const [statusReceiptImageUrl, setStatusReceiptImageUrl] = useState("");
   const [statusReason, setStatusReason] = useState("");
   const [statusAdminNote, setStatusAdminNote] = useState("");
+  const [newTournamentGameName, setNewTournamentGameName] = useState("");
+  const [newTournamentSeasonName, setNewTournamentSeasonName] = useState("");
+  const [newTournamentName, setNewTournamentName] = useState("");
+  const [newTournamentImageUrl, setNewTournamentImageUrl] = useState("");
+  const [newTournamentEntryNaira, setNewTournamentEntryNaira] = useState("");
+  const [newTournamentPrizeText, setNewTournamentPrizeText] = useState("");
+  const [newTournamentStartsAt, setNewTournamentStartsAt] = useState("");
+  const [newTournamentStatus, setNewTournamentStatus] = useState<"UPCOMING" | "LIVE" | "ENDED">("UPCOMING");
+  const [newTournamentRulesText, setNewTournamentRulesText] = useState("");
+  const [creatingTournament, setCreatingTournament] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -172,14 +187,16 @@ export default function AdminPage() {
     setLoadingWithdrawals(true);
     setLoadingLogs(true);
     setLoadingPlatformFees(true);
+    setLoadingTournaments(true);
     setError(null);
 
     try {
-      const [nextDisputes, nextWithdrawals, nextLogs, platformLedger] = await Promise.all([
+      const [nextDisputes, nextWithdrawals, nextLogs, platformLedger, nextTournaments] = await Promise.all([
         fetchAdminDisputes(key),
         fetchAdminWithdrawals(key, { limit: 40 }),
         fetchAdminAuditLogs(key, { page: 1, limit: 40 }),
         fetchAdminPlatformFeeLedger(key, 20),
+        fetchAdminTournaments(key),
       ]);
 
       setDisputes(nextDisputes);
@@ -188,6 +205,7 @@ export default function AdminPage() {
       setPlatformFeeEntries(platformLedger.entries);
       setPlatformFeeTotalKobo(platformLedger.totalFeesCapturedKobo);
       setPlatformFeeCount(platformLedger.totalFeeEntries);
+      setTournaments(nextTournaments);
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : "Failed to load admin data.");
     } finally {
@@ -195,6 +213,67 @@ export default function AdminPage() {
       setLoadingWithdrawals(false);
       setLoadingLogs(false);
       setLoadingPlatformFees(false);
+      setLoadingTournaments(false);
+    }
+  };
+
+  const handleCreateTournament = async () => {
+    const key = adminApiKey.trim();
+    if (!key) {
+      setError("Admin API key is required.");
+      return;
+    }
+
+    const entryFeeNaira = Number(newTournamentEntryNaira);
+    const rules = newTournamentRulesText
+      .split("\n")
+      .map((item) => item.trim())
+      .filter(Boolean);
+
+    if (
+      !newTournamentGameName.trim() ||
+      !newTournamentSeasonName.trim() ||
+      !newTournamentName.trim() ||
+      !newTournamentImageUrl.trim() ||
+      !newTournamentPrizeText.trim() ||
+      !newTournamentStartsAt ||
+      !Number.isFinite(entryFeeNaira) ||
+      rules.length === 0
+    ) {
+      setError("Please complete all tournament fields.");
+      return;
+    }
+
+    try {
+      setCreatingTournament(true);
+      setError(null);
+      await createAdminTournament(key, {
+        gameName: newTournamentGameName.trim(),
+        seasonName: newTournamentSeasonName.trim(),
+        tournamentName: newTournamentName.trim(),
+        imageUrl: newTournamentImageUrl.trim(),
+        startsAt: new Date(newTournamentStartsAt).toISOString(),
+        status: newTournamentStatus,
+        entryFeeKobo: Math.round(entryFeeNaira * 100),
+        prizePoolText: newTournamentPrizeText.trim(),
+        rules,
+      });
+      const nextTournaments = await fetchAdminTournaments(key);
+      setTournaments(nextTournaments);
+      setNewTournamentGameName("");
+      setNewTournamentSeasonName("");
+      setNewTournamentName("");
+      setNewTournamentImageUrl("");
+      setNewTournamentEntryNaira("");
+      setNewTournamentPrizeText("");
+      setNewTournamentStartsAt("");
+      setNewTournamentStatus("UPCOMING");
+      setNewTournamentRulesText("");
+      toast.success("Tournament uploaded.");
+    } catch (createError) {
+      setError(createError instanceof Error ? createError.message : "Failed to create tournament.");
+    } finally {
+      setCreatingTournament(false);
     }
   };
 
@@ -523,6 +602,17 @@ export default function AdminPage() {
                     }`}
                   >
                     Users{usersTotal !== null ? ` (${usersTotal})` : ""}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPrimaryView("tournaments")}
+                    className={`shrink-0 snap-start rounded-lg px-3 py-1.5 text-xs ${
+                      primaryView === "tournaments"
+                        ? "bg-primary font-medium text-primary-foreground"
+                        : "border border-white/15 bg-white/5 text-foreground hover:bg-white/10"
+                    }`}
+                  >
+                    Tournaments{tournaments.length > 0 ? ` (${tournaments.length})` : ""}
                   </button>
                 </div>
               </div>
@@ -954,6 +1044,128 @@ export default function AdminPage() {
                   ))}
                 </section>
               </>
+            ) : primaryView === "tournaments" ? (
+              <section className="space-y-4 rounded-2xl border border-white/10 bg-background/50 p-4">
+                <header>
+                  <h2 className="text-sm font-medium text-foreground">Upload Tournament</h2>
+                  <p className="text-xs text-muted-foreground">
+                    Create tournament cards that show up in users dashboard.
+                  </p>
+                </header>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <input
+                    value={newTournamentGameName}
+                    onChange={(event) => setNewTournamentGameName(event.target.value)}
+                    placeholder="Game name (e.g. Fortnite)"
+                    className="rounded-lg border border-white/15 bg-background/60 px-3 py-2 text-xs text-foreground outline-none focus:border-blue-300/50"
+                  />
+                  <input
+                    value={newTournamentSeasonName}
+                    onChange={(event) => setNewTournamentSeasonName(event.target.value)}
+                    placeholder="Season name (e.g. Season 1)"
+                    className="rounded-lg border border-white/15 bg-background/60 px-3 py-2 text-xs text-foreground outline-none focus:border-blue-300/50"
+                  />
+                  <input
+                    value={newTournamentName}
+                    onChange={(event) => setNewTournamentName(event.target.value)}
+                    placeholder="Tournament title"
+                    className="rounded-lg border border-white/15 bg-background/60 px-3 py-2 text-xs text-foreground outline-none focus:border-blue-300/50 sm:col-span-2"
+                  />
+                  <input
+                    value={newTournamentImageUrl}
+                    onChange={(event) => setNewTournamentImageUrl(event.target.value)}
+                    placeholder="Game image URL"
+                    className="rounded-lg border border-white/15 bg-background/60 px-3 py-2 text-xs text-foreground outline-none focus:border-blue-300/50 sm:col-span-2"
+                  />
+                  <input
+                    value={newTournamentEntryNaira}
+                    onChange={(event) => setNewTournamentEntryNaira(event.target.value)}
+                    placeholder="Entry fee in naira"
+                    className="rounded-lg border border-white/15 bg-background/60 px-3 py-2 text-xs text-foreground outline-none focus:border-blue-300/50"
+                  />
+                  <input
+                    value={newTournamentPrizeText}
+                    onChange={(event) => setNewTournamentPrizeText(event.target.value)}
+                    placeholder="Prize pool text (e.g. ₦500,000 + goodies)"
+                    className="rounded-lg border border-white/15 bg-background/60 px-3 py-2 text-xs text-foreground outline-none focus:border-blue-300/50"
+                  />
+                  <input
+                    type="datetime-local"
+                    value={newTournamentStartsAt}
+                    onChange={(event) => setNewTournamentStartsAt(event.target.value)}
+                    className="rounded-lg border border-white/15 bg-background/60 px-3 py-2 text-xs text-foreground outline-none focus:border-blue-300/50"
+                  />
+                  <select
+                    value={newTournamentStatus}
+                    onChange={(event) => setNewTournamentStatus(event.target.value as "UPCOMING" | "LIVE" | "ENDED")}
+                    className="rounded-lg border border-white/15 bg-background/60 px-3 py-2 text-xs text-foreground outline-none focus:border-blue-300/50"
+                  >
+                    <option value="UPCOMING">UPCOMING</option>
+                    <option value="LIVE">LIVE</option>
+                    <option value="ENDED">ENDED</option>
+                  </select>
+                </div>
+
+                <textarea
+                  value={newTournamentRulesText}
+                  onChange={(event) => setNewTournamentRulesText(event.target.value)}
+                  placeholder={"Rules (one line per rule)\nSolo only\nNo cheating"}
+                  rows={5}
+                  className="w-full rounded-lg border border-white/15 bg-background/60 px-3 py-2 text-xs text-foreground outline-none focus:border-blue-300/50"
+                />
+
+                <button
+                  type="button"
+                  onClick={handleCreateTournament}
+                  disabled={creatingTournament}
+                  className="rounded-lg bg-primary px-3 py-2 text-xs font-medium text-primary-foreground hover:brightness-110 disabled:opacity-60"
+                >
+                  {creatingTournament ? "Uploading..." : "Upload Tournament"}
+                </button>
+
+                <section className="space-y-3 rounded-xl border border-white/10 bg-card/70 p-3">
+                  <h3 className="text-xs font-medium text-foreground">Tournaments & Registrants</h3>
+                  {loadingTournaments ? (
+                    <div className="space-y-2">
+                      <div className="ghost-skeleton h-12" />
+                      <div className="ghost-skeleton h-12" />
+                    </div>
+                  ) : null}
+                  {!loadingTournaments && tournaments.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">No tournaments uploaded yet.</p>
+                  ) : null}
+
+                  {tournaments.map((tournament) => (
+                    <article key={tournament.id} className="space-y-2 rounded-lg border border-white/10 bg-background/45 p-3">
+                      <p className="text-sm font-medium text-foreground">
+                        {tournament.gameName} • {tournament.tournamentName}
+                      </p>
+                      <p className="text-[11px] text-muted-foreground">
+                        {tournament.seasonName} • {tournament.status} • {new Date(tournament.startsAt).toLocaleString()}
+                      </p>
+                      <p className="text-[11px] text-muted-foreground">
+                        Entry: ₦{(tournament.entryFeeKobo / 100).toLocaleString()} • Prize: {tournament.prizePoolText}
+                      </p>
+
+                      <div className="space-y-1">
+                        <p className="text-[11px] text-foreground">Registrants ({tournament.registrations.length})</p>
+                        {tournament.registrations.length === 0 ? (
+                          <p className="text-[11px] text-muted-foreground">No registrations yet.</p>
+                        ) : (
+                          <div className="space-y-1">
+                            {tournament.registrations.map((registration) => (
+                              <p key={registration.id} className="text-[11px] text-muted-foreground">
+                                {registration.profile.username || "No username"} • {registration.profile.email}
+                              </p>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </article>
+                  ))}
+                </section>
+              </section>
             ) : (
               <section className="space-y-3 rounded-2xl border border-white/10 bg-background/50 p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">

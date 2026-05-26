@@ -119,6 +119,32 @@ export type AdminUsersResponse = {
   pagination: { page: number; limit: number; total: number; totalPages: number };
 };
 
+export type AdminTournamentRegistrant = {
+  id: string;
+  createdAt: string;
+  profile: {
+    id: string;
+    username: string | null;
+    email: string;
+  };
+};
+
+export type AdminTournament = {
+  id: string;
+  gameName: string;
+  tournamentName: string;
+  seasonName: string;
+  imageUrl: string;
+  entryFeeKobo: number;
+  prizePoolText: string;
+  startsAt: string;
+  status: "UPCOMING" | "LIVE" | "ENDED";
+  rules: string[];
+  registrations: AdminTournamentRegistrant[];
+  createdAt: string;
+  updatedAt: string;
+};
+
 function apiBaseUrl() {
   const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
   if (!baseUrl) {
@@ -348,4 +374,49 @@ export async function fetchAdminUsers(
   }
 
   return (await response.json()) as AdminUsersResponse;
+}
+
+export async function createAdminTournament(
+  adminApiKey: string,
+  payload: {
+    gameName: string;
+    tournamentName: string;
+    seasonName: string;
+    imageUrl: string;
+    entryFeeKobo: number;
+    prizePoolText: string;
+    startsAt: string;
+    status: "UPCOMING" | "LIVE" | "ENDED";
+    rules: string[];
+  },
+) {
+  const baseUrl = apiBaseUrl();
+  const response = await fetch(`${baseUrl}/admin/tournaments`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...withAdminHeaders(adminApiKey),
+    },
+    body: JSON.stringify(payload),
+  });
+
+  if (!response.ok) {
+    throw new Error(await parseError(response, `Failed to create tournament (${response.status})`));
+  }
+
+  return (await response.json()) as AdminTournament;
+}
+
+export async function fetchAdminTournaments(adminApiKey: string) {
+  const baseUrl = apiBaseUrl();
+  const response = await fetch(`${baseUrl}/admin/tournaments`, {
+    headers: withAdminHeaders(adminApiKey),
+    cache: "no-store",
+  });
+
+  if (!response.ok) {
+    throw new Error(await parseError(response, `Failed to load tournaments (${response.status})`));
+  }
+
+  return (await response.json()) as AdminTournament[];
 }

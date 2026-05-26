@@ -12,6 +12,7 @@ import {
   FaHome,
   FaInstagram,
   FaKey,
+  FaMedal,
   FaPencilAlt,
   FaPlusSquare,
   FaShoppingCart,
@@ -44,6 +45,7 @@ import {
 import { formatListingPrice } from "@/lib/api/listings";
 import { fetchUnreadNotificationCount } from "@/lib/api/notifications";
 import { fetchOwnedAccounts, type OwnedAccountOrder } from "@/lib/api/orders";
+import { fetchTournaments, type TournamentItem } from "@/lib/api/tournaments";
 import {
   clearWalletTransactions,
   createWithdrawalRequest,
@@ -158,23 +160,6 @@ function parseNairaInput(value: string) {
   return Number.isFinite(numeric) ? numeric : NaN;
 }
 
-const DUMMY_TOURNAMENT = {
-  gameName: "Fortnite",
-  tournamentName: "Season 1: Ghost Zero Build Clash",
-  seasonName: "Season 1",
-  entryFeeNaira: 5000,
-  prizePoolNaira: 250000,
-  startsAt: "2026-06-15T18:00:00+01:00",
-  image:
-    "https://images.unsplash.com/photo-1552820728-8b83bb6b773f?auto=format&fit=crop&w=1400&q=80",
-  rules: [
-    "Solo mode only. One Ghost account per participant.",
-    "Players must check in at least 30 minutes before kickoff.",
-    "No teaming, stream sniping, or third-party tools.",
-    "Organizer decisions are final after review.",
-  ],
-} as const;
-
 function formatCountdown(targetDateIso: string, nowMs: number) {
   const targetMs = new Date(targetDateIso).getTime();
   const diff = targetMs - nowMs;
@@ -229,6 +214,9 @@ export default function DashboardPage() {
   const [pendingDeleteWalletTransactionId, setPendingDeleteWalletTransactionId] = useState<string | null>(null);
   const [readyAchievementItems, setReadyAchievementItems] = useState<Array<{ id: string; title: string }>>([]);
   const [tournamentNowMs, setTournamentNowMs] = useState(() => Date.now());
+  const [tournaments, setTournaments] = useState<TournamentItem[]>([]);
+  const [isTournamentsLoading, setIsTournamentsLoading] = useState(true);
+  const [tournamentsError, setTournamentsError] = useState<string | null>(null);
 
   const [bioDraft, setBioDraft] = useState("");
   const [socialsDraft, setSocialsDraft] = useState<Array<{ label: string; url: string }>>([]);
@@ -285,6 +273,34 @@ const readyToGoStepsCompleted = useMemo(() => {
     }, 60_000);
 
     return () => window.clearInterval(intervalId);
+  }, []);
+
+  useEffect(() => {
+    let mounted = true;
+
+    const loadTournaments = async () => {
+      try {
+        const items = await fetchTournaments();
+        if (mounted) {
+          setTournaments(items);
+          setTournamentsError(null);
+        }
+      } catch (loadError) {
+        if (mounted) {
+          setTournamentsError(loadError instanceof Error ? loadError.message : "Failed to load tournaments.");
+        }
+      } finally {
+        if (mounted) {
+          setIsTournamentsLoading(false);
+        }
+      }
+    };
+
+    loadTournaments();
+
+    return () => {
+      mounted = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -1464,7 +1480,7 @@ const readyToGoStepsCompleted = useMemo(() => {
           <section className="space-y-4 rounded-2xl border border-white/10 bg-background/55 p-5">
             <header>
               <h2 className="inline-flex items-center gap-2 text-lg font-medium text-foreground">
-                <FaTrophy className="text-cyan-300" /> Achievements
+                <FaMedal className="text-cyan-300" /> Achievements
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">
                 Your badges and milestones across uploads, sales, and trust.
@@ -1490,97 +1506,100 @@ const readyToGoStepsCompleted = useMemo(() => {
               <h2 className="inline-flex items-center gap-2 text-lg font-medium text-foreground">
                 <FaTrophy className="text-amber-300" /> Tournaments
               </h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Tournament uploads from admin will appear here.
-              </p>
             </header>
+            {isTournamentsLoading ? <div className="ghost-skeleton h-64" /> : null}
+            {tournamentsError ? <p className="text-sm text-red-300">{tournamentsError}</p> : null}
+            {!isTournamentsLoading && tournaments.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                There are currently no available tournament - follow socials for updates on the next one.
+              </p>
+            ) : null}
 
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="inline-flex items-center gap-1 rounded-full border border-yellow-300/40 bg-yellow-400/10 px-2.5 py-1 text-yellow-200">
-                <span className="h-1.5 w-1.5 rounded-full bg-yellow-300" />
-                Upcoming
-              </span>
-              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300/40 bg-emerald-400/10 px-2.5 py-1 text-emerald-200">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-300" />
-                Live
-              </span>
-              <span className="inline-flex items-center gap-1 rounded-full border border-rose-300/40 bg-rose-400/10 px-2.5 py-1 text-rose-200">
-                <span className="h-1.5 w-1.5 rounded-full bg-rose-300" />
-                Ended
-              </span>
-            </div>
+            {tournaments.map((tournament) => {
+              const statusStyles =
+                tournament.status === "LIVE"
+                  ? "border-emerald-300/40 bg-emerald-400/15 text-emerald-200"
+                  : tournament.status === "ENDED"
+                    ? "border-rose-300/40 bg-rose-400/15 text-rose-200"
+                    : "border-yellow-300/40 bg-yellow-400/15 text-yellow-200";
+              const dotStyles =
+                tournament.status === "LIVE"
+                  ? "bg-emerald-300"
+                  : tournament.status === "ENDED"
+                    ? "bg-rose-300"
+                    : "bg-yellow-300";
 
-            <article className="overflow-hidden rounded-2xl border border-white/10 bg-white/5">
-              <div className="relative h-52 w-full sm:h-64">
-                <Image
-                  src={DUMMY_TOURNAMENT.image}
-                  alt={`${DUMMY_TOURNAMENT.gameName} tournament artwork`}
-                  fill
-                  className="object-cover"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent" />
-                <div className="absolute right-3 bottom-3">
-                  <span className="inline-flex items-center gap-1 rounded-full border border-yellow-300/40 bg-yellow-400/15 px-2.5 py-1 text-xs text-yellow-200">
-                    <span className="h-1.5 w-1.5 rounded-full bg-yellow-300" />
-                    Upcoming
-                  </span>
-                </div>
-              </div>
-
-              <div className="space-y-4 p-4 sm:p-5">
-                <div className="space-y-1">
-                  <p className="text-xs text-cyan-200/90">{DUMMY_TOURNAMENT.seasonName}</p>
-                  <h3 className="text-xl font-semibold text-foreground">{DUMMY_TOURNAMENT.gameName}</h3>
-                  <p className="text-sm text-muted-foreground">{DUMMY_TOURNAMENT.tournamentName}</p>
-                </div>
-
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                  <div className="rounded-xl border border-white/10 bg-background/55 p-3">
-                    <p className="text-[11px] text-muted-foreground">Entry Fee</p>
-                    <p className="mt-1 text-sm font-semibold text-foreground">₦{DUMMY_TOURNAMENT.entryFeeNaira.toLocaleString()}</p>
+              return (
+                <article key={tournament.id} className="overflow-hidden rounded-2xl border border-white/10 bg-white/5">
+                  <div className="relative h-52 w-full sm:h-64">
+                    <Image
+                      src={tournament.imageUrl}
+                      alt={`${tournament.gameName} tournament artwork`}
+                      fill
+                      className="object-cover"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent" />
+                    <div className="absolute right-3 bottom-3">
+                      <span className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs ${statusStyles}`}>
+                        <span className={`h-1.5 w-1.5 rounded-full ${dotStyles}`} />
+                        {tournament.status}
+                      </span>
+                    </div>
                   </div>
-                  <div className="rounded-xl border border-white/10 bg-background/55 p-3">
-                    <p className="text-[11px] text-muted-foreground">Start Time</p>
-                    <p className="mt-1 text-sm font-semibold text-foreground">{tournamentCountdown}</p>
-                    <p className="mt-0.5 text-[11px] text-muted-foreground">
-                      {new Date(DUMMY_TOURNAMENT.startsAt).toLocaleString()}
-                    </p>
-                  </div>
-                  <div className="rounded-xl border border-white/10 bg-background/55 p-3">
-                    <p className="text-[11px] text-muted-foreground">Prize Pool</p>
-                    <p className="mt-1 text-sm font-semibold text-foreground">₦{DUMMY_TOURNAMENT.prizePoolNaira.toLocaleString()}</p>
-                  </div>
-                  <div className="rounded-xl border border-white/10 bg-background/55 p-3">
-                    <p className="text-[11px] text-muted-foreground">Status</p>
-                    <p className="mt-1 text-sm font-semibold text-yellow-200">Upcoming</p>
-                  </div>
-                </div>
+                  <div className="space-y-4 p-4 sm:p-5">
+                    <div className="space-y-1">
+                      <p className="text-xs text-cyan-200/90">{tournament.seasonName}</p>
+                      <h3 className="text-xl font-semibold text-foreground">{tournament.gameName}</h3>
+                      <p className="text-sm text-muted-foreground">{tournament.tournamentName}</p>
+                    </div>
 
-                <div className="rounded-xl border border-white/10 bg-background/45 p-3.5">
-                  <p className="text-xs font-medium text-foreground">Rules</p>
-                  <ul className="mt-2 list-disc space-y-1.5 pl-5 text-xs leading-6 text-muted-foreground sm:text-sm">
-                    {DUMMY_TOURNAMENT.rules.map((rule) => (
-                      <li key={rule}>{rule}</li>
-                    ))}
-                  </ul>
-                </div>
+                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                      <div className="rounded-xl border border-white/10 bg-background/55 p-3">
+                        <p className="text-[11px] text-muted-foreground">Entry Fee</p>
+                        <p className="mt-1 text-sm font-semibold text-foreground">{formatListingPrice(tournament.entryFeeKobo)}</p>
+                      </div>
+                      <div className="rounded-xl border border-white/10 bg-background/55 p-3">
+                        <p className="text-[11px] text-muted-foreground">Start Time</p>
+                        <p className="mt-1 text-sm font-semibold text-foreground">{formatCountdown(tournament.startsAt, tournamentNowMs)}</p>
+                        <p className="mt-0.5 text-[11px] text-muted-foreground">{new Date(tournament.startsAt).toLocaleString()}</p>
+                      </div>
+                      <div className="rounded-xl border border-white/10 bg-background/55 p-3">
+                        <p className="text-[11px] text-muted-foreground">Prize Pool</p>
+                        <p className="mt-1 text-sm font-semibold text-foreground">{tournament.prizePoolText}</p>
+                      </div>
+                      <div className="rounded-xl border border-white/10 bg-background/55 p-3">
+                        <p className="text-[11px] text-muted-foreground">Status</p>
+                        <p className="mt-1 text-sm font-semibold text-foreground">{tournament.status}</p>
+                      </div>
+                    </div>
 
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    className="rounded-xl bg-primary px-4 py-2 text-xs font-medium text-primary-foreground hover:brightness-110"
-                  >
-                    Register (Freelance Gamer)
-                  </button>
-                  <button
-                    type="button"
-                    className="rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-xs text-foreground hover:bg-white/10"
-                  >
-                    Register (Gamer Guild)
-                  </button>
-                </div>
-              </div>
-            </article>
+                    <div className="rounded-xl border border-white/10 bg-background/45 p-3.5">
+                      <p className="text-xs font-medium text-foreground">Rules</p>
+                      <ul className="mt-2 list-disc space-y-1.5 pl-5 text-xs leading-6 text-muted-foreground sm:text-sm">
+                        {tournament.rules.map((rule) => (
+                          <li key={rule}>{rule}</li>
+                        ))}
+                      </ul>
+                    </div>
+
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        className="rounded-xl bg-primary px-4 py-2 text-xs font-medium text-primary-foreground hover:brightness-110"
+                      >
+                        Register (Freelance Gamer)
+                      </button>
+                      <button
+                        type="button"
+                        className="rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-xs text-foreground hover:bg-white/10"
+                      >
+                        Register (Gamer Guild)
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
           </section>
         ) : null}
 
