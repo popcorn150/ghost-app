@@ -21,6 +21,7 @@ import { RequestLoggingMiddleware } from './common/middleware/request-logging.mi
 import { WalletModule } from './wallet/wallet.module';
 import { AchievementsModule } from './achievements/achievements.module';
 import { ContactModule } from './contact/contact.module';
+import { TournamentsModule } from './tournaments/tournaments.module';
 
 @Module({
   imports: [
@@ -44,6 +45,7 @@ import { ContactModule } from './contact/contact.module';
     WalletModule,
     AchievementsModule,
     ContactModule,
+    TournamentsModule,
   ],
   providers: [
     {

@@ -42,6 +42,7 @@ model Profile {
   achievements             ProfileAchievement[]
   wallet                   Wallet?
   withdrawalRequests       WithdrawalRequest[]
+  tournamentRegistrations  TournamentRegistration[]
 
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -438,4 +439,44 @@ model AdminAuditLog {
   @@index([action, createdAt])
   @@index([disputeId])
   @@index([orderId])
+}
+
+model Tournament {
+  id             String           @id @default(cuid())
+  gameName       String
+  tournamentName String
+  seasonName     String
+  imageUrl       String
+  entryFeeKobo   Int
+  prizePoolText  String
+  startsAt       DateTime
+  status         TournamentStatus @default(UPCOMING)
+  rules          String[]
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  registrations TournamentRegistration[]
+
+  @@index([status, startsAt])
+  @@index([createdAt(sort: Desc)])
+}
+
+model TournamentRegistration {
+  id           String   @id @default(cuid())
+  tournamentId String
+  profileId    String
+  createdAt    DateTime @default(now())
+
+  tournament Tournament @relation(fields: [tournamentId], references: [id])
+  profile    Profile    @relation(fields: [profileId], references: [id])
+
+  @@unique([tournamentId, profileId])
+  @@index([tournamentId, createdAt(sort: Desc)])
+  @@index([profileId, createdAt(sort: Desc)])
+}
+
+enum TournamentStatus {
+  UPCOMING
+  LIVE
+  ENDED
 }
