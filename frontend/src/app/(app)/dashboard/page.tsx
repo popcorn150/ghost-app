@@ -71,6 +71,7 @@ type DashboardTab =
   | "owned"
   | "sold"
   | "achievements"
+  | "tournaments"
   | "wallet"
   | "settings";
 type ThemePreference = "ghost-dark" | "midnight";
@@ -157,6 +158,38 @@ function parseNairaInput(value: string) {
   return Number.isFinite(numeric) ? numeric : NaN;
 }
 
+const DUMMY_TOURNAMENT = {
+  gameName: "Fortnite",
+  tournamentName: "Season 1: Ghost Zero Build Clash",
+  seasonName: "Season 1",
+  entryFeeNaira: 5000,
+  prizePoolNaira: 250000,
+  startsAt: "2026-06-15T18:00:00+01:00",
+  image:
+    "https://images.unsplash.com/photo-1552820728-8b83bb6b773f?auto=format&fit=crop&w=1400&q=80",
+  rules: [
+    "Solo mode only. One Ghost account per participant.",
+    "Players must check in at least 30 minutes before kickoff.",
+    "No teaming, stream sniping, or third-party tools.",
+    "Organizer decisions are final after review.",
+  ],
+} as const;
+
+function formatCountdown(targetDateIso: string, nowMs: number) {
+  const targetMs = new Date(targetDateIso).getTime();
+  const diff = targetMs - nowMs;
+  if (diff <= 0) return "Starting now";
+
+  const totalSeconds = Math.floor(diff / 1000);
+  const days = Math.floor(totalSeconds / 86_400);
+  const hours = Math.floor((totalSeconds % 86_400) / 3_600);
+  const minutes = Math.floor((totalSeconds % 3_600) / 60);
+
+  if (days > 0) return `${days}d ${hours}h ${minutes}m`;
+  if (hours > 0) return `${hours}h ${minutes}m`;
+  return `${minutes}m`;
+}
+
 
 export default function DashboardPage() {
   const [activeTab, setActiveTab] = useState<DashboardTab>("overview");
@@ -195,6 +228,7 @@ export default function DashboardPage() {
   const [isClearWalletTransactionsModalOpen, setIsClearWalletTransactionsModalOpen] = useState(false);
   const [pendingDeleteWalletTransactionId, setPendingDeleteWalletTransactionId] = useState<string | null>(null);
   const [readyAchievementItems, setReadyAchievementItems] = useState<Array<{ id: string; title: string }>>([]);
+  const [tournamentNowMs, setTournamentNowMs] = useState(() => Date.now());
 
   const [bioDraft, setBioDraft] = useState("");
   const [socialsDraft, setSocialsDraft] = useState<Array<{ label: string; url: string }>>([]);
@@ -227,6 +261,10 @@ const router = useRouter();
 const EDIT_WINDOW_MINUTES = 30;
 const soldAccounts = sellerAccounts.filter((item) => item.status === "SOLD");
 const manageableAccounts = sellerAccounts.filter((item) => item.status !== "SOLD");
+const tournamentCountdown = useMemo(
+  () => formatCountdown(DUMMY_TOURNAMENT.startsAt, tournamentNowMs),
+  [tournamentNowMs],
+);
 const readyToGoStepsCompleted = useMemo(() => {
   if (!profile) return 0;
 
@@ -240,6 +278,14 @@ const readyToGoStepsCompleted = useMemo(() => {
 
   return steps;
 }, [profile, sellerAccounts.length]);
+
+  useEffect(() => {
+    const intervalId = window.setInterval(() => {
+      setTournamentNowMs(Date.now());
+    }, 60_000);
+
+    return () => window.clearInterval(intervalId);
+  }, []);
 
   useEffect(() => {
     let mounted = true;
@@ -1079,6 +1125,12 @@ const readyToGoStepsCompleted = useMemo(() => {
             showAlertDot={readyAchievementItems.length > 0}
           />
           <TabButton
+            active={activeTab === "tournaments"}
+            label="Tournaments"
+            icon={<FaTrophy className="text-[11px]" />}
+            onClick={() => setActiveTab("tournaments")}
+          />
+          <TabButton
             active={activeTab === "wallet"}
             label="Wallet"
             icon={<FaWallet className="text-[11px]" />}
@@ -1429,6 +1481,106 @@ const readyToGoStepsCompleted = useMemo(() => {
               onReadyToClaimChange={(payload) => setReadyAchievementItems(payload.items)}
               shareUsername={profile?.username}
             />
+          </section>
+        ) : null}
+
+        {activeTab === "tournaments" ? (
+          <section className="space-y-4 rounded-2xl border border-white/10 bg-background/55 p-5">
+            <header>
+              <h2 className="inline-flex items-center gap-2 text-lg font-medium text-foreground">
+                <FaTrophy className="text-amber-300" /> Tournaments
+              </h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Tournament uploads from admin will appear here.
+              </p>
+            </header>
+
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="inline-flex items-center gap-1 rounded-full border border-yellow-300/40 bg-yellow-400/10 px-2.5 py-1 text-yellow-200">
+                <span className="h-1.5 w-1.5 rounded-full bg-yellow-300" />
+                Upcoming
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300/40 bg-emerald-400/10 px-2.5 py-1 text-emerald-200">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-300" />
+                Live
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-full border border-rose-300/40 bg-rose-400/10 px-2.5 py-1 text-rose-200">
+                <span className="h-1.5 w-1.5 rounded-full bg-rose-300" />
+                Ended
+              </span>
+            </div>
+
+            <article className="overflow-hidden rounded-2xl border border-white/10 bg-white/5">
+              <div className="relative h-52 w-full sm:h-64">
+                <Image
+                  src={DUMMY_TOURNAMENT.image}
+                  alt={`${DUMMY_TOURNAMENT.gameName} tournament artwork`}
+                  fill
+                  className="object-cover"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent" />
+                <div className="absolute right-3 bottom-3">
+                  <span className="inline-flex items-center gap-1 rounded-full border border-yellow-300/40 bg-yellow-400/15 px-2.5 py-1 text-xs text-yellow-200">
+                    <span className="h-1.5 w-1.5 rounded-full bg-yellow-300" />
+                    Upcoming
+                  </span>
+                </div>
+              </div>
+
+              <div className="space-y-4 p-4 sm:p-5">
+                <div className="space-y-1">
+                  <p className="text-xs text-cyan-200/90">{DUMMY_TOURNAMENT.seasonName}</p>
+                  <h3 className="text-xl font-semibold text-foreground">{DUMMY_TOURNAMENT.gameName}</h3>
+                  <p className="text-sm text-muted-foreground">{DUMMY_TOURNAMENT.tournamentName}</p>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  <div className="rounded-xl border border-white/10 bg-background/55 p-3">
+                    <p className="text-[11px] text-muted-foreground">Entry Fee</p>
+                    <p className="mt-1 text-sm font-semibold text-foreground">₦{DUMMY_TOURNAMENT.entryFeeNaira.toLocaleString()}</p>
+                  </div>
+                  <div className="rounded-xl border border-white/10 bg-background/55 p-3">
+                    <p className="text-[11px] text-muted-foreground">Start Time</p>
+                    <p className="mt-1 text-sm font-semibold text-foreground">{tournamentCountdown}</p>
+                    <p className="mt-0.5 text-[11px] text-muted-foreground">
+                      {new Date(DUMMY_TOURNAMENT.startsAt).toLocaleString()}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-white/10 bg-background/55 p-3">
+                    <p className="text-[11px] text-muted-foreground">Prize Pool</p>
+                    <p className="mt-1 text-sm font-semibold text-foreground">₦{DUMMY_TOURNAMENT.prizePoolNaira.toLocaleString()}</p>
+                  </div>
+                  <div className="rounded-xl border border-white/10 bg-background/55 p-3">
+                    <p className="text-[11px] text-muted-foreground">Status</p>
+                    <p className="mt-1 text-sm font-semibold text-yellow-200">Upcoming</p>
+                  </div>
+                </div>
+
+                <div className="rounded-xl border border-white/10 bg-background/45 p-3.5">
+                  <p className="text-xs font-medium text-foreground">Rules</p>
+                  <ul className="mt-2 list-disc space-y-1.5 pl-5 text-xs leading-6 text-muted-foreground sm:text-sm">
+                    {DUMMY_TOURNAMENT.rules.map((rule) => (
+                      <li key={rule}>{rule}</li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    className="rounded-xl bg-primary px-4 py-2 text-xs font-medium text-primary-foreground hover:brightness-110"
+                  >
+                    Register (Freelance Gamer)
+                  </button>
+                  <button
+                    type="button"
+                    className="rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-xs text-foreground hover:bg-white/10"
+                  >
+                    Register (Gamer Guild)
+                  </button>
+                </div>
+              </div>
+            </article>
           </section>
         ) : null}
 
