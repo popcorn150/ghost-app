@@ -97,7 +97,7 @@ export class TournamentsService {
         playerName,
         guildName,
         representativeName,
-        reference: `ghost_tour_${tournament.id}_${profileId}_${Date.now()}`,
+        reference: `gt_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
       },
     });
 
