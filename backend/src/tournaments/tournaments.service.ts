@@ -30,6 +30,28 @@ export class TournamentsService {
     });
   }
 
+  async listMyRegistrations(profileId: string) {
+    return this.prisma.tournamentRegistration.findMany({
+      where: { profileId },
+      orderBy: [{ createdAt: 'desc' }],
+      include: {
+        tournament: {
+          select: {
+            id: true,
+            gameName: true,
+            tournamentName: true,
+            seasonName: true,
+            imageUrl: true,
+            startsAt: true,
+            status: true,
+            entryFeeKobo: true,
+            prizePoolText: true,
+          },
+        },
+      },
+    });
+  }
+
   async initializeTournamentCheckout(
     profileId: string,
     tournamentId: string,

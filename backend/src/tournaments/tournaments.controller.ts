@@ -18,6 +18,11 @@ export class TournamentsController {
     return this.tournamentsService.listPublicTournaments();
   }
 
+  @Get('me')
+  listMine(@Req() req: Request) {
+    return this.tournamentsService.listMyRegistrations(req.profile!.id);
+  }
+
   @Post(':tournamentId/checkout')
   initializeCheckout(
     @Req() req: Request,
