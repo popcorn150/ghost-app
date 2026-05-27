@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { EmailService } from '../notifications/email.service';
 import { KorapayService } from '../payments/korapay.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -165,61 +166,78 @@ export class TournamentsService {
         return { received: true, ignored: true, reason: 'amount_mismatch' };
       }
 
-      await tx.tournamentPaymentIntent.update({
-        where: { id: intent.id },
-        data: { status: 'PAID', paidAt: new Date() },
-      });
-
-      await tx.tournamentRegistration.upsert({
-        where: {
-          tournamentId_profileId: {
-            tournamentId: intent.tournamentId,
-            profileId: intent.profileId,
-          },
-        },
-        create: {
-          tournamentId: intent.tournamentId,
-          profileId: intent.profileId,
-          track: intent.track,
-          playerName: intent.playerName || intent.profile.username || 'Player',
-          guildName: intent.guildName,
-          representativeName: intent.representativeName,
-          avatarUrlSnapshot: intent.profile.avatarUrl ?? null,
-        },
-        update: {
-          track: intent.track,
-          playerName: intent.playerName || intent.profile.username || 'Player',
-          guildName: intent.guildName,
-          representativeName: intent.representativeName,
-          avatarUrlSnapshot: intent.profile.avatarUrl ?? null,
-        },
-      });
-
-      await tx.adminAuditLog.create({
-        data: {
-          action: 'TOURNAMENT_PAYMENT_CONFIRMED',
-          details: {
-            intentId: intent.id,
-            tournamentId: intent.tournamentId,
-            profileId: intent.profileId,
-            amountKobo,
-            reference: intent.reference,
-          },
-        },
-      });
-
-      await this.emailService.sendAdminTournamentPaymentEmail({
-        username: intent.profile.username,
-        email: intent.profile.email,
-        tournamentName: intent.tournament.tournamentName,
-        track: intent.track,
-        amountKobo: intent.amountKobo,
-      });
+      await this.finalizePaidTournamentIntent(tx, intent, amountKobo);
 
       return { received: true, processed: true };
     });
 
     return result;
+  }
+
+  async confirmTournamentCheckout(profileId: string, reference: string) {
+    const normalizedRef = reference.trim();
+    if (!normalizedRef) {
+      throw new BadRequestException('Checkout reference is required');
+    }
+
+    const intent = await this.prisma.tournamentPaymentIntent.findUnique({
+      where: { reference: normalizedRef },
+      include: {
+        profile: { select: { id: true } },
+      },
+    });
+
+    if (!intent) {
+      throw new NotFoundException('Tournament checkout not found');
+    }
+
+    if (intent.profileId !== profileId) {
+      throw new BadRequestException('Checkout does not belong to this user');
+    }
+
+    if (intent.status === 'PAID') {
+      return { success: true, status: 'PAID', alreadyProcessed: true };
+    }
+
+    const verification = await this.korapayService.queryTransaction(normalizedRef);
+    const payment = verification?.data as Record<string, unknown> | undefined;
+    const status = String(payment?.status ?? '').toLowerCase();
+
+    if (status !== 'success') {
+      return { success: false, status: status || 'unknown' };
+    }
+
+    const currency = String(payment?.currency ?? '').trim().toUpperCase();
+    if (currency && currency !== 'NGN') {
+      await this.prisma.tournamentPaymentIntent.update({
+        where: { id: intent.id },
+        data: { status: 'FAILED' },
+      });
+      throw new BadRequestException('Currency mismatch for tournament payment');
+    }
+
+    const amountKobo = payment ? this.extractPaidAmountKobo(payment) : null;
+    if (amountKobo === null || amountKobo !== intent.amountKobo) {
+      await this.prisma.tournamentPaymentIntent.update({
+        where: { id: intent.id },
+        data: { status: 'FAILED' },
+      });
+      throw new BadRequestException('Tournament payment amount mismatch');
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      const freshIntent = await tx.tournamentPaymentIntent.findUnique({
+        where: { id: intent.id },
+        include: {
+          profile: { select: { id: true, email: true, username: true, avatarUrl: true } },
+          tournament: { select: { id: true, tournamentName: true, entryFeeKobo: true } },
+        },
+      });
+      if (!freshIntent || freshIntent.status === 'PAID') return;
+      await this.finalizePaidTournamentIntent(tx, freshIntent, amountKobo);
+    });
+
+    return { success: true, status: 'PAID', processed: true };
   }
 
   async createTournament(dto: CreateTournamentDto) {
@@ -458,5 +476,74 @@ export class TournamentsService {
       return Math.round(value * 100);
     }
     return null;
+  }
+
+  private async finalizePaidTournamentIntent(
+    tx: Prisma.TransactionClient,
+    intent: {
+      id: string;
+      tournamentId: string;
+      profileId: string;
+      track: 'FREELANCE_GAMER' | 'GAMER_GUILD';
+      playerName: string | null;
+      guildName: string | null;
+      representativeName: string | null;
+      amountKobo: number;
+      reference: string;
+      profile: { username: string | null; email: string; avatarUrl: string | null };
+      tournament: { tournamentName: string };
+    },
+    amountKobo: number,
+  ) {
+    await tx.tournamentPaymentIntent.update({
+      where: { id: intent.id },
+      data: { status: 'PAID', paidAt: new Date() },
+    });
+
+    await tx.tournamentRegistration.upsert({
+      where: {
+        tournamentId_profileId: {
+          tournamentId: intent.tournamentId,
+          profileId: intent.profileId,
+        },
+      },
+      create: {
+        tournamentId: intent.tournamentId,
+        profileId: intent.profileId,
+        track: intent.track,
+        playerName: intent.playerName || intent.profile.username || 'Player',
+        guildName: intent.guildName,
+        representativeName: intent.representativeName,
+        avatarUrlSnapshot: intent.profile.avatarUrl ?? null,
+      },
+      update: {
+        track: intent.track,
+        playerName: intent.playerName || intent.profile.username || 'Player',
+        guildName: intent.guildName,
+        representativeName: intent.representativeName,
+        avatarUrlSnapshot: intent.profile.avatarUrl ?? null,
+      },
+    });
+
+    await tx.adminAuditLog.create({
+      data: {
+        action: 'TOURNAMENT_PAYMENT_CONFIRMED',
+        details: {
+          intentId: intent.id,
+          tournamentId: intent.tournamentId,
+          profileId: intent.profileId,
+          amountKobo,
+          reference: intent.reference,
+        },
+      },
+    });
+
+    await this.emailService.sendAdminTournamentPaymentEmail({
+      username: intent.profile.username,
+      email: intent.profile.email,
+      tournamentName: intent.tournament.tournamentName,
+      track: intent.track,
+      amountKobo: intent.amountKobo,
+    });
   }
 }

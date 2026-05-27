@@ -4,6 +4,7 @@ import { Public } from '../auth/decorators/public.decorator';
 import { Headers, HttpCode, UseGuards } from '@nestjs/common';
 import { RateLimit } from '../common/decorators/rate-limit.decorator';
 import { RateLimitGuard } from '../common/guards/rate-limit.guard';
+import { ConfirmTournamentCheckoutDto } from './dto/confirm-tournament-checkout.dto';
 import { InitializeTournamentCheckoutDto } from './dto/initialize-tournament-checkout.dto';
 import { TournamentsService } from './tournaments.service';
 
@@ -28,6 +29,11 @@ export class TournamentsController {
       tournamentId,
       dto,
     );
+  }
+
+  @Post('checkout/confirm')
+  confirmCheckout(@Req() req: Request, @Body() dto: ConfirmTournamentCheckoutDto) {
+    return this.tournamentsService.confirmTournamentCheckout(req.profile!.id, dto.reference);
   }
 
   @Public()
