@@ -16,6 +16,10 @@ function profileStorageBucketName() {
   return process.env.NEXT_PUBLIC_SUPABASE_PROFILE_BUCKET || "profile-avatars";
 }
 
+function tournamentStorageBucketName() {
+  return process.env.NEXT_PUBLIC_SUPABASE_TOURNAMENT_BUCKET || storageBucketName();
+}
+
 function safeFileName(fileName: string) {
   return fileName.replace(/[^a-zA-Z0-9._-]/g, "_");
 }
@@ -69,7 +73,7 @@ export async function uploadProfileAvatar(file: File, userId: string) {
 
 export async function uploadTournamentImage(file: File, userId: string) {
   const supabase = getSupabaseClient();
-  const bucket = storageBucketName();
+  const bucket = tournamentStorageBucketName();
   const path = `tournaments/${userId}/${Date.now()}-${safeFileName(file.name)}`;
 
   const { error: uploadError } = await supabase.storage.from(bucket).upload(path, file, {
