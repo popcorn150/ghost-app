@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { EmailService } from '../notifications/email.service';
 import { KorapayService } from '../payments/korapay.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -8,6 +8,8 @@ import { UpdateTournamentDto } from './dto/update-tournament.dto';
 
 @Injectable()
 export class TournamentsService {
+  private readonly logger = new Logger(TournamentsService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly korapayService: KorapayService,
@@ -356,7 +358,23 @@ export class TournamentsService {
     });
 
     if (!response.ok) {
-      throw new BadRequestException(await this.readProviderErrorMessage(response, 'Failed to initialize Korapay checkout'));
+      const providerMessage = await this.readProviderErrorMessage(
+        response,
+        'Failed to initialize Korapay checkout',
+      );
+      this.logger.error(
+        `Korapay tournament checkout init failed: status=${response.status} message="${providerMessage}"`,
+        JSON.stringify({
+          reference: params.reference,
+          amountNgn: Number((params.amountKobo / 100).toFixed(2)),
+          currency: 'NGN',
+          redirectUrl: callbackUrl,
+          notificationUrl,
+          customerEmail: params.email,
+          metadata: params.metadata,
+        }),
+      );
+      throw new BadRequestException(providerMessage);
     }
 
     const payload = (await response.json()) as {
