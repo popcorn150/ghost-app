@@ -1592,11 +1592,11 @@ const readyToGoStepsCompleted = useMemo(() => {
               return (
                 <article key={tournament.id} className="overflow-hidden rounded-2xl border border-white/10 bg-white/5">
                   <div className="relative h-52 w-full sm:h-64">
-                    <Image
+                    <img
                       src={tournament.imageUrl}
                       alt={`${tournament.gameName} tournament artwork`}
-                      fill
-                      className="object-cover"
+                      className="h-full w-full object-cover"
+                      loading="lazy"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent" />
                     <div className="absolute right-3 bottom-3">
