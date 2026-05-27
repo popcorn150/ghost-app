@@ -213,9 +213,26 @@ export class TournamentsService {
       return { success: true, status: 'PAID', alreadyProcessed: true };
     }
 
-    const verification = await this.korapayService.queryTransaction(normalizedRef);
-    const payment = verification?.data as Record<string, unknown> | undefined;
-    const status = String(payment?.status ?? '').toLowerCase();
+    let payment: Record<string, unknown> | undefined;
+    try {
+      // Checkout references should be verified via Charge Query endpoint.
+      const chargeVerification = await this.korapayService.queryCharge(normalizedRef);
+      payment = chargeVerification?.data as Record<string, unknown> | undefined;
+    } catch (chargeError) {
+      // Backward-compatible fallback: some accounts may still expose this via transaction query.
+      try {
+        const txVerification = await this.korapayService.queryTransaction(normalizedRef);
+        payment = txVerification?.data as Record<string, unknown> | undefined;
+      } catch {
+        throw new BadRequestException(
+          chargeError instanceof Error
+            ? `Unable to verify tournament payment: ${chargeError.message}`
+            : 'Unable to verify tournament payment',
+        );
+      }
+    }
+
+    const status = String(payment?.status ?? payment?.transaction_status ?? '').toLowerCase();
 
     if (status !== 'success') {
       return { success: false, status: status || 'unknown' };

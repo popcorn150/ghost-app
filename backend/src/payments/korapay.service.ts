@@ -131,6 +131,15 @@ export class KorapayService {
     );
   }
 
+  async queryCharge(reference: string) {
+    return this.request<KorapayResponse<Record<string, unknown>>>(
+      `/merchant/api/v1/charges/${encodeURIComponent(reference)}`,
+      {
+        method: 'GET',
+      },
+    );
+  }
+
   verifyWebhookSignature(payload: KorapayWebhookPayload, signature?: string) {
     if (!signature) {
       throw new UnauthorizedException('Missing Korapay signature');
