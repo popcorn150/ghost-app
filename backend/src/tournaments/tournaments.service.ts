@@ -104,10 +104,8 @@ export class TournamentsService {
       amountKobo: intent.amountKobo,
       reference: intent.reference,
       metadata: {
-        paymentType: 'TOURNAMENT_REGISTRATION',
         intentId: intent.id,
-        tournamentId: tournament.id,
-        profileId,
+        paymentType: 'TOURNAMENT_REGISTRATION',
       },
     });
 
@@ -325,15 +323,20 @@ export class TournamentsService {
       'KORAPAY_CALLBACK_URL',
     );
 
-    const webhookEnv = process.env.KORAPAY_CHECKOUT_WEBHOOK_URL || process.env.BACKEND_BASE_URL;
-    const notificationUrl = webhookEnv
-      ? this.normalizeAbsoluteUrl(
-          webhookEnv.includes('/tournaments/webhook/korapay')
-            ? webhookEnv
-            : `${webhookEnv}/tournaments/webhook/korapay`,
-          'KORAPAY_CHECKOUT_WEBHOOK_URL',
-        )
-      : undefined;
+    const webhookEnv =
+      process.env.KORAPAY_TOURNAMENT_WEBHOOK_URL ||
+      process.env.KORAPAY_CHECKOUT_WEBHOOK_URL ||
+      process.env.BACKEND_BASE_URL;
+    if (!webhookEnv) {
+      throw new BadRequestException(
+        'KORAPAY_TOURNAMENT_WEBHOOK_URL (or KORAPAY_CHECKOUT_WEBHOOK_URL/BACKEND_BASE_URL) is required',
+      );
+    }
+    const notificationUrl = this.resolveWebhookUrl(
+      webhookEnv,
+      '/tournaments/webhook/korapay',
+      'KORAPAY_TOURNAMENT_WEBHOOK_URL',
+    );
 
     const response = await fetch('https://api.korapay.com/merchant/api/v1/charges/initialize', {
       method: 'POST',
@@ -346,7 +349,7 @@ export class TournamentsService {
         currency: 'NGN',
         reference: params.reference,
         redirect_url: callbackUrl,
-        ...(notificationUrl ? { notification_url: notificationUrl } : {}),
+        notification_url: notificationUrl,
         customer: { email: params.email },
         metadata: params.metadata,
       }),
@@ -375,6 +378,15 @@ export class TournamentsService {
       throw new BadRequestException(`${fieldName} must be an absolute URL (https://...)`);
     }
     return trimmed;
+  }
+
+  private resolveWebhookUrl(value: string, expectedPath: string, fieldName: string) {
+    const absolute = this.normalizeAbsoluteUrl(value, fieldName);
+    const parsed = new URL(absolute);
+    if (parsed.pathname && parsed.pathname !== '/' && !absolute.endsWith('/')) {
+      return absolute;
+    }
+    return `${absolute}${expectedPath}`;
   }
 
   private async readProviderErrorMessage(response: Response, fallback: string) {
