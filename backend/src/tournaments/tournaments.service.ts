@@ -247,7 +247,9 @@ export class TournamentsService {
       throw new BadRequestException('Currency mismatch for tournament payment');
     }
 
-    const amountKobo = payment ? this.extractPaidAmountKobo(payment) : null;
+    const amountKobo = payment
+      ? this.extractPaidAmountKobo(payment, intent.amountKobo)
+      : null;
     if (amountKobo === null || amountKobo !== intent.amountKobo) {
       await this.prisma.tournamentPaymentIntent.update({
         where: { id: intent.id },
@@ -521,11 +523,40 @@ export class TournamentsService {
     return fallback;
   }
 
-  private extractPaidAmountKobo(paymentData: Record<string, unknown>): number | null {
-    const candidates = [paymentData.amount, paymentData.amount_paid, paymentData.paid_amount];
-    for (const value of candidates) {
-      if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) continue;
-      return Math.round(value * 100);
+  private extractPaidAmountKobo(
+    paymentData: Record<string, unknown>,
+    expectedAmountKobo?: number,
+  ): number | null {
+    const candidates = [
+      paymentData.amount,
+      paymentData.amount_paid,
+      paymentData.paid_amount,
+      paymentData.amount_kobo,
+      paymentData.amountInKobo,
+    ];
+
+    for (const rawValue of candidates) {
+      const parsed =
+        typeof rawValue === 'number'
+          ? rawValue
+          : typeof rawValue === 'string'
+            ? Number(rawValue)
+            : NaN;
+      if (!Number.isFinite(parsed) || parsed <= 0) continue;
+
+      const asMinor = Math.round(parsed);
+      const asMajor = Math.round(parsed * 100);
+
+      if (expectedAmountKobo !== undefined) {
+        if (asMinor === expectedAmountKobo) return asMinor;
+        if (asMajor === expectedAmountKobo) return asMajor;
+      }
+
+      // Default behavior when expected amount is unavailable:
+      // decimals are interpreted as major units; large integers as minor units.
+      if (!Number.isInteger(parsed)) return asMajor;
+      if (parsed >= 10_000) return asMinor;
+      return asMajor;
     }
     return null;
   }
