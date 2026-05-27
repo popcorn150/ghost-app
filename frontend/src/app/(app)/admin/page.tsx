@@ -28,7 +28,6 @@ import {
 } from "@/lib/api/admin-disputes";
 import { fetchMyProfile, type ProfileMe } from "@/lib/api/profile";
 import { getSupabaseClient } from "@/lib/supabase/client";
-import { uploadTournamentImage } from "@/lib/supabase/storage";
 
 const ADMIN_EMAIL = process.env.NEXT_PUBLIC_ADMIN_EMAIL?.toLowerCase() ?? null;
 
@@ -131,20 +130,18 @@ export default function AdminPage() {
   const [newTournamentGameName, setNewTournamentGameName] = useState("");
   const [newTournamentSeasonName, setNewTournamentSeasonName] = useState("");
   const [newTournamentName, setNewTournamentName] = useState("");
-  const [newTournamentImageFile, setNewTournamentImageFile] = useState<File | null>(null);
+  const [newTournamentImageUrl, setNewTournamentImageUrl] = useState("");
   const [newTournamentEntryNaira, setNewTournamentEntryNaira] = useState("");
   const [newTournamentPrizeText, setNewTournamentPrizeText] = useState("");
   const [newTournamentStartsAt, setNewTournamentStartsAt] = useState("");
   const [newTournamentStatus, setNewTournamentStatus] = useState<"UPCOMING" | "LIVE" | "ENDED">("UPCOMING");
   const [newTournamentRulesText, setNewTournamentRulesText] = useState("");
   const [creatingTournament, setCreatingTournament] = useState(false);
-  const [isUploadingTournamentImage, setIsUploadingTournamentImage] = useState(false);
   const [editingTournamentId, setEditingTournamentId] = useState<string | null>(null);
   const [editTournamentGameName, setEditTournamentGameName] = useState("");
   const [editTournamentSeasonName, setEditTournamentSeasonName] = useState("");
   const [editTournamentName, setEditTournamentName] = useState("");
   const [editTournamentImageUrl, setEditTournamentImageUrl] = useState("");
-  const [editTournamentImageFile, setEditTournamentImageFile] = useState<File | null>(null);
   const [editTournamentEntryNaira, setEditTournamentEntryNaira] = useState("");
   const [editTournamentPrizeText, setEditTournamentPrizeText] = useState("");
   const [editTournamentStartsAt, setEditTournamentStartsAt] = useState("");
@@ -251,7 +248,7 @@ export default function AdminPage() {
       !newTournamentGameName.trim() ||
       !newTournamentSeasonName.trim() ||
       !newTournamentName.trim() ||
-      !newTournamentImageFile ||
+      !newTournamentImageUrl.trim() ||
       !newTournamentPrizeText.trim() ||
       !newTournamentStartsAt ||
       !Number.isFinite(entryFeeNaira) ||
@@ -264,21 +261,11 @@ export default function AdminPage() {
     try {
       setCreatingTournament(true);
       setError(null);
-      setIsUploadingTournamentImage(true);
-      const supabase = getSupabaseClient();
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-      if (!session?.user?.id) {
-        throw new Error("Session expired. Please sign in again.");
-      }
-      const uploadedImageUrl = await uploadTournamentImage(newTournamentImageFile, session.user.id);
-      setIsUploadingTournamentImage(false);
       await createAdminTournament(key, {
         gameName: newTournamentGameName.trim(),
         seasonName: newTournamentSeasonName.trim(),
         tournamentName: newTournamentName.trim(),
-        imageUrl: uploadedImageUrl,
+        imageUrl: newTournamentImageUrl.trim(),
         startsAt: new Date(newTournamentStartsAt).toISOString(),
         status: newTournamentStatus,
         entryFeeKobo: Math.round(entryFeeNaira * 100),
@@ -290,7 +277,7 @@ export default function AdminPage() {
       setNewTournamentGameName("");
       setNewTournamentSeasonName("");
       setNewTournamentName("");
-      setNewTournamentImageFile(null);
+      setNewTournamentImageUrl("");
       setNewTournamentEntryNaira("");
       setNewTournamentPrizeText("");
       setNewTournamentStartsAt("");
@@ -298,7 +285,6 @@ export default function AdminPage() {
       setNewTournamentRulesText("");
       toast.success("Tournament uploaded.");
     } catch (createError) {
-      setIsUploadingTournamentImage(false);
       setError(createError instanceof Error ? createError.message : "Failed to create tournament.");
     } finally {
       setCreatingTournament(false);
@@ -311,7 +297,6 @@ export default function AdminPage() {
     setEditTournamentSeasonName(tournament.seasonName);
     setEditTournamentName(tournament.tournamentName);
     setEditTournamentImageUrl(tournament.imageUrl);
-    setEditTournamentImageFile(null);
     setEditTournamentEntryNaira(String(tournament.entryFeeKobo / 100));
     setEditTournamentPrizeText(tournament.prizePoolText);
     setEditTournamentStartsAt(new Date(tournament.startsAt).toISOString().slice(0, 16));
@@ -354,24 +339,11 @@ export default function AdminPage() {
 
     try {
       setUpdatingTournament(true);
-      let imageUrl = editTournamentImageUrl.trim();
-      if (editTournamentImageFile) {
-        setIsUploadingTournamentImage(true);
-        const supabase = getSupabaseClient();
-        const {
-          data: { session },
-        } = await supabase.auth.getSession();
-        if (!session?.user?.id) {
-          throw new Error("Session expired. Please sign in again.");
-        }
-        imageUrl = await uploadTournamentImage(editTournamentImageFile, session.user.id);
-        setIsUploadingTournamentImage(false);
-      }
       await updateAdminTournament(key, editingTournamentId, {
         gameName: editTournamentGameName.trim(),
         seasonName: editTournamentSeasonName.trim(),
         tournamentName: editTournamentName.trim(),
-        imageUrl,
+        imageUrl: editTournamentImageUrl.trim(),
         entryFeeKobo: Math.round(entryFeeNaira * 100),
         prizePoolText: editTournamentPrizeText.trim(),
         startsAt: new Date(editTournamentStartsAt).toISOString(),
@@ -382,7 +354,6 @@ export default function AdminPage() {
       setEditingTournamentId(null);
       toast.success("Tournament updated.");
     } catch (updateError) {
-      setIsUploadingTournamentImage(false);
       setError(updateError instanceof Error ? updateError.message : "Failed to update tournament.");
     } finally {
       setUpdatingTournament(false);
@@ -1203,15 +1174,12 @@ export default function AdminPage() {
                     placeholder="Tournament title"
                     className="rounded-lg border border-white/15 bg-background/60 px-3 py-2 text-xs text-foreground outline-none focus:border-blue-300/50 sm:col-span-2"
                   />
-                  <label className="sm:col-span-2 space-y-1">
-                    <span className="text-[11px] text-muted-foreground">Tournament image</span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={(event) => setNewTournamentImageFile(event.target.files?.[0] ?? null)}
-                      className="w-full rounded-lg border border-white/15 bg-background/60 px-3 py-2 text-xs text-foreground outline-none focus:border-blue-300/50"
-                    />
-                  </label>
+                  <input
+                    value={newTournamentImageUrl}
+                    onChange={(event) => setNewTournamentImageUrl(event.target.value)}
+                    placeholder="Tournament image URL"
+                    className="rounded-lg border border-white/15 bg-background/60 px-3 py-2 text-xs text-foreground outline-none focus:border-blue-300/50 sm:col-span-2"
+                  />
                   <input
                     value={newTournamentEntryNaira}
                     onChange={(event) => setNewTournamentEntryNaira(event.target.value)}
@@ -1249,13 +1217,13 @@ export default function AdminPage() {
                   className="w-full rounded-lg border border-white/15 bg-background/60 px-3 py-2 text-xs text-foreground outline-none focus:border-blue-300/50"
                 />
 
-                <button
-                  type="button"
-                  onClick={handleCreateTournament}
-                  disabled={creatingTournament || isUploadingTournamentImage}
+                  <button
+                    type="button"
+                    onClick={handleCreateTournament}
+                  disabled={creatingTournament}
                   className="rounded-lg bg-primary px-3 py-2 text-xs font-medium text-primary-foreground hover:brightness-110 disabled:opacity-60"
                 >
-                  {creatingTournament || isUploadingTournamentImage ? "Uploading..." : "Upload Tournament"}
+                  {creatingTournament ? "Uploading..." : "Upload Tournament"}
                 </button>
 
                 <section className="space-y-3 rounded-xl border border-white/10 bg-card/70 p-3">
@@ -1578,16 +1546,7 @@ export default function AdminPage() {
               <input value={editTournamentGameName} onChange={(event) => setEditTournamentGameName(event.target.value)} placeholder="Game name" className="rounded-lg border border-white/15 bg-background/60 px-3 py-2 text-xs text-foreground outline-none focus:border-blue-300/50" />
               <input value={editTournamentSeasonName} onChange={(event) => setEditTournamentSeasonName(event.target.value)} placeholder="Season name" className="rounded-lg border border-white/15 bg-background/60 px-3 py-2 text-xs text-foreground outline-none focus:border-blue-300/50" />
               <input value={editTournamentName} onChange={(event) => setEditTournamentName(event.target.value)} placeholder="Tournament title" className="rounded-lg border border-white/15 bg-background/60 px-3 py-2 text-xs text-foreground outline-none focus:border-blue-300/50 sm:col-span-2" />
-              <div className="sm:col-span-2 space-y-2 rounded-lg border border-white/10 bg-background/40 p-2.5">
-                <p className="text-[11px] text-muted-foreground">Current image</p>
-                <p className="truncate text-[11px] text-foreground/80">{editTournamentImageUrl}</p>
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={(event) => setEditTournamentImageFile(event.target.files?.[0] ?? null)}
-                  className="w-full rounded-lg border border-white/15 bg-background/60 px-3 py-2 text-xs text-foreground outline-none focus:border-blue-300/50"
-                />
-              </div>
+              <input value={editTournamentImageUrl} onChange={(event) => setEditTournamentImageUrl(event.target.value)} placeholder="Tournament image URL" className="rounded-lg border border-white/15 bg-background/60 px-3 py-2 text-xs text-foreground outline-none focus:border-blue-300/50 sm:col-span-2" />
               <input value={editTournamentEntryNaira} onChange={(event) => setEditTournamentEntryNaira(event.target.value)} placeholder="Entry fee (naira)" className="rounded-lg border border-white/15 bg-background/60 px-3 py-2 text-xs text-foreground outline-none focus:border-blue-300/50" />
               <input value={editTournamentPrizeText} onChange={(event) => setEditTournamentPrizeText(event.target.value)} placeholder="Prize pool text" className="rounded-lg border border-white/15 bg-background/60 px-3 py-2 text-xs text-foreground outline-none focus:border-blue-300/50" />
               <input type="datetime-local" value={editTournamentStartsAt} onChange={(event) => setEditTournamentStartsAt(event.target.value)} className="rounded-lg border border-white/15 bg-background/60 px-3 py-2 text-xs text-foreground outline-none focus:border-blue-300/50" />
