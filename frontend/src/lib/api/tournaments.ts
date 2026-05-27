@@ -18,6 +18,29 @@ export type TournamentItem = {
   };
 };
 
+export type TournamentRegistrationItem = {
+  id: string;
+  tournamentId: string;
+  profileId: string;
+  track: "FREELANCE_GAMER" | "GAMER_GUILD";
+  playerName: string;
+  guildName: string | null;
+  representativeName: string | null;
+  avatarUrlSnapshot: string | null;
+  createdAt: string;
+  tournament: {
+    id: string;
+    gameName: string;
+    tournamentName: string;
+    seasonName: string;
+    imageUrl: string;
+    startsAt: string;
+    status: TournamentStatus;
+    entryFeeKobo: number;
+    prizePoolText: string;
+  };
+};
+
 function apiBaseUrl() {
   const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
   if (!baseUrl) {
@@ -47,6 +70,21 @@ export async function fetchTournaments() {
   }
 
   return (await response.json()) as TournamentItem[];
+}
+
+export async function fetchMyTournamentRegistrations(accessToken: string) {
+  const response = await fetch(`${apiBaseUrl()}/tournaments/me`, {
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+    },
+    cache: "no-store",
+  });
+
+  if (!response.ok) {
+    throw new Error(await parseError(response, `Failed to load your tournament registrations (${response.status})`));
+  }
+
+  return (await response.json()) as TournamentRegistrationItem[];
 }
 
 export async function initializeTournamentCheckout(

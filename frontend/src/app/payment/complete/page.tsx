@@ -9,7 +9,7 @@ import { getSupabaseClient } from "@/lib/supabase/client";
 
 export const dynamic = "force-dynamic";
 
-type PaymentState = "loading" | "pending" | "paid" | "completed" | "disputed" | "cancelled" | "unknown";
+type PaymentState = "loading" | "pending" | "paid" | "completed" | "disputed" | "cancelled" | "unknown" | "tournament_registered";
 
 function parseOrderId(reference: string | null) {
   if (!reference) return null;
@@ -33,9 +33,17 @@ export default function PaymentCompletePage() {
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
     const ref = params.get("reference") || params.get("trxref") || params.get("tx_ref");
+    if (isTournamentReference(ref)) {
+      setInitialOrderId(null);
+      return;
+    }
     const fromReference = parseOrderId(ref);
     if (fromReference) {
       setInitialOrderId(fromReference);
+      return;
+    }
+    if (ref) {
+      setInitialOrderId(null);
       return;
     }
     try {
@@ -108,7 +116,7 @@ export default function PaymentCompletePage() {
             const result = await confirmTournamentCheckout(session.access_token, tournamentReference as string);
             if (!mounted) return;
             if (result.success) {
-              setPaymentState("completed");
+              setPaymentState("tournament_registered");
               setError(null);
               return;
             }
@@ -166,6 +174,8 @@ export default function PaymentCompletePage() {
         return "Payment received";
       case "completed":
         return "Order completed";
+      case "tournament_registered":
+        return "Tournament registration confirmed";
       case "disputed":
         return "Order disputed";
       case "cancelled":
@@ -185,6 +195,8 @@ export default function PaymentCompletePage() {
         return "Protected delivery has started and the relevant details are now available in your dashboard.";
       case "completed":
         return "Escrow has been completed successfully.";
+      case "tournament_registered":
+        return "Your tournament payment has been confirmed. Your registration pass is now available in your dashboard tournament tab.";
       case "disputed":
         return "This order is under admin review. You can follow the dispute thread in messages.";
       case "cancelled":

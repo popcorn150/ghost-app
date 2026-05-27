@@ -46,7 +46,13 @@ import {
 import { formatListingPrice } from "@/lib/api/listings";
 import { fetchUnreadNotificationCount } from "@/lib/api/notifications";
 import { fetchOwnedAccounts, type OwnedAccountOrder } from "@/lib/api/orders";
-import { fetchTournaments, initializeTournamentCheckout, type TournamentItem } from "@/lib/api/tournaments";
+import {
+  fetchMyTournamentRegistrations,
+  fetchTournaments,
+  initializeTournamentCheckout,
+  type TournamentItem,
+  type TournamentRegistrationItem,
+} from "@/lib/api/tournaments";
 import {
   clearWalletTransactions,
   createWithdrawalRequest,
@@ -216,6 +222,7 @@ export default function DashboardPage() {
   const [readyAchievementItems, setReadyAchievementItems] = useState<Array<{ id: string; title: string }>>([]);
   const [tournamentNowMs, setTournamentNowMs] = useState(() => Date.now());
   const [tournaments, setTournaments] = useState<TournamentItem[]>([]);
+  const [myTournamentRegistrations, setMyTournamentRegistrations] = useState<TournamentRegistrationItem[]>([]);
   const [isTournamentsLoading, setIsTournamentsLoading] = useState(true);
   const [tournamentsError, setTournamentsError] = useState<string | null>(null);
   const [registeringTournamentId, setRegisteringTournamentId] = useState<string | null>(null);
@@ -272,6 +279,14 @@ const readyToGoStepsCompleted = useMemo(() => {
 
   return steps;
 }, [profile, sellerAccounts.length]);
+
+const myRegistrationsByTournamentId = useMemo(() => {
+  const map = new Map<string, TournamentRegistrationItem>();
+  for (const registration of myTournamentRegistrations) {
+    map.set(registration.tournamentId, registration);
+  }
+  return map;
+}, [myTournamentRegistrations]);
 
   useEffect(() => {
     const intervalId = window.setInterval(() => {
@@ -397,7 +412,7 @@ const readyToGoStepsCompleted = useMemo(() => {
 
         const achievementsPromise = fetchMyAchievements(session.access_token);
 
-        const [owned, mine, notificationSummary, readiness, wallet, achievements] =
+        const [owned, mine, notificationSummary, readiness, wallet, achievements, tournamentRegistrations] =
           await Promise.all([
             fetchOwnedAccounts(session.access_token),
             fetchMyAccounts(session.access_token),
@@ -405,6 +420,7 @@ const readyToGoStepsCompleted = useMemo(() => {
             fetchPayoutReadiness(session.access_token),
             fetchMyWallet(session.access_token),
             achievementsPromise,
+            fetchMyTournamentRegistrations(session.access_token),
           ]);
 
         setProfile(me);
@@ -420,6 +436,7 @@ const readyToGoStepsCompleted = useMemo(() => {
         setWalletError(null);
         setOwnedAccounts(owned);
         setSellerAccounts(mine);
+        setMyTournamentRegistrations(tournamentRegistrations);
         setUnreadNotifications(notificationSummary.unreadCount);
         setAchievementSummary(achievements);
 
@@ -1578,6 +1595,7 @@ const readyToGoStepsCompleted = useMemo(() => {
             ) : null}
 
             {tournaments.map((tournament) => {
+              const myRegistration = myRegistrationsByTournamentId.get(tournament.id) || null;
               const statusStyles =
                 tournament.status === "LIVE"
                   ? "border-emerald-300/40 bg-emerald-400/15 text-emerald-200"
@@ -1643,6 +1661,47 @@ const readyToGoStepsCompleted = useMemo(() => {
                         ))}
                       </ul>
                     </div>
+
+                    {myRegistration ? (
+                      <article className="relative overflow-hidden rounded-xl border border-emerald-300/35 bg-emerald-500/10">
+                        <div className="absolute inset-0">
+                          <img
+                            src={tournament.imageUrl}
+                            alt={`${tournament.gameName} pass background`}
+                            className="h-full w-full object-cover opacity-25"
+                            loading="lazy"
+                          />
+                        </div>
+                        <div className="absolute inset-0 bg-linear-to-r from-black/80 via-black/65 to-black/40" />
+                        <div className="relative flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+                          <div className="flex items-center gap-3">
+                            {profile?.avatarUrl ? (
+                              <img
+                                src={profile.avatarUrl}
+                                alt={profile.username ? `${profile.username} avatar` : "Player avatar"}
+                                className="h-12 w-12 rounded-full border border-white/25 object-cover"
+                                loading="lazy"
+                              />
+                            ) : (
+                              <div className="flex h-12 w-12 items-center justify-center rounded-full border border-white/25 bg-white/10 text-sm font-semibold text-foreground">
+                                {(profile?.username || "GP").slice(0, 2).toUpperCase()}
+                              </div>
+                            )}
+                            <div>
+                              <p className="text-[11px] uppercase tracking-wide text-emerald-200">Registered Pass</p>
+                              <p className="text-sm font-semibold text-white">{myRegistration.playerName}</p>
+                              <p className="text-xs text-emerald-100/90">
+                                {myRegistration.track === "GAMER_GUILD" ? "Gamer Guild" : "Freelance Gamer"}
+                              </p>
+                            </div>
+                          </div>
+                          <div className="text-xs text-emerald-100 sm:text-right">
+                            <p className="font-medium text-white">{tournament.tournamentName}</p>
+                            <p>Starts: {new Date(tournament.startsAt).toLocaleString()}</p>
+                          </div>
+                        </div>
+                      </article>
+                    ) : null}
 
                     <div className="flex flex-wrap gap-2">
                       <button
