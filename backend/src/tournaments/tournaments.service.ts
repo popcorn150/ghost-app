@@ -358,22 +358,25 @@ export class TournamentsService {
     });
 
     if (!response.ok) {
-      const providerMessage = await this.readProviderErrorMessage(
-        response,
+      const providerText = await response.text();
+      const providerMessage = this.extractProviderErrorMessageFromText(
+        providerText,
         'Failed to initialize Korapay checkout',
       );
-      this.logger.error(
-        `Korapay tournament checkout init failed: status=${response.status} message="${providerMessage}"`,
-        JSON.stringify({
-          reference: params.reference,
-          amountNgn: Number((params.amountKobo / 100).toFixed(2)),
-          currency: 'NGN',
-          redirectUrl: callbackUrl,
-          notificationUrl,
-          customerEmail: params.email,
-          metadata: params.metadata,
-        }),
-      );
+      const context = {
+        status: response.status,
+        providerText,
+        reference: params.reference,
+        amountNgn: Number((params.amountKobo / 100).toFixed(2)),
+        currency: 'NGN',
+        redirectUrl: callbackUrl,
+        notificationUrl,
+        customerEmail: params.email,
+        metadata: params.metadata,
+      };
+      this.logger.error(`Korapay tournament checkout init failed: ${JSON.stringify(context)}`);
+      // Extra explicit log for environments where Nest logger filters stack/metadata.
+      console.error('Korapay tournament checkout init failed', context);
       throw new BadRequestException(providerMessage);
     }
 
@@ -423,6 +426,28 @@ export class TournamentsService {
       const text = await response.text();
       if (text.trim().length > 0) return text;
     } catch {}
+    return fallback;
+  }
+
+  private extractProviderErrorMessageFromText(text: string, fallback: string) {
+    try {
+      const payload = JSON.parse(text) as {
+        message?: string;
+        error?: string;
+        errors?: Array<{ message?: string }>;
+      };
+      if (typeof payload.message === 'string' && payload.message.trim().length > 0) {
+        return payload.message;
+      }
+      if (typeof payload.error === 'string' && payload.error.trim().length > 0) {
+        return payload.error;
+      }
+      const nested = payload.errors?.find(
+        (item) => typeof item.message === 'string' && item.message.trim().length > 0,
+      )?.message;
+      if (nested) return nested;
+    } catch {}
+    if (text.trim().length > 0) return text;
     return fallback;
   }
 
