@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { fetchOrderStatus, type OrderStatusResponse } from "@/lib/api/orders";
+import { confirmTournamentCheckout } from "@/lib/api/tournaments";
 import { buildLoginRedirect } from "@/features/auth/login-redirect";
 import { getSupabaseClient } from "@/lib/supabase/client";
 
@@ -15,6 +16,10 @@ function parseOrderId(reference: string | null) {
   const parts = reference.split("_");
   if (parts.length < 3 || parts[0] !== "ghost") return null;
   return parts[1] || null;
+}
+
+function isTournamentReference(reference: string | null) {
+  return !!reference && reference.startsWith("gt_");
 }
 
 export default function PaymentCompletePage() {
@@ -87,6 +92,37 @@ export default function PaymentCompletePage() {
       }
 
       if (!initialOrderId) {
+        const params = new URLSearchParams(typeof window !== "undefined" ? window.location.search : "");
+        const refFromQuery = params.get("reference") || params.get("trxref") || params.get("tx_ref");
+        let tournamentReference = refFromQuery;
+        if (!tournamentReference) {
+          try {
+            tournamentReference = window.sessionStorage.getItem("ghost:last_tournament_payment_ref");
+          } catch {
+            tournamentReference = null;
+          }
+        }
+
+        if (isTournamentReference(tournamentReference)) {
+          try {
+            const result = await confirmTournamentCheckout(session.access_token, tournamentReference as string);
+            if (!mounted) return;
+            if (result.success) {
+              setPaymentState("completed");
+              setError(null);
+              return;
+            }
+            setPaymentState("unknown");
+            setError("Tournament payment is not confirmed yet. Please refresh shortly.");
+            return;
+          } catch (confirmError) {
+            if (!mounted) return;
+            setPaymentState("unknown");
+            setError(confirmError instanceof Error ? confirmError.message : "Failed to confirm tournament payment.");
+            return;
+          }
+        }
+
         setPaymentState("unknown");
         return;
       }

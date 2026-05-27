@@ -87,3 +87,25 @@ export async function initializeTournamentCheckout(
     };
   };
 }
+
+export async function confirmTournamentCheckout(accessToken: string, reference: string) {
+  const response = await fetch(`${apiBaseUrl()}/tournaments/checkout/confirm`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ reference }),
+  });
+
+  if (!response.ok) {
+    throw new Error(await parseError(response, `Failed to confirm tournament checkout (${response.status})`));
+  }
+
+  return (await response.json()) as {
+    success: boolean;
+    status: string;
+    processed?: boolean;
+    alreadyProcessed?: boolean;
+  };
+}

@@ -318,6 +318,7 @@ const readyToGoStepsCompleted = useMemo(() => {
           useGhostUsername,
           playerName: useGhostUsername ? undefined : freelancePlayerName.trim(),
         });
+        window.sessionStorage.setItem("ghost:last_tournament_payment_ref", checkout.payment.reference);
         window.location.href = checkout.payment.authorizationUrl;
       } else {
         const checkout = await initializeTournamentCheckout(session.access_token, selectedTournamentId, {
@@ -326,6 +327,7 @@ const readyToGoStepsCompleted = useMemo(() => {
           guildName: useDefaultGuildName ? undefined : guildName.trim(),
           representativeName: guildRepresentativeName.trim(),
         });
+        window.sessionStorage.setItem("ghost:last_tournament_payment_ref", checkout.payment.reference);
         window.location.href = checkout.payment.authorizationUrl;
       }
     } catch (registerError) {
