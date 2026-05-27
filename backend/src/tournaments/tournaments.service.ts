@@ -168,8 +168,22 @@ export class TournamentsService {
 
       await this.finalizePaidTournamentIntent(tx, intent, amountKobo);
 
-      return { received: true, processed: true };
+      return {
+        received: true,
+        processed: true,
+        emailPayload: {
+          username: intent.profile.username,
+          email: intent.profile.email,
+          tournamentName: intent.tournament.tournamentName,
+          track: intent.track,
+          amountKobo: intent.amountKobo,
+        },
+      };
     });
+
+    if ('emailPayload' in result && result.emailPayload) {
+      await this.emailService.sendAdminTournamentPaymentEmail(result.emailPayload);
+    }
 
     return result;
   }
@@ -225,6 +239,16 @@ export class TournamentsService {
       throw new BadRequestException('Tournament payment amount mismatch');
     }
 
+    let emailPayload:
+      | {
+          username: string | null;
+          email: string;
+          tournamentName: string;
+          track: 'FREELANCE_GAMER' | 'GAMER_GUILD';
+          amountKobo: number;
+        }
+      | null = null;
+
     await this.prisma.$transaction(async (tx) => {
       const freshIntent = await tx.tournamentPaymentIntent.findUnique({
         where: { id: intent.id },
@@ -235,7 +259,18 @@ export class TournamentsService {
       });
       if (!freshIntent || freshIntent.status === 'PAID') return;
       await this.finalizePaidTournamentIntent(tx, freshIntent, amountKobo);
+      emailPayload = {
+        username: freshIntent.profile.username,
+        email: freshIntent.profile.email,
+        tournamentName: freshIntent.tournament.tournamentName,
+        track: freshIntent.track,
+        amountKobo: freshIntent.amountKobo,
+      };
     });
+
+    if (emailPayload) {
+      await this.emailService.sendAdminTournamentPaymentEmail(emailPayload);
+    }
 
     return { success: true, status: 'PAID', processed: true };
   }
@@ -538,12 +573,5 @@ export class TournamentsService {
       },
     });
 
-    await this.emailService.sendAdminTournamentPaymentEmail({
-      username: intent.profile.username,
-      email: intent.profile.email,
-      tournamentName: intent.tournament.tournamentName,
-      track: intent.track,
-      amountKobo: intent.amountKobo,
-    });
   }
 }
