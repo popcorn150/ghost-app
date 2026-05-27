@@ -1598,7 +1598,7 @@ const readyToGoStepsCompleted = useMemo(() => {
                       className="h-full w-full object-cover"
                       loading="lazy"
                     />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent" />
+                    <div className="absolute inset-0 bg-linear-to-t from-black/85 via-black/35 to-transparent" />
                     <div className="absolute right-3 bottom-3">
                       <span className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs ${statusStyles}`}>
                         <span className={`h-1.5 w-1.5 rounded-full ${dotStyles}`} />
