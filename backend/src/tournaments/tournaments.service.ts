@@ -65,7 +65,7 @@ export class TournamentsService {
 
     const profile = await this.prisma.profile.findUnique({
       where: { id: profileId },
-      select: { id: true, email: true, username: true },
+      select: { id: true, email: true, username: true, avatarUrl: true },
     });
     if (!profile) throw new NotFoundException('Profile not found');
 
@@ -109,6 +109,60 @@ export class TournamentsService {
       playerName = representative;
     }
 
+    if (tournament.entryFeeKobo <= 0) {
+      await this.prisma.tournamentRegistration.upsert({
+        where: {
+          tournamentId_profileId: {
+            tournamentId: tournament.id,
+            profileId,
+          },
+        },
+        create: {
+          tournamentId: tournament.id,
+          profileId,
+          track,
+          playerName,
+          guildName,
+          representativeName,
+          avatarUrlSnapshot: profile.avatarUrl ?? null,
+        },
+        update: {
+          track,
+          playerName,
+          guildName,
+          representativeName,
+          avatarUrlSnapshot: profile.avatarUrl ?? null,
+        },
+      });
+
+      await this.prisma.adminAuditLog.create({
+        data: {
+          action: 'TOURNAMENT_REGISTERED_FREE',
+          details: {
+            tournamentId: tournament.id,
+            profileId,
+            track,
+            playerName,
+            guildName,
+            representativeName,
+          },
+        },
+      });
+
+      return {
+        success: true,
+        mode: 'FREE' as const,
+        registration: {
+          tournamentId: tournament.id,
+          profileId,
+          track,
+          playerName,
+          guildName,
+          representativeName,
+        },
+      };
+    }
+
     const intent = await this.prisma.tournamentPaymentIntent.create({
       data: {
         tournamentId: tournament.id,
@@ -136,6 +190,7 @@ export class TournamentsService {
 
     return {
       success: true,
+      mode: 'PAID' as const,
       payment: {
         provider: 'KORAPAY',
         reference: intent.reference,
