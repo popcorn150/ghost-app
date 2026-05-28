@@ -116,14 +116,28 @@ export async function initializeTournamentCheckout(
     throw new Error(await parseError(response, `Failed to initialize checkout (${response.status})`));
   }
 
-  return (await response.json()) as {
-    success: boolean;
-    payment: {
-      provider: "KORAPAY";
-      reference: string;
-      authorizationUrl: string;
-    };
-  };
+  return (await response.json()) as
+    | {
+        success: true;
+        mode: "PAID";
+        payment: {
+          provider: "KORAPAY";
+          reference: string;
+          authorizationUrl: string;
+        };
+      }
+    | {
+        success: true;
+        mode: "FREE";
+        registration: {
+          tournamentId: string;
+          profileId: string;
+          track: "FREELANCE_GAMER" | "GAMER_GUILD";
+          playerName: string;
+          guildName: string | null;
+          representativeName: string | null;
+        };
+      };
 }
 
 export async function confirmTournamentCheckout(accessToken: string, reference: string) {

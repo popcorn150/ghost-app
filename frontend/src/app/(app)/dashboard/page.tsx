@@ -333,6 +333,14 @@ const myRegistrationsByTournamentId = useMemo(() => {
           useGhostUsername,
           playerName: useGhostUsername ? undefined : freelancePlayerName.trim(),
         });
+        if (checkout.mode === "FREE") {
+          const regs = await fetchMyTournamentRegistrations(session.access_token);
+          setMyTournamentRegistrations(regs);
+          setIsTournamentModalOpen(false);
+          setSelectedTournamentId(null);
+          toast.success("You are registered for this free tournament.");
+          return;
+        }
         window.sessionStorage.setItem("ghost:last_tournament_payment_ref", checkout.payment.reference);
         window.location.href = checkout.payment.authorizationUrl;
       } else {
@@ -342,6 +350,14 @@ const myRegistrationsByTournamentId = useMemo(() => {
           guildName: useDefaultGuildName ? undefined : guildName.trim(),
           representativeName: guildRepresentativeName.trim(),
         });
+        if (checkout.mode === "FREE") {
+          const regs = await fetchMyTournamentRegistrations(session.access_token);
+          setMyTournamentRegistrations(regs);
+          setIsTournamentModalOpen(false);
+          setSelectedTournamentId(null);
+          toast.success("You are registered for this free tournament.");
+          return;
+        }
         window.sessionStorage.setItem("ghost:last_tournament_payment_ref", checkout.payment.reference);
         window.location.href = checkout.payment.authorizationUrl;
       }
@@ -1636,7 +1652,9 @@ const myRegistrationsByTournamentId = useMemo(() => {
                     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                       <div className="rounded-xl border border-white/10 bg-background/55 p-3">
                         <p className="text-[11px] text-muted-foreground">Entry Fee</p>
-                        <p className="mt-1 text-sm font-semibold text-foreground">{formatListingPrice(tournament.entryFeeKobo)}</p>
+                        <p className="mt-1 text-sm font-semibold text-foreground">
+                          {tournament.entryFeeKobo <= 0 ? "FREE" : formatListingPrice(tournament.entryFeeKobo)}
+                        </p>
                       </div>
                       <div className="rounded-xl border border-white/10 bg-background/55 p-3">
                         <p className="text-[11px] text-muted-foreground">Start Time</p>

@@ -131,6 +131,7 @@ export default function AdminPage() {
   const [newTournamentSeasonName, setNewTournamentSeasonName] = useState("");
   const [newTournamentName, setNewTournamentName] = useState("");
   const [newTournamentImageUrl, setNewTournamentImageUrl] = useState("");
+  const [newTournamentAccessType, setNewTournamentAccessType] = useState<"FREE" | "PAID">("PAID");
   const [newTournamentEntryNaira, setNewTournamentEntryNaira] = useState("");
   const [newTournamentPrizeText, setNewTournamentPrizeText] = useState("");
   const [newTournamentStartsAt, setNewTournamentStartsAt] = useState("");
@@ -142,6 +143,7 @@ export default function AdminPage() {
   const [editTournamentSeasonName, setEditTournamentSeasonName] = useState("");
   const [editTournamentName, setEditTournamentName] = useState("");
   const [editTournamentImageUrl, setEditTournamentImageUrl] = useState("");
+  const [editTournamentAccessType, setEditTournamentAccessType] = useState<"FREE" | "PAID">("PAID");
   const [editTournamentEntryNaira, setEditTournamentEntryNaira] = useState("");
   const [editTournamentPrizeText, setEditTournamentPrizeText] = useState("");
   const [editTournamentStartsAt, setEditTournamentStartsAt] = useState("");
@@ -251,10 +253,14 @@ export default function AdminPage() {
       !newTournamentImageUrl.trim() ||
       !newTournamentPrizeText.trim() ||
       !newTournamentStartsAt ||
-      !Number.isFinite(entryFeeNaira) ||
       rules.length === 0
     ) {
       setError("Please complete all tournament fields.");
+      return;
+    }
+
+    if (newTournamentAccessType === "PAID" && (!Number.isFinite(entryFeeNaira) || entryFeeNaira <= 0)) {
+      setError("Paid tournaments must have an entry fee greater than 0.");
       return;
     }
 
@@ -268,7 +274,7 @@ export default function AdminPage() {
         imageUrl: newTournamentImageUrl.trim(),
         startsAt: new Date(newTournamentStartsAt).toISOString(),
         status: newTournamentStatus,
-        entryFeeKobo: Math.round(entryFeeNaira * 100),
+        entryFeeKobo: newTournamentAccessType === "FREE" ? 0 : Math.round(entryFeeNaira * 100),
         prizePoolText: newTournamentPrizeText.trim(),
         rules,
       });
@@ -278,6 +284,7 @@ export default function AdminPage() {
       setNewTournamentSeasonName("");
       setNewTournamentName("");
       setNewTournamentImageUrl("");
+      setNewTournamentAccessType("PAID");
       setNewTournamentEntryNaira("");
       setNewTournamentPrizeText("");
       setNewTournamentStartsAt("");
@@ -297,6 +304,7 @@ export default function AdminPage() {
     setEditTournamentSeasonName(tournament.seasonName);
     setEditTournamentName(tournament.tournamentName);
     setEditTournamentImageUrl(tournament.imageUrl);
+    setEditTournamentAccessType(tournament.entryFeeKobo <= 0 ? "FREE" : "PAID");
     setEditTournamentEntryNaira(String(tournament.entryFeeKobo / 100));
     setEditTournamentPrizeText(tournament.prizePoolText);
     setEditTournamentStartsAt(new Date(tournament.startsAt).toISOString().slice(0, 16));
@@ -330,10 +338,14 @@ export default function AdminPage() {
       !editTournamentImageUrl.trim() ||
       !editTournamentPrizeText.trim() ||
       !editTournamentStartsAt ||
-      !Number.isFinite(entryFeeNaira) ||
       rules.length === 0
     ) {
       setError("Please complete all tournament fields.");
+      return;
+    }
+
+    if (editTournamentAccessType === "PAID" && (!Number.isFinite(entryFeeNaira) || entryFeeNaira <= 0)) {
+      setError("Paid tournaments must have an entry fee greater than 0.");
       return;
     }
 
@@ -344,7 +356,7 @@ export default function AdminPage() {
         seasonName: editTournamentSeasonName.trim(),
         tournamentName: editTournamentName.trim(),
         imageUrl: editTournamentImageUrl.trim(),
-        entryFeeKobo: Math.round(entryFeeNaira * 100),
+        entryFeeKobo: editTournamentAccessType === "FREE" ? 0 : Math.round(entryFeeNaira * 100),
         prizePoolText: editTournamentPrizeText.trim(),
         startsAt: new Date(editTournamentStartsAt).toISOString(),
         status: editTournamentStatus,
@@ -1180,10 +1192,19 @@ export default function AdminPage() {
                     placeholder="Tournament image URL"
                     className="rounded-lg border border-white/15 bg-background/60 px-3 py-2 text-xs text-foreground outline-none focus:border-blue-300/50 sm:col-span-2"
                   />
+                  <select
+                    value={newTournamentAccessType}
+                    onChange={(event) => setNewTournamentAccessType(event.target.value as "FREE" | "PAID")}
+                    className="rounded-lg border border-white/15 bg-background/60 px-3 py-2 text-xs text-foreground outline-none focus:border-blue-300/50"
+                  >
+                    <option value="PAID">PAID</option>
+                    <option value="FREE">FREE</option>
+                  </select>
                   <input
                     value={newTournamentEntryNaira}
                     onChange={(event) => setNewTournamentEntryNaira(event.target.value)}
-                    placeholder="Entry fee in naira"
+                    placeholder={newTournamentAccessType === "FREE" ? "Entry fee disabled for FREE" : "Entry fee in naira"}
+                    disabled={newTournamentAccessType === "FREE"}
                     className="rounded-lg border border-white/15 bg-background/60 px-3 py-2 text-xs text-foreground outline-none focus:border-blue-300/50"
                   />
                   <input
@@ -1247,7 +1268,7 @@ export default function AdminPage() {
                         {tournament.seasonName} • {tournament.status} • {new Date(tournament.startsAt).toLocaleString()}
                       </p>
                       <p className="text-[11px] text-muted-foreground">
-                        Entry: ₦{(tournament.entryFeeKobo / 100).toLocaleString()} • Prize: {tournament.prizePoolText}
+                        Access: {tournament.entryFeeKobo <= 0 ? "FREE" : "PAID"} • Entry: {tournament.entryFeeKobo <= 0 ? "FREE" : `₦${(tournament.entryFeeKobo / 100).toLocaleString()}`} • Prize: {tournament.prizePoolText}
                       </p>
 
                       <div className="space-y-1">
@@ -1547,7 +1568,11 @@ export default function AdminPage() {
               <input value={editTournamentSeasonName} onChange={(event) => setEditTournamentSeasonName(event.target.value)} placeholder="Season name" className="rounded-lg border border-white/15 bg-background/60 px-3 py-2 text-xs text-foreground outline-none focus:border-blue-300/50" />
               <input value={editTournamentName} onChange={(event) => setEditTournamentName(event.target.value)} placeholder="Tournament title" className="rounded-lg border border-white/15 bg-background/60 px-3 py-2 text-xs text-foreground outline-none focus:border-blue-300/50 sm:col-span-2" />
               <input value={editTournamentImageUrl} onChange={(event) => setEditTournamentImageUrl(event.target.value)} placeholder="Tournament image URL" className="rounded-lg border border-white/15 bg-background/60 px-3 py-2 text-xs text-foreground outline-none focus:border-blue-300/50 sm:col-span-2" />
-              <input value={editTournamentEntryNaira} onChange={(event) => setEditTournamentEntryNaira(event.target.value)} placeholder="Entry fee (naira)" className="rounded-lg border border-white/15 bg-background/60 px-3 py-2 text-xs text-foreground outline-none focus:border-blue-300/50" />
+              <select value={editTournamentAccessType} onChange={(event) => setEditTournamentAccessType(event.target.value as "FREE" | "PAID")} className="rounded-lg border border-white/15 bg-background/60 px-3 py-2 text-xs text-foreground outline-none focus:border-blue-300/50">
+                <option value="PAID">PAID</option>
+                <option value="FREE">FREE</option>
+              </select>
+              <input value={editTournamentEntryNaira} onChange={(event) => setEditTournamentEntryNaira(event.target.value)} placeholder={editTournamentAccessType === "FREE" ? "Entry fee disabled for FREE" : "Entry fee (naira)"} disabled={editTournamentAccessType === "FREE"} className="rounded-lg border border-white/15 bg-background/60 px-3 py-2 text-xs text-foreground outline-none focus:border-blue-300/50" />
               <input value={editTournamentPrizeText} onChange={(event) => setEditTournamentPrizeText(event.target.value)} placeholder="Prize pool text" className="rounded-lg border border-white/15 bg-background/60 px-3 py-2 text-xs text-foreground outline-none focus:border-blue-300/50" />
               <input type="datetime-local" value={editTournamentStartsAt} onChange={(event) => setEditTournamentStartsAt(event.target.value)} className="rounded-lg border border-white/15 bg-background/60 px-3 py-2 text-xs text-foreground outline-none focus:border-blue-300/50" />
               <select value={editTournamentStatus} onChange={(event) => setEditTournamentStatus(event.target.value as "UPCOMING" | "LIVE" | "ENDED")} className="rounded-lg border border-white/15 bg-background/60 px-3 py-2 text-xs text-foreground outline-none focus:border-blue-300/50">
