@@ -13,7 +13,7 @@ import { z } from "zod";
 import { createAccount } from "@/lib/api/accounts";
 import { fetchWalletConfig, type WalletConfig } from "@/lib/api/wallet";
 import { buildLoginRedirect } from "@/features/auth/login-redirect";
-import { getSupabaseClient } from "@/lib/supabase/client";
+import { getDemoSession } from "@/lib/demo-session";
 import { uploadListingScreenshot } from "@/lib/supabase/storage";
 
 export const dynamic = "force-dynamic";
@@ -79,7 +79,7 @@ export default function SellPage() {
 
     const loadWalletConfig = async () => {
       try {
-        const supabase = getSupabaseClient();
+        const supabase = getDemoSession();
         const {
           data: { session },
         } = await supabase.auth.getSession();
@@ -199,7 +199,7 @@ export default function SellPage() {
     }
 
     try {
-      const supabase = getSupabaseClient();
+      const supabase = getDemoSession();
       const {
         data: { session },
       } = await supabase.auth.getSession();
@@ -247,7 +247,7 @@ export default function SellPage() {
               Create Listing
             </h1>
             <p className="mt-2 text-sm text-muted-foreground">
-              Publish a gaming-related listing so authenticated users can review it and check out securely.
+              Preview the listing publishing interface using fictional portfolio data.
             </p>
           </div>
 
@@ -366,7 +366,7 @@ export default function SellPage() {
             </div>
 
             <p className="text-xs text-muted-foreground">
-              Upload up to {MAX_SCREENSHOTS} images. Max 5MB each. Images are stored in Supabase Storage.
+              Portfolio preview: upload controls are shown, but files are not transmitted or stored.
             </p>
 
             {uploadedScreenshots.length > 0 ? (

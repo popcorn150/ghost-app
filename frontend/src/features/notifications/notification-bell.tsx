@@ -11,7 +11,7 @@ import {
   markNotificationRead,
   type AppNotification,
 } from "@/lib/api/notifications";
-import { getSupabaseClient } from "@/lib/supabase/client";
+import { getDemoSession } from "@/lib/demo-session";
 
 export function NotificationBell() {
   const router = useRouter();
@@ -28,7 +28,7 @@ export function NotificationBell() {
     let mounted = true;
 
     const loadSession = async () => {
-      const supabase = getSupabaseClient();
+      const supabase = getDemoSession();
       const {
         data: { session },
       } = await supabase.auth.getSession();
@@ -44,7 +44,7 @@ export function NotificationBell() {
 
     const {
       data: { subscription },
-    } = getSupabaseClient().auth.onAuthStateChange((_, session) => {
+    } = getDemoSession().auth.onAuthStateChange((_, session) => {
       if (mounted) {
         setAccessToken(session?.access_token ?? null);
       }
@@ -190,7 +190,7 @@ export function NotificationBell() {
   };
 
   const handleLogout = async () => {
-    const supabase = getSupabaseClient();
+    const supabase = getDemoSession();
     setIsLoggingOut(true);
 
     try {

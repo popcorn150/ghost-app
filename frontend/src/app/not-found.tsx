@@ -4,43 +4,14 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FaArrowRight, FaCompass, FaHome } from "react-icons/fa";
-import { getSupabaseClient } from "@/lib/supabase/client";
 
 export default function NotFound() {
   const router = useRouter();
   const [destination, setDestination] = useState<"marketplace" | "home" | null>(null);
 
   useEffect(() => {
-    let mounted = true;
-
-    const resolve = async () => {
-      try {
-        const supabase = getSupabaseClient();
-        const {
-          data: { session },
-        } = await supabase.auth.getSession();
-
-        if (!mounted) return;
-
-        if (session?.access_token) {
-          setDestination("marketplace");
-          router.replace("/marketplace");
-        } else {
-          setDestination("home");
-          router.replace("/");
-        }
-      } catch {
-        if (!mounted) return;
-        setDestination("home");
-        router.replace("/");
-      }
-    };
-
-    resolve();
-
-    return () => {
-      mounted = false;
-    };
+    setDestination("home");
+    router.replace("/");
   }, [router]);
 
   return (

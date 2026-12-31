@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { FaComments } from "react-icons/fa";
 import { fetchMyCredentialRequests, type CredentialRequestSummary } from "@/lib/api/messaging";
 import { fetchMyProfile } from "@/lib/api/profile";
-import { getSupabaseClient } from "@/lib/supabase/client";
+import { getDemoSession } from "@/lib/demo-session";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +21,7 @@ export default function RequestsPage() {
 
     const load = async () => {
       try {
-        const supabase = getSupabaseClient();
+        const supabase = getDemoSession();
         const {
           data: { session },
         } = await supabase.auth.getSession();

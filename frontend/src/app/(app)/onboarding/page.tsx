@@ -7,7 +7,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import { completeMyProfile, fetchMyProfile } from "@/lib/api/profile";
 import { buildLoginRedirect } from "@/features/auth/login-redirect";
-import { getSupabaseClient } from "@/lib/supabase/client";
+import { getDemoSession } from "@/lib/demo-session";
 
 export const dynamic = "force-dynamic";
 
@@ -39,7 +39,7 @@ export default function OnboardingPage() {
 
     const init = async () => {
       try {
-        const supabase = getSupabaseClient();
+        const supabase = getDemoSession();
         const {
           data: { session },
         } = await supabase.auth.getSession();
@@ -85,7 +85,7 @@ export default function OnboardingPage() {
     setApiError(null);
 
     try {
-      const supabase = getSupabaseClient();
+      const supabase = getDemoSession();
       const {
         data: { session },
       } = await supabase.auth.getSession();

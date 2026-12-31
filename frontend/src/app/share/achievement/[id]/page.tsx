@@ -5,8 +5,16 @@ import { notFound } from "next/navigation";
 
 type ShareAchievementPageProps = {
   params: Promise<{ id: string }>;
-  searchParams?: Promise<{ u?: string }>;
 };
+
+export function generateStaticParams() {
+  return [
+    { id: "ready-to-go" },
+    { id: "first-trade" },
+    { id: "safe-trader" },
+    { id: "entrepreneur" },
+  ];
+}
 
 const ACHIEVEMENT_SHARE_CONTENT: Record<
   string,
@@ -75,15 +83,11 @@ const ACHIEVEMENT_SHARE_CONTENT: Record<
 };
 
 function appUrl() {
-  return process.env.NEXT_PUBLIC_APP_URL || "https://ghostplay.store";
+  return process.env.NEXT_PUBLIC_APP_URL || "https://ghostplay.netlify.app";
 }
 
-export async function generateMetadata({
-  params,
-  searchParams,
-}: ShareAchievementPageProps): Promise<Metadata> {
+export async function generateMetadata({ params }: ShareAchievementPageProps): Promise<Metadata> {
   const { id } = await params;
-  const { u } = (await searchParams) ?? {};
   const achievement = ACHIEVEMENT_SHARE_CONTENT[id];
   if (!achievement) {
     return {
@@ -92,12 +96,11 @@ export async function generateMetadata({
     };
   }
 
-  const username = u?.trim();
-  const actor = username ? `@${username}` : "A GhostPlay user";
+  const actor = "A GhostPlay portfolio user";
   const title = `${actor} claimed ${achievement.title} • GhostPlay`;
   const description = `${achievement.description} Join GhostPlay to unlock achievements as you trade.`;
   const image = `${appUrl()}${achievement.image}`;
-  const url = `${appUrl()}/share/achievement/${id}${username ? `?u=${encodeURIComponent(username)}` : ""}`;
+  const url = `${appUrl()}/share/achievement/${id}`;
 
   return {
     title,
@@ -118,18 +121,13 @@ export async function generateMetadata({
   };
 }
 
-export default async function ShareAchievementPage({
-  params,
-  searchParams,
-}: ShareAchievementPageProps) {
+export default async function ShareAchievementPage({ params }: ShareAchievementPageProps) {
   const { id } = await params;
-  const { u } = (await searchParams) ?? {};
   const achievement = ACHIEVEMENT_SHARE_CONTENT[id];
   if (!achievement) {
     notFound();
   }
 
-  const username = u?.trim();
 
   return (
     <main className="mx-auto min-h-screen w-full max-w-5xl px-3 py-10 sm:px-10">
@@ -137,10 +135,10 @@ export default async function ShareAchievementPage({
         <div className="flex items-center justify-between gap-3">
           <p className="text-xs tracking-wide text-muted-foreground uppercase">Achievement Shared</p>
           <Link
-            href={`/?login=1&next=${encodeURIComponent("/dashboard")}`}
+            href="/dashboard"
             className="rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs text-foreground hover:bg-white/10"
           >
-            Login / Sign up
+            Explore Demo
           </Link>
         </div>
 
@@ -158,7 +156,7 @@ export default async function ShareAchievementPage({
 
           <div className="space-y-3">
             <p className="text-xs tracking-wide text-muted-foreground uppercase">
-              {username ? `Claimed by @${username}` : "Claimed achievement"}
+              Claimed achievement
             </p>
             <h1 className="text-2xl font-semibold text-foreground">{achievement.title}</h1>
             <p className="text-sm leading-7 text-muted-foreground">{achievement.description}</p>

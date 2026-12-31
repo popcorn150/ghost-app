@@ -27,7 +27,7 @@ import {
   type AdminWithdrawal,
 } from "@/lib/api/admin-disputes";
 import { fetchMyProfile, type ProfileMe } from "@/lib/api/profile";
-import { getSupabaseClient } from "@/lib/supabase/client";
+import { getDemoSession } from "@/lib/demo-session";
 
 const ADMIN_EMAIL = process.env.NEXT_PUBLIC_ADMIN_EMAIL?.toLowerCase() ?? null;
 
@@ -157,7 +157,7 @@ export default function AdminPage() {
 
     const boot = async () => {
       try {
-        const supabase = getSupabaseClient();
+        const supabase = getDemoSession();
         const {
           data: { session },
         } = await supabase.auth.getSession();

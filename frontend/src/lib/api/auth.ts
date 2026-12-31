@@ -1,26 +1,2 @@
-export type BackendMe = {
-  id: string;
-  email: string;
-  profileStatus: string | null;
-};
-
-export async function fetchBackendMe(accessToken: string): Promise<BackendMe> {
-  const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
-
-  if (!baseUrl) {
-    throw new Error("Missing NEXT_PUBLIC_API_BASE_URL");
-  }
-
-  const response = await fetch(`${baseUrl}/auth/me`, {
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-    },
-    cache: "no-store",
-  });
-
-  if (!response.ok) {
-    throw new Error(`Auth check failed with status ${response.status}`);
-  }
-
-  return (await response.json()) as BackendMe;
-}
+export type BackendMe={id:string;supabaseId:string;email:string;username:string|null;avatarUrl:string|null;status:"INCOMPLETE"|"ACTIVE"|"SUSPENDED";riskLevel:string};
+export async function fetchBackendMe(_accessToken:string):Promise<BackendMe>{return{id:"demo-profile",supabaseId:"fictional",email:"demo@ghostplay.example",username:"pixelpilot",avatarUrl:"/GHOST.png",status:"ACTIVE",riskLevel:"LOW"};}

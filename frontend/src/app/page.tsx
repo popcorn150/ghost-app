@@ -22,7 +22,6 @@ import {
 import type { IconType } from "react-icons";
 import { toast } from "sonner";
 import { GoogleLoginModal } from "@/features/auth/google-login-modal";
-import { getSupabaseClient } from "@/lib/supabase/client";
 
 export const dynamic = "force-dynamic";
 
@@ -155,62 +154,25 @@ export default function Home() {
   };
 
   const handleProtectedNav = async (path: string) => {
-    const supabase = getSupabaseClient();
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
-
-    if (session?.access_token) {
-      router.push(path);
-      return;
-    }
-
-    setManualNextPath(path);
-    setManualLoginOpen(true);
+    router.push(path);
   };
 
   const openLoginModal = () => {
-    setManualNextPath("/dashboard");
-    setManualLoginOpen(true);
+    router.push("/dashboard");
     setIsNavOpen(false);
   };
 
   const handleContactSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
-    if (!baseUrl) {
-      toast.error("Contact form is temporarily unavailable.");
-      return;
-    }
-
-    try {
-      setIsContactSubmitting(true);
-      const response = await fetch(`${baseUrl}/contact`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          fullName: contactFullName.trim(),
-          email: contactEmail.trim(),
-          message: contactMessage.trim(),
-        }),
-      });
-
-      if (!response.ok) {
-        throw new Error("Failed to send contact message.");
-      }
-
-      toast.success("Message sent. We will get back to you shortly.");
-      setIsContactOpen(false);
-      setContactFullName("");
-      setContactEmail("");
-      setContactMessage("");
-    } catch {
-      toast.error("Unable to send message right now. Please try again.");
-    } finally {
+    void contactFullName;
+    void contactEmail;
+    void contactMessage;
+    setIsContactSubmitting(true);
+    window.setTimeout(() => {
       setIsContactSubmitting(false);
-    }
+      toast.info("Demo only — messages are not transmitted.");
+      setIsContactOpen(false);
+    }, 300);
   };
 
   return (
@@ -244,7 +206,7 @@ export default function Home() {
               onClick={openLoginModal}
               className="rounded-lg bg-primary px-4 py-2 text-primary-foreground hover:brightness-110"
             >
-              LOGIN
+              EXPLORE DEMO
             </button>
           </div>
 
@@ -254,7 +216,7 @@ export default function Home() {
               onClick={openLoginModal}
               className="rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:brightness-110"
             >
-              LOGIN
+              DEMO
             </button>
             <button
               type="button"
@@ -522,7 +484,6 @@ export default function Home() {
         </div>
       </footer>
 
-      <GoogleLoginModal open={loginOpen} nextPath={loginNextPath} onClose={handleCloseModal} />
       {isContactOpen ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4" onClick={() => setIsContactOpen(false)}>
           <div

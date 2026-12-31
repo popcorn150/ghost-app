@@ -9,7 +9,7 @@ import {
   requestAdditionalCredentials,
   type OwnedAccountOrder,
 } from "@/lib/api/orders";
-import { getSupabaseClient } from "@/lib/supabase/client";
+import { getDemoSession } from "@/lib/demo-session";
 
 function formatRemaining(ms: number) {
   const totalSeconds = Math.max(0, Math.floor(ms / 1000));
@@ -42,7 +42,7 @@ export function BuyerEscrowWidget() {
 
     const load = async () => {
       try {
-        const supabase = getSupabaseClient();
+        const supabase = getDemoSession();
         const {
           data: { session },
         } = await supabase.auth.getSession();
@@ -125,7 +125,7 @@ export function BuyerEscrowWidget() {
     setIsLoadingAction(action);
 
     try {
-      const supabase = getSupabaseClient();
+      const supabase = getDemoSession();
       const {
         data: { session },
       } = await supabase.auth.getSession();

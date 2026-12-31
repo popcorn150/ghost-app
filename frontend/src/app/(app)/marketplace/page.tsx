@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { RiskBadge } from "@/components/shared/risk-badge";
 import { fetchListings, formatListingPrice, type Listing } from "@/lib/api/listings";
 import { buildLoginRedirect } from "@/features/auth/login-redirect";
-import { getSupabaseClient } from "@/lib/supabase/client";
+import { getDemoSession } from "@/lib/demo-session";
 import { useRouter } from "next/navigation";
 
 export const dynamic = "force-dynamic";
@@ -40,7 +40,7 @@ export default function MarketplacePage() {
     const load = async () => {
       setIsLoading(true);
       try {
-        const supabase = getSupabaseClient();
+        const supabase = getDemoSession();
         const {
           data: { session },
         } = await supabase.auth.getSession();
@@ -98,7 +98,7 @@ export default function MarketplacePage() {
     setIsLoading(true);
 
     try {
-      const supabase = getSupabaseClient();
+      const supabase = getDemoSession();
       const {
         data: { session },
       } = await supabase.auth.getSession();
