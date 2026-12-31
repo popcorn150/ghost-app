@@ -2,26 +2,16 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { getSupabaseClient } from "@/lib/supabase/client";
 
 export function LogoutButton() {
   const [isLoading, setIsLoading] = useState(false);
   const router = useRouter();
 
   const handleLogout = async () => {
-    const supabase = getSupabaseClient();
     setIsLoading(true);
-
-    try {
-      // Local sign-out avoids network delays and clears session immediately.
-      await supabase.auth.signOut({ scope: "local" });
-    } finally {
-      router.replace("/");
-      window.setTimeout(() => {
-        window.location.replace("/");
-      }, 120);
-      router.refresh();
-    }
+    router.replace("/");
+    router.refresh();
+    setIsLoading(false);
   };
 
   return (

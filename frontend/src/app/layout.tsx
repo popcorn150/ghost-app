@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { AppToaster } from "@/features/ui/app-toaster";
+import { DemoBanner } from "@/features/demo-banner";
 import "./globals.css";
 
 export const viewport = {
@@ -9,10 +10,10 @@ export const viewport = {
 };
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://ghostplay.store"),
+  metadataBase: new URL("https://ghostplay.netlify.app"),
   applicationName: "GhostPlay",
   title: "Ghost",
-  description: "Ghost is a secure platform for managing digital gaming listings with protected checkout flows.",
+  description: "GhostPlay portfolio demo for exploring digital gaming listings and interface flows.",
   icons: {
     icon: [
       { url: "/favicon.ico" },
@@ -25,17 +26,17 @@ export const metadata: Metadata = {
   },
   manifest: "/site.webmanifest",
   alternates: {
-    canonical: "https://ghostplay.store",
+    canonical: "https://ghostplay.netlify.app",
   },
   openGraph: {
     title: "Ghost — Secure Digital Gaming Listings",
     description: "Protected listing, checkout, and delivery flows for digital gaming items.",
     type: "website",
     siteName: "GhostPlay",
-    url: "https://ghostplay.store",
+    url: "https://ghostplay.netlify.app",
     images: [
       {
-        url: "https://ghostplay.store/og-thumbnail.png",
+        url: "https://ghostplay.netlify.app/og-thumbnail.png",
         width: 1200,
         height: 630,
         type: "image/png",
@@ -47,7 +48,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Ghost — Secure Digital Gaming Listings",
     description: "Protected listing, checkout, and delivery flows for digital gaming items.",
-    images: ["https://ghostplay.store/og-thumbnail.png"],
+    images: ["https://ghostplay.netlify.app/og-thumbnail.png"],
   },
   robots: {
     index: true,
@@ -65,6 +66,7 @@ export default function RootLayout({
       <body className="min-h-screen antialiased">
         {children}
         <AppToaster />
+        <DemoBanner />
       </body>
     </html>
   );

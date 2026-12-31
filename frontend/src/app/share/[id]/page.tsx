@@ -9,8 +9,17 @@ type ShareListingPageProps = {
   params: Promise<{ id: string }>;
 };
 
+export function generateStaticParams() {
+  return [
+    { id: "listing-neon-royale" },
+    { id: "listing-drift-legacy" },
+    { id: "listing-shadow-era" },
+    { id: "listing-arena-veteran" },
+  ];
+}
+
 function appUrl() {
-  return process.env.NEXT_PUBLIC_APP_URL || "https://www.ghostplay.store";
+  return process.env.NEXT_PUBLIC_APP_URL || "https://ghostplay.netlify.app";
 }
 
 export async function generateMetadata({ params }: ShareListingPageProps): Promise<Metadata> {
@@ -72,10 +81,10 @@ export default async function ShareListingPage({ params }: ShareListingPageProps
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-xs tracking-wide text-muted-foreground uppercase">Shared Listing Preview</p>
           <Link
-            href={`/?login=1&next=${encodeURIComponent("/dashboard")}`}
+            href="/dashboard"
             className="rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs text-foreground hover:bg-white/10"
           >
-            Login / Sign up
+            Explore Demo
           </Link>
         </div>
 
@@ -140,13 +149,13 @@ export default async function ShareListingPage({ params }: ShareListingPageProps
 
             <div className="space-y-2">
               <p className="text-xs text-amber-200/85">
-                You can view this listing publicly. Checkout requires an authenticated Ghost account.
+                Public portfolio preview. Purchases are disabled in demo mode.
               </p>
               <Link
-                href={`/?login=1&next=${encodeURIComponent(`/marketplace/${listing.id}`)}`}
+                href={`/marketplace/${listing.id}`}
                 className="inline-flex w-full items-center justify-center rounded-xl bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground hover:brightness-110"
               >
-                Create Account to Continue
+                View Demo Listing
               </Link>
             </div>
           </div>

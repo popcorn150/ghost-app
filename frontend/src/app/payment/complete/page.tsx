@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { fetchOrderStatus, type OrderStatusResponse } from "@/lib/api/orders";
 import { confirmTournamentCheckout } from "@/lib/api/tournaments";
 import { buildLoginRedirect } from "@/features/auth/login-redirect";
-import { getSupabaseClient } from "@/lib/supabase/client";
+import { getDemoSession } from "@/lib/demo-session";
 
 export const dynamic = "force-dynamic";
 
@@ -80,7 +80,7 @@ export default function PaymentCompletePage() {
     };
 
     const bootstrap = async () => {
-      const supabase = getSupabaseClient();
+      const supabase = getDemoSession();
       const {
         data: { session: initialSession },
       } = await supabase.auth.getSession();

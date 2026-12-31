@@ -17,40 +17,15 @@ export function ContactUsButton({ className }: ContactUsButtonProps) {
 
   const handleContactSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
-    if (!baseUrl) {
-      toast.error("Contact form is temporarily unavailable.");
-      return;
-    }
-
-    try {
-      setIsContactSubmitting(true);
-      const response = await fetch(`${baseUrl}/contact`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          fullName: contactFullName.trim(),
-          email: contactEmail.trim(),
-          message: contactMessage.trim(),
-        }),
-      });
-
-      if (!response.ok) {
-        throw new Error("Failed to send contact message.");
-      }
-
-      toast.success("Message sent. We will get back to you shortly.");
-      setIsContactOpen(false);
-      setContactFullName("");
-      setContactEmail("");
-      setContactMessage("");
-    } catch {
-      toast.error("Unable to send message right now. Please try again.");
-    } finally {
+    void contactFullName;
+    void contactEmail;
+    void contactMessage;
+    setIsContactSubmitting(true);
+    window.setTimeout(() => {
       setIsContactSubmitting(false);
-    }
+      toast.info("Demo only — no message was transmitted.");
+      setIsContactOpen(false);
+    }, 300);
   };
 
   return (

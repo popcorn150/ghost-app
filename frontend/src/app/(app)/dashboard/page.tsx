@@ -69,7 +69,7 @@ import {
   updateMyPayoutSettings,
   updateMyProfileSettings,
 } from "@/lib/api/profile";
-import { getSupabaseClient } from "@/lib/supabase/client";
+import { getDemoSession } from "@/lib/demo-session";
 import { uploadProfileAvatar } from "@/lib/supabase/storage";
 
 export const dynamic = "force-dynamic";
@@ -317,7 +317,7 @@ const myRegistrationsByTournamentId = useMemo(() => {
     if (!selectedTournamentId) return;
 
     try {
-      const supabase = getSupabaseClient();
+      const supabase = getDemoSession();
       const {
         data: { session },
       } = await supabase.auth.getSession();
@@ -401,7 +401,7 @@ const myRegistrationsByTournamentId = useMemo(() => {
 
     const load = async () => {
       try {
-        const supabase = getSupabaseClient();
+        const supabase = getDemoSession();
         const {
           data: { session },
         } = await supabase.auth.getSession();
@@ -532,7 +532,7 @@ const myRegistrationsByTournamentId = useMemo(() => {
 
     const pollUnread = async () => {
       try {
-        const supabase = getSupabaseClient();
+        const supabase = getDemoSession();
         const {
           data: { session },
         } = await supabase.auth.getSession();
@@ -609,7 +609,7 @@ const myRegistrationsByTournamentId = useMemo(() => {
     setSaveSuccess(null);
 
     try {
-      const supabase = getSupabaseClient();
+      const supabase = getDemoSession();
       const {
         data: { session },
       } = await supabase.auth.getSession();
@@ -703,7 +703,7 @@ const myRegistrationsByTournamentId = useMemo(() => {
     setListingActionSuccess(null);
 
     try {
-      const supabase = getSupabaseClient();
+      const supabase = getDemoSession();
       const {
         data: { session },
       } = await supabase.auth.getSession();
@@ -770,7 +770,7 @@ const myRegistrationsByTournamentId = useMemo(() => {
     setListingActionSuccess(null);
 
     try {
-      const supabase = getSupabaseClient();
+      const supabase = getDemoSession();
       const {
         data: { session },
       } = await supabase.auth.getSession();
@@ -820,7 +820,7 @@ const myRegistrationsByTournamentId = useMemo(() => {
     setDeleteError(null);
 
     try {
-      const supabase = getSupabaseClient();
+      const supabase = getDemoSession();
       const {
         data: { session },
       } = await supabase.auth.getSession();
@@ -862,7 +862,7 @@ const myRegistrationsByTournamentId = useMemo(() => {
   };
 
   const handleClaimAchievement = async (id: string) => {
-    const supabase = getSupabaseClient();
+    const supabase = getDemoSession();
     const {
       data: { session },
     } = await supabase.auth.getSession();
@@ -897,7 +897,7 @@ const myRegistrationsByTournamentId = useMemo(() => {
         throw new Error("Account name is required.");
       }
 
-      const supabase = getSupabaseClient();
+      const supabase = getDemoSession();
       const {
         data: { session },
       } = await supabase.auth.getSession();
@@ -978,7 +978,7 @@ const myRegistrationsByTournamentId = useMemo(() => {
 
     const refreshAchievements = async () => {
       try {
-        const supabase = getSupabaseClient();
+        const supabase = getDemoSession();
         const {
           data: { session },
         } = await supabase.auth.getSession();
@@ -1006,7 +1006,7 @@ const myRegistrationsByTournamentId = useMemo(() => {
   const reloadWalletSnapshot = useCallback(async (accessToken?: string) => {
     let resolvedToken = accessToken;
     if (!resolvedToken) {
-      const supabase = getSupabaseClient();
+      const supabase = getDemoSession();
       const {
         data: { session },
       } = await supabase.auth.getSession();
@@ -1034,7 +1034,7 @@ const myRegistrationsByTournamentId = useMemo(() => {
 
       const amount = Math.round(amountNaira * 100);
 
-      const supabase = getSupabaseClient();
+      const supabase = getDemoSession();
       const {
         data: { session },
       } = await supabase.auth.getSession();
@@ -1075,7 +1075,7 @@ const myRegistrationsByTournamentId = useMemo(() => {
     try {
       setIsDeletingWalletTransaction(true);
 
-      const supabase = getSupabaseClient();
+      const supabase = getDemoSession();
       const {
         data: { session },
       } = await supabase.auth.getSession();
@@ -1109,7 +1109,7 @@ const myRegistrationsByTournamentId = useMemo(() => {
     try {
       setIsClearingWalletTransactions(true);
 
-      const supabase = getSupabaseClient();
+      const supabase = getDemoSession();
       const {
         data: { session },
       } = await supabase.auth.getSession();

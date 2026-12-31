@@ -1,36 +1,51 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# GhostPlay Portfolio Demo
 
-## Getting Started
+This branch is a static, read-only portfolio presentation of the existing GhostPlay frontend. It uses fictional local fixtures and does not connect to the NestJS backend or any external auth, storage,
+payment, email, or database service.
 
-First, run the development server:
+## Local development
 
 ```bash
+npm ci
+npm run typecheck
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+No environment variables or secrets are required.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Netlify deployment
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+The repository includes `netlify.toml` configured for static export:
 
-## Learn More
+- Build command: `npm run build`
+- Publish directory: `out`
 
-To learn more about Next.js, take a look at the following resources:
+In Netlify, choose this `frontend` directory as the base directory. Deploy from the
+`portfolio-demo` branch. The build settings may also be selected as:
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```text
+Base directory: frontend
+Build command: npm run build
+Publish directory: out
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+The Netlify redirects rule sends refresh and direct-navigation requests to the exported site.
 
-## Deploy on Vercel
+## Production build
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```bash
+npm run typecheck
+npm run build
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+The generated static site is in `frontend/out`.
+
+## Demo limitations
+
+- Purchases, withdrawals, payouts, credential submission, uploads, messages, account changes,
+  tournament registration, and administrative actions are disabled.
+- Mutating actions show a friendly demo-only notice and never transmit credentials or initiate
+  payments.
+- Search, filters, tabs, modals, detail routes, profile routes, and navigation remain interactive.
+- Dynamic routes are pre-generated for the fictional sample listings, profiles, messages,
+  and share pages; arbitrary unknown IDs may use the static not-found route.

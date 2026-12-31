@@ -43,11 +43,10 @@ export function GoogleLoginModal({ open, nextPath, onClose }: GoogleLoginModalPr
         >
           <FaTimes />
         </button>
-        <p className="text-xs tracking-wide text-muted-foreground uppercase">Ghost Auth</p>
-        <h2 className="mt-2 text-xl font-semibold text-foreground">Continue with Google</h2>
+        <p className="text-xs tracking-wide text-muted-foreground uppercase">GhostPlay Portfolio</p>
+        <h2 className="mt-2 text-xl font-semibold text-foreground">Explore the Demo</h2>
         <p className="mt-2 text-sm text-muted-foreground">
-          Secured provider powered by Google. We never see your password.
-          Sign in to access listings, your dashboard, and publishing tools.
+          No sign-in is required. This portfolio demo uses fictional data only.
         </p>
         <div className="mt-5">
           <GoogleLoginButton nextPath={nextPath} />
